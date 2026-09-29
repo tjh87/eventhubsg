@@ -33,12 +33,12 @@ function target(platform: Platform, city: string) {
 }
 
 async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
-  const key = process.env.TINYFISH_API_KEY;
+  const key = process.env['TINYFISH_API_KEY'];
   if (!key) throw new Error("TinyFish API key is not configured");
   const t = target(platform, city);
   const body: Record<string, unknown> = { url: t.url, goal: t.goal };
   if (t.profile) {
-    const profileId = process.env.TINYFISH_LUMA_PROFILE_ID;
+    const profileId = process.env['TINYFISH_LUMA_PROFILE_ID'];
     if (profileId) {
       body.use_profile = true;
       body.profile_id = profileId;

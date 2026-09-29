@@ -47,7 +47,7 @@ Respond with ONLY a JSON array, no prose.`;
 
 export async function classifyBatch(events: RawEvent[]): Promise<Classified[]> {
   if (!events.length) return [];
-  const apiKey = process.env.LOVABLE_API_KEY;
+  const apiKey = process.env['LOVABLE_API_KEY'];
   if (!apiKey) throw new GatewayError(401, "AI is not configured");
   const runIdFetch = createLovableAiGatewayRunIdFetch();
   const provider = createOpenAI({
