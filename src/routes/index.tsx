@@ -31,7 +31,7 @@ export const Route = createFileRoute("/")({
 
 const CAT_DOT = { AI: "bg-cat-ai", Tech: "bg-cat-tech", Finance: "bg-cat-finance" } as const;
 type Theme = "carbon" | "paper" | "cobalt";
-type MobileView = "feed" | "filters" | "calendar" | "detail";
+type MobileView = "feed" | "filters" | "calendar" | "status" | "detail";
 type WorkspaceView = "list" | "grid" | "calendar";
 const THEMES: { id: Theme; label: string; swatch: string }[] = [
   { id: "carbon", label: "Carbon", swatch: "bg-theme-carbon" },
@@ -133,7 +133,12 @@ function Workspace() {
               <MobilePanel key="calendar" title="Events by date" onBack={() => setMobileView("feed")}>
                 <DateCalendar events={filtered} selectedDate={selectedDate} onSelectDate={setSelectedDate} onSelectEvent={pickEvent} mobile />
                 <SyncDrawer selected={selected} standalone />
-                <div className="mt-4 overflow-hidden rounded border border-border"><Telemetry /></div>
+              </MobilePanel>
+            )}
+            {mobileView === "status" && (
+              <MobilePanel key="status" title="Scrape dashboard" onBack={() => setMobileView("feed")}>
+                <div className="overflow-hidden rounded border border-border"><Telemetry /></div>
+                <p className="mt-3 font-mono text-[10px] leading-relaxed text-muted-foreground">Refreshes every 30s. New events are pulled from all three sources automatically every 6 hours.</p>
               </MobilePanel>
             )}
             {mobileView === "detail" && active && (
@@ -226,8 +231,9 @@ function MobileNav({ active, onChange, filterCount }: { active: MobileView; onCh
     { id: "feed", label: "Discover", icon: <Radio className="size-5" /> },
     { id: "filters", label: "Filters", icon: <SlidersHorizontal className="size-5" /> },
     { id: "calendar", label: "Calendar", icon: <CalendarPlus className="size-5" /> },
+    { id: "status", label: "Status", icon: <Activity className="size-5" /> },
   ];
-  return <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-3 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">{items.map((item) => <button key={item.id} onClick={() => onChange(item.id)} className={cn("relative flex flex-col items-center justify-center gap-1 font-mono text-[10px]", active === item.id ? "text-primary" : "text-muted-foreground")}>{item.icon}{item.label}{item.id === "filters" && filterCount > 0 && <span className="absolute left-[55%] top-2 grid size-4 place-items-center rounded-full bg-primary text-[9px] text-primary-foreground">{filterCount}</span>}</button>)}</nav>;
+  return <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-4 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">{items.map((item) => <button key={item.id} onClick={() => onChange(item.id)} className={cn("relative flex flex-col items-center justify-center gap-1 font-mono text-[10px]", active === item.id ? "text-primary" : "text-muted-foreground")}>{item.icon}{item.label}{item.id === "filters" && filterCount > 0 && <span className="absolute left-[55%] top-2 grid size-4 place-items-center rounded-full bg-primary text-[9px] text-primary-foreground">{filterCount}</span>}</button>)}</nav>;
 }
 
 function MobilePanel({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
@@ -246,29 +252,43 @@ function eventDateKey(value: string) {
 }
 
 function DateCalendar({ events, selectedDate, onSelectDate, onSelectEvent, mobile }: { events: EventRow[]; selectedDate: string | null; onSelectDate: (date: string) => void; onSelectEvent: (id: string) => void; mobile?: boolean }) {
+  const [upcomingOnly, setUpcomingOnly] = useState(true);
+  const today = sgToday();
   const groups = useMemo(() => {
     const grouped = new Map<string, EventRow[]>();
     events.forEach((event) => {
       const key = eventDateKey(event.start_time);
       grouped.set(key, [...(grouped.get(key) ?? []), event]);
     });
-    return [...grouped.entries()];
+    return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [events]);
-  const activeDate = selectedDate && groups.some(([key]) => key === selectedDate) ? selectedDate : groups[0]?.[0] ?? null;
-  const dayEvents = groups.find(([key]) => key === activeDate)?.[1] ?? [];
+  const pastGroups = groups.filter(([key]) => key < today);
+  const upcomingGroups = groups.filter(([key]) => key >= today);
+  const visible = upcomingOnly ? upcomingGroups : groups;
+  const activeDate = selectedDate && visible.some(([key]) => key === selectedDate) ? selectedDate : visible[0]?.[0] ?? null;
+  const dayEvents = visible.find(([key]) => key === activeDate)?.[1] ?? [];
   if (!groups.length) return <div className="grid h-64 place-items-center text-center font-mono text-xs text-muted-foreground">No event dates match these filters.</div>;
+  const dayChip = ([key, items]: [string, EventRow[]]) => {
+    const date = new Date(`${key}T12:00:00`);
+    const activeDay = key === activeDate;
+    const past = key < today;
+    return <button key={key} onClick={() => onSelectDate(key)} aria-pressed={activeDay} className={cn("grid min-w-16 shrink-0 gap-0.5 rounded border px-2 py-2 text-center transition-colors", activeDay ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-foreground/30", past && !activeDay && "opacity-50")}>
+      <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { weekday: "short" })}</span>
+      <span className="text-xl font-semibold leading-none">{date.getDate()}</span>
+      <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { month: "short" })}</span>
+      <span className="mt-1 font-mono text-[9px]">{items.length} {items.length === 1 ? "event" : "events"}</span>
+    </button>;
+  };
   return <section aria-label="Event calendar" className={cn("min-w-0", mobile && "-mx-1")}>
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{upcomingGroups.length} upcoming · {pastGroups.length} past</span>
+      <button onClick={() => setUpcomingOnly((v) => !v)} aria-pressed={upcomingOnly} className={cn("flex h-7 shrink-0 items-center gap-1.5 rounded border px-2 font-mono text-[10px] uppercase tracking-wide transition-colors", upcomingOnly ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground")}>Upcoming only</button>
+    </div>
     <div className="mb-4 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
-      {groups.map(([key, items]) => {
-        const date = new Date(`${key}T12:00:00`);
-        const activeDay = key === activeDate;
-        return <button key={key} onClick={() => onSelectDate(key)} aria-pressed={activeDay} className={cn("grid min-w-16 shrink-0 gap-0.5 rounded border px-2 py-2 text-center transition-colors", activeDay ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-foreground/30")}>
-          <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { weekday: "short" })}</span>
-          <span className="text-xl font-semibold leading-none">{date.getDate()}</span>
-          <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { month: "short" })}</span>
-          <span className="mt-1 font-mono text-[9px]">{items.length} {items.length === 1 ? "event" : "events"}</span>
-        </button>;
-      })}
+      {!upcomingOnly && pastGroups.length > 0 && <span className="flex shrink-0 items-center font-mono text-[9px] uppercase tracking-widest text-muted-foreground">Past</span>}
+      {!upcomingOnly && pastGroups.map(dayChip)}
+      {!upcomingOnly && pastGroups.length > 0 && upcomingGroups.length > 0 && <span className="flex shrink-0 items-center border-l border-border pl-2 font-mono text-[9px] uppercase tracking-widest text-primary">Upcoming</span>}
+      {upcomingGroups.map(dayChip)}
     </div>
     {activeDate && <div className="mb-3 flex items-end justify-between border-b border-border pb-2"><div><p className="font-mono text-[9px] uppercase text-muted-foreground">Selected day</p><h2 className="text-base font-semibold">{new Date(`${activeDate}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h2></div><span className="font-mono text-[10px] text-muted-foreground">{dayEvents.length} listed</span></div>}
     <div className={cn(mobile ? "divide-y divide-border" : "space-y-2")}>{dayEvents.map((event) => <EventCard key={event.id} e={event} active={false} onClick={() => onSelectEvent(event.id)} mobile={mobile === true} />)}</div>
