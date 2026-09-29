@@ -7,7 +7,7 @@ async function isSchedulerToken(request: Request) {
   const token = /^Bearer ([^\s,]+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
   if (!token) return false;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await (supabaseAdmin as any).from("scheduler_config").select("token").eq("id", 1).maybeSingle();
+  const { data } = await supabaseAdmin.from("scheduler_config").select("token").eq("id", 1).maybeSingle();
   if (!data?.token) return false;
   const { createHash, timingSafeEqual } = await import("node:crypto");
   const d = (v: string) => createHash("sha256").update(v).digest();

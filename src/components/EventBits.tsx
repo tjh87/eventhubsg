@@ -115,8 +115,8 @@ export function TicketAvailability({ e, compact = false }: { e: EventRow; compac
 export function fmtDate(iso: string) {
   const d = new Date(iso);
   return {
-    day: d.toLocaleDateString(undefined, { weekday: "short" }),
-    date: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-    time: d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+    day: d.toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "short" }),
+    date: d.toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", month: "short", day: "numeric" }),
+    time: d.toLocaleTimeString("en-SG", { timeZone: "Asia/Singapore", hour: "numeric", minute: "2-digit" }),
   };
 }

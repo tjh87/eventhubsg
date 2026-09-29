@@ -21,12 +21,19 @@ export function useNewEventAlerts(events: EventRow[], onOpen: (id: string) => vo
     const raw = window.localStorage.getItem(SEEN_KEY);
     const ids = events.map((e) => e.id);
     if (raw === null) { window.localStorage.setItem(SEEN_KEY, JSON.stringify(ids)); return; }
-    const seen = new Set<string>(JSON.parse(raw) as string[]);
+    let stored: unknown;
+    try {
+      stored = JSON.parse(raw);
+    } catch {
+      stored = [];
+    }
+    const seen = new Set<string>(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : []);
     const fresh = events.filter((e) => !seen.has(e.id));
     if (!fresh.length) return;
     window.localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, ...fresh.map((e) => e.id)].slice(-2000)));
     setNewIds((cur) => new Set([...cur, ...fresh.map((e) => e.id)]));
-    const first = fresh[0]!;
+    const first = fresh[0];
+    if (!first) return;
     const title = fresh.length === 1 ? "New Singapore event" : `${fresh.length} new Singapore events`;
     toast(title, { description: first.title, action: { label: "View", onClick: () => openRef.current(first.id) }, duration: 10000 });
     if (window.localStorage.getItem(ALERTS_KEY) === "on" && "Notification" in window && Notification.permission === "granted") {
