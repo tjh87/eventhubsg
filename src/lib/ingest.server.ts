@@ -5,6 +5,10 @@ type Platform = "luma" | "eventbrite" | "meetup";
 const FIELDS =
   "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number)";
 
+function currentDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function slug(city: string) {
   return city.toLowerCase().replace(/\s+/g, "-");
 }
@@ -14,17 +18,17 @@ function target(platform: Platform, city: string) {
     case "luma":
       return {
         url: `https://lu.ma/${slug(city)}`,
-        goal: `Extract up to 30 upcoming public AI, software engineering, startup, venture capital, fintech, and crypto events in ${city}. Ignore past events and unrelated social events. For each return ${FIELDS}.`,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming public AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated social events. Preserve the displayed 2026 date and timezone exactly. For each return ${FIELDS}.`,
       };
     case "eventbrite":
       return {
         url: `https://www.eventbrite.com/d/${slug(city)}/science-and-tech--events/`,
-        goal: `Extract up to 30 upcoming AI, software engineering, startup, venture capital, fintech, and crypto events in ${city}. Ignore past events and unrelated listings. For each return ${FIELDS}.`,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated listings. Preserve the displayed 2026 date and timezone exactly. For each return ${FIELDS}.`,
       };
     case "meetup":
       return {
         url: `https://www.meetup.com/find/?keywords=technology&location=${encodeURIComponent(city)}&source=EVENTS`,
-        goal: `Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups in ${city}. host_name is the group name and host_followers is its member count. Ignore past events. For each return ${FIELDS}.`,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city} or explicitly online. Ignore past events and events in any other city. Preserve the displayed 2026 date and timezone exactly. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
       };
   }
 }
@@ -59,17 +63,27 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       : [];
   type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; image_url?: unknown; price_tier?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
   const earliest = Date.now() - 12 * 60 * 60_000;
+  const normalizeUpcomingDate = (value: unknown) => {
+    const date = new Date(String(value ?? ""));
+    if (!Number.isFinite(date.getTime())) return undefined;
+    if (date.getTime() < earliest) {
+      const now = new Date();
+      date.setUTCFullYear(now.getUTCFullYear());
+      if (date.getTime() < earliest) date.setUTCFullYear(now.getUTCFullYear() + 1);
+    }
+    return date.toISOString();
+  };
   return ((result as Scraped[]) ?? [])
     .filter((r) => {
-      const timestamp = Date.parse(String(r?.start_time ?? ""));
+      const timestamp = Date.parse(normalizeUpcomingDate(r?.start_time) ?? "");
       const url = String(r?.source_url ?? "");
       return r?.title && Number.isFinite(timestamp) && timestamp >= earliest && /^https:\/\//i.test(url);
     })
     .map((r) => ({
       title: String(r.title),
       description: r.description ? String(r.description) : undefined,
-      start_time: new Date(String(r.start_time)).toISOString(),
-      end_time: r.end_time && !isNaN(Date.parse(String(r.end_time))) ? new Date(String(r.end_time)).toISOString() : undefined,
+      start_time: normalizeUpcomingDate(r.start_time) ?? new Date().toISOString(),
+      end_time: r.end_time ? normalizeUpcomingDate(r.end_time) : undefined,
       location: r.location ? String(r.location) : undefined,
       address: r.address ? String(r.address) : undefined,
       city,
