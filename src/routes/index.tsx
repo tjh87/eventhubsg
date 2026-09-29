@@ -25,6 +25,8 @@ import {
   Bell,
   BellRing,
   Ticket,
+  BookmarkCheck,
+  LogIn,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,6 +47,11 @@ import {
   TicketAvailability,
 } from "@/components/EventBits";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
+import { useAttendance } from "@/hooks/use-attendance";
+import { getMyCalendarToken } from "@/lib/attendance.functions";
+import { Button } from "@/components/ui/button";
+
+type AttendanceState = ReturnType<typeof useAttendance>;
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -98,6 +105,8 @@ function Workspace() {
     setActiveId(id);
     if (isMobile) setMobileView("detail");
   });
+  const attendance = useAttendance();
+  const [confirmedOnly, setConfirmedOnly] = useState(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("highsignal-theme") as Theme | null;
@@ -158,6 +167,7 @@ function Workspace() {
     const q = query.trim().toLowerCase();
     return events.filter(
       (e) =>
+        (!confirmedOnly || attendance.confirmedIds.has(e.id)) &&
         (!cats.length || cats.includes(e.category)) &&
         (!cities.length || cities.includes(e.city)) &&
         matchesWhen(e, when) &&
@@ -169,13 +179,20 @@ function Workspace() {
             .toLowerCase()
             .includes(q)),
     );
-  }, [events, selected, query, when]);
+  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds]);
 
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0] ?? null;
   const clearCats = () =>
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("cat:"))));
   const clearSources = () =>
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("src:"))));
+  const setConfirmedFilter = (value: boolean) => {
+    if (value && !attendance.signedIn) {
+      void attendance.signIn();
+      return;
+    }
+    setConfirmedOnly(value);
+  };
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -227,6 +244,7 @@ function Workspace() {
           theme={theme}
           setTheme={setTheme}
           alerts={alerts}
+          attendance={attendance}
         />
         <main className="min-h-0 flex-1 overflow-y-auto pb-20">
           <AnimatePresence mode="wait" initial={false}>
@@ -238,6 +256,8 @@ function Workspace() {
                   onOpen={() => setMobileView("filters")}
                   onClearCats={clearCats}
                   onClearSources={clearSources}
+                  confirmedOnly={confirmedOnly}
+                  onConfirmedOnly={setConfirmedFilter}
                 />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span>
@@ -249,6 +269,7 @@ function Workspace() {
                   isLoading={isLoading}
                   view="list"
                   onSelect={pickEvent}
+                  attendance={attendance}
                   mobile
                 />
               </div>
@@ -287,7 +308,9 @@ function Workspace() {
                   onSelectDate={setSelectedDate}
                   onSelectEvent={pickEvent}
                   mobile
+                  attendance={attendance}
                 />
+                <PersonalCalendar attendance={attendance} standalone />
                 <SyncDrawer selected={selected} standalone />
               </MobilePanel>
             )}
@@ -316,7 +339,7 @@ function Workspace() {
                     Event brief
                   </span>
                 </div>
-                <Inspector e={active} mobile />
+                <Inspector e={active} mobile attendance={attendance} />
               </div>
             )}
           </AnimatePresence>
@@ -354,6 +377,7 @@ function Workspace() {
             </IconBtn>
           </div>
           <AlertBell alerts={alerts} />
+          <AccountControl attendance={attendance} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
         </div>
       </header>
@@ -375,6 +399,7 @@ function Workspace() {
                 total={events.length}
               />
               <SyncDrawer selected={selected} />
+              <PersonalCalendar attendance={attendance} />
               <Shortcuts />
             </Panel>
             <Handle />
@@ -385,6 +410,8 @@ function Workspace() {
                 onClearCats={clearCats}
                 onClearSources={clearSources}
                 desktop
+                  confirmedOnly={confirmedOnly}
+                   onConfirmedOnly={setConfirmedFilter}
               />
               <div className="flex h-9 shrink-0 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
                 <span>
@@ -400,6 +427,7 @@ function Workspace() {
                     selectedDate={selectedDate}
                     onSelectDate={setSelectedDate}
                     onSelectEvent={pickEvent}
+                    attendance={attendance}
                   />
                 ) : (
                   <EventFeed
@@ -408,6 +436,7 @@ function Workspace() {
                     isLoading={isLoading}
                     view={view}
                     onSelect={pickEvent}
+                    attendance={attendance}
                   />
                 )}
               </div>
@@ -415,7 +444,7 @@ function Workspace() {
             <Handle />
             <Panel defaultSize={32} minSize={24} className="overflow-y-auto bg-background">
               <AnimatePresence mode="wait">
-                {active ? <Inspector key={active.id} e={active} /> : null}
+                {active ? <Inspector key={active.id} e={active} attendance={attendance} /> : null}
               </AnimatePresence>
             </Panel>
           </PanelGroup>
@@ -447,6 +476,29 @@ function AlertBell({ alerts }: { alerts: { enabled: boolean; toggle: () => void 
   );
 }
 
+function AccountControl({ attendance, compact }: { attendance: AttendanceState; compact?: boolean }) {
+  if (!attendance.authReady) return <span className="size-8" />;
+  if (!attendance.signedIn) {
+    return compact ? (
+      <IconBtn label="Sign in with Google" onClick={() => void attendance.signIn()}>
+        <LogIn className="size-4" />
+      </IconBtn>
+    ) : (
+      <Button variant="outline" size="sm" onClick={() => void attendance.signIn()}>
+        <LogIn className="size-3.5" /> Sign in
+      </Button>
+    );
+  }
+  return (
+    <span
+      title="Signed in — confirmations sync across devices"
+      className="inline-flex h-8 items-center gap-1.5 rounded border border-primary/40 bg-primary/10 px-2 font-mono text-[10px] text-primary"
+    >
+      <BookmarkCheck className="size-3.5" /> {compact ? attendance.confirmedIds.size : `${attendance.confirmedIds.size} confirmed`}
+    </span>
+  );
+}
+
 function MobileHeader({
   query,
   setQuery,
@@ -454,6 +506,7 @@ function MobileHeader({
   theme,
   setTheme,
   alerts,
+  attendance,
 }: {
   query: string;
   setQuery: (value: string) => void;
@@ -461,6 +514,7 @@ function MobileHeader({
   theme: Theme;
   setTheme: (theme: Theme) => void;
   alerts: { enabled: boolean; toggle: () => void };
+  attendance: AttendanceState;
 }) {
   return (
     <header className="shrink-0 border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
@@ -474,6 +528,7 @@ function MobileHeader({
         </div>
         <div className="flex items-center gap-1.5">
           <AlertBell alerts={alerts} />
+          <AccountControl attendance={attendance} compact />
           <ThemeMenu theme={theme} setTheme={setTheme} />
         </div>
       </div>
@@ -554,6 +609,8 @@ function QuickFilters({
   onClearCats,
   onClearSources,
   desktop,
+  confirmedOnly,
+  onConfirmedOnly,
 }: {
   selected: Set<string>;
   onToggle: (id: string) => void;
@@ -561,6 +618,8 @@ function QuickFilters({
   onClearCats: () => void;
   onClearSources: () => void;
   desktop?: boolean;
+  confirmedOnly: boolean;
+  onConfirmedOnly: (value: boolean) => void;
 }) {
   const cats = ["AI", "Tech", "Finance"] as const;
   const sources = ["luma", "eventbrite", "meetup"] as const;
@@ -604,6 +663,19 @@ function QuickFilters({
           </button>
         );
       })}
+      <span className="h-5 w-px shrink-0 bg-border" />
+      <button
+        onClick={() => onConfirmedOnly(!confirmedOnly)}
+        aria-pressed={confirmedOnly}
+        className={cn(
+          base,
+          confirmedOnly
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border bg-card text-muted-foreground",
+        )}
+      >
+        <BookmarkCheck className="size-3" /> Confirmed
+      </button>
       <span className="h-5 w-px shrink-0 bg-border" />
       <button
         onClick={onClearSources}
@@ -721,6 +793,7 @@ function EventFeed({
   view,
   onSelect,
   mobile,
+  attendance,
 }: {
   events: EventRow[];
   active: EventRow | null;
@@ -728,6 +801,7 @@ function EventFeed({
   view: "list" | "grid";
   onSelect: (id: string) => void;
   mobile?: boolean;
+  attendance: AttendanceState;
 }) {
   if (isLoading)
     return (
@@ -760,6 +834,8 @@ function EventFeed({
           active={active?.id === event.id}
           onClick={() => onSelect(event.id)}
           mobile={mobile === true}
+          confirmed={attendance.confirmedIds.has(event.id)}
+          onConfirm={() => attendance.toggle(event.id)}
         />
       ))}
     </div>
@@ -781,12 +857,14 @@ function DateCalendar({
   onSelectDate,
   onSelectEvent,
   mobile,
+  attendance,
 }: {
   events: EventRow[];
   selectedDate: string | null;
   onSelectDate: (date: string) => void;
   onSelectEvent: (id: string) => void;
   mobile?: boolean;
+  attendance: AttendanceState;
 }) {
   const [upcomingOnly, setUpcomingOnly] = useState(true);
   const today = sgToday();
@@ -900,6 +978,8 @@ function DateCalendar({
             active={false}
             onClick={() => onSelectEvent(event.id)}
             mobile={mobile === true}
+            confirmed={attendance.confirmedIds.has(event.id)}
+            onConfirm={() => attendance.toggle(event.id)}
           />
         ))}
       </div>
@@ -938,11 +1018,15 @@ function EventCard({
   active,
   onClick,
   mobile,
+  confirmed,
+  onConfirm,
 }: {
   e: EventRow;
   active: boolean;
   onClick: () => void;
   mobile?: boolean;
+  confirmed: boolean;
+  onConfirm: () => void;
 }) {
   const d = fmtDate(e.start_time);
   const hoverMotion = mobile ? {} : { whileHover: { y: -1 } };
@@ -979,6 +1063,11 @@ function EventCard({
           <div className="flex min-w-0 items-center gap-1">
             <CategoryPill c={e.category} />
             {e.is_approval_required && <ApprovalPill />}
+            {confirmed && (
+              <span className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-primary">
+                <BookmarkCheck className="size-3" /> Confirmed
+              </span>
+            )}
           </div>
           <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
             {d.date.toUpperCase()} · {d.time}
@@ -1003,6 +1092,15 @@ function EventCard({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <SourceStamp e={e} compact />
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <Button
+              size="sm"
+              variant={confirmed ? "default" : "outline"}
+              onClick={(event) => { event.stopPropagation(); onConfirm(); }}
+              className="h-6 px-2 font-mono text-[10px]"
+              aria-pressed={confirmed}
+            >
+              <BookmarkCheck className="size-3" /> {confirmed ? "Going" : "Confirm"}
+            </Button>
             <TicketAvailability e={e} compact />
             <RsvpSignal n={e.rsvp_count} />
             {Object.keys(e.additional_links ?? {}).length > 0 && (
@@ -1074,7 +1172,7 @@ function EventThumbnail({ e }: { e: EventRow }) {
   );
 }
 
-function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
+function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; attendance: AttendanceState }) {
   const d = fmtDate(e.start_time);
   const end = e.end_time ? fmtDate(e.end_time).time : null;
   const mapQ = encodeURIComponent([e.venue_name, e.address, e.city].filter(Boolean).join(", "));
@@ -1111,6 +1209,14 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
       <div className="mt-3">
         <TicketAvailability e={e} />
       </div>
+      <Button
+        variant={attendance.confirmedIds.has(e.id) ? "default" : "outline"}
+        onClick={() => attendance.toggle(e.id)}
+        className="mt-4 w-full"
+      >
+        <BookmarkCheck className="size-4" />
+        {attendance.confirmedIds.has(e.id) ? "Confirmed — I’m attending" : "Mark as attending"}
+      </Button>
       <a
         href={e.source_url}
         target="_blank"
@@ -1258,6 +1364,62 @@ function SyncDrawer({ selected, standalone }: { selected: Set<string>; standalon
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </button>
       </div>
+    </div>
+  );
+}
+
+function PersonalCalendar({ attendance, standalone }: { attendance: AttendanceState; standalone?: boolean }) {
+  const getToken = useServerFn(getMyCalendarToken);
+  const [url, setUrl] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const reveal = async () => {
+    if (!attendance.signedIn) {
+      await attendance.signIn();
+      return;
+    }
+    setLoading(true);
+    try {
+      const token = await getToken();
+      setUrl(`${window.location.origin}/api/public/calendar/confirmed.ics?token=${token}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <div className={cn("rounded border border-primary/30 bg-primary/5 p-4", !standalone && "mt-3")}>
+      <div className="mb-2 flex items-center gap-2 text-[13px] font-medium">
+        <BookmarkCheck className="size-4 text-primary" /> My confirmed events
+      </div>
+      <p className="mb-3 text-[12px] leading-relaxed text-muted-foreground">
+        Only events you mark as attending appear in this private calendar.
+      </p>
+      {url ? (
+        <>
+          <div className="mb-2 overflow-hidden text-ellipsis whitespace-nowrap rounded bg-secondary px-2 py-2 font-mono text-[10px] text-muted-foreground">
+            {url}
+          </div>
+          <div className="flex gap-2">
+            <Button asChild className="flex-1"><a href={url.replace(/^https?:/, "webcal:")}>Subscribe</a></Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Copy private calendar link"
+              onClick={() => {
+                void navigator.clipboard.writeText(url);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+            >
+              {copied ? <Check /> : <Copy />}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <Button variant="outline" className="w-full" disabled={loading} onClick={() => void reveal()}>
+          {attendance.signedIn ? (loading ? "Preparing…" : "Get private calendar link") : "Sign in with Google"}
+        </Button>
+      )}
     </div>
   );
 }

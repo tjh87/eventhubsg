@@ -18,3 +18,4 @@
 - Ingestion runs every 6h via pg_cron → /api/public/hooks/ingest, authenticated by a private scheduler_config token (or LOVABLE_CRON_SECRET); scrapes as SG — keeps listings fresh without exposing spend.
 - ingestion_runs is service-role only; the UI reads sanitized status via getScrapeStatus — raw error text stays private.
 - App is Singapore-only: queries, feed and ingestion are pinned to city = Singapore.
+- Attendance is private user data behind Google sign-in; confirmations use RLS and personal calendar feeds use unguessable per-user tokens — keeps saved plans synced without exposing them publicly.

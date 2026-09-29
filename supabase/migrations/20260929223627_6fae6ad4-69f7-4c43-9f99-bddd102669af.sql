@@ -1,0 +1,2 @@
+ALTER TABLE public.event_attendance DROP CONSTRAINT event_attendance_user_id_fkey;
+ALTER TABLE public.calendar_feed_tokens DROP CONSTRAINT calendar_feed_tokens_user_id_fkey;
