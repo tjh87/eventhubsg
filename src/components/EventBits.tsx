@@ -46,7 +46,7 @@ export function RsvpSignal({ n }: { n: number }) {
   );
 }
 
-export function SourceStamp({ e }: { e: EventRow }) {
+export function SourceStamp({ e, compact = false }: { e: EventRow; compact?: boolean }) {
   const all = [[e.primary_source, e.source_url], ...Object.entries(e.additional_links ?? {})] as [keyof typeof SOURCE_LABEL, string][];
   return (
     <span className="flex items-center gap-1">
@@ -60,7 +60,7 @@ export function SourceStamp({ e }: { e: EventRow }) {
           className="group inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-px font-mono text-[10px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
         >
           <span className={cn("size-1.5 rounded-full", SRC_DOT[s])} />
-          {SOURCE_LABEL[s]}
+          {compact ? SOURCE_LABEL[s].slice(0, 2) : SOURCE_LABEL[s]}
           <ExternalLink className="size-2.5 opacity-0 transition-opacity group-hover:opacity-100" />
         </a>
       ))}
