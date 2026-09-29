@@ -31,7 +31,13 @@ export function tagClass(tag: string) {
 
 export function TagPill({ tag, size = "sm" }: { tag: string; size?: "xs" | "sm" }) {
   return (
-    <span className={cn("inline-flex items-center rounded-full border font-medium", size === "xs" ? "px-2 py-px text-[10px]" : "px-2.5 py-0.5 text-[11px]", tagClass(tag))}>
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border font-medium",
+        size === "xs" ? "px-2 py-px text-[10px]" : "px-2.5 py-0.5 text-[11px]",
+        tagClass(tag),
+      )}
+    >
       #{tag}
     </span>
   );
@@ -45,7 +51,12 @@ export const SRC_DOT = {
 
 export function CategoryPill({ c }: { c: EventRow["category"] }) {
   return (
-    <span className={cn("rounded-full border px-2 py-px font-mono text-[10px] font-semibold uppercase tracking-wider", CAT_CLASS[c])}>
+    <span
+      className={cn(
+        "rounded-full border px-2 py-px font-mono text-[10px] font-semibold uppercase tracking-wider",
+        CAT_CLASS[c],
+      )}
+    >
       {c}
     </span>
   );
@@ -62,7 +73,12 @@ export function ApprovalPill() {
 export function RsvpSignal({ n }: { n: number }) {
   const hot = n >= 150;
   return (
-    <span className={cn("inline-flex items-center gap-1 font-mono text-[11px] tabular-nums", hot ? "text-primary" : "text-muted-foreground")}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 font-mono text-[11px] tabular-nums",
+        hot ? "text-primary" : "text-muted-foreground",
+      )}
+    >
       {hot ? (
         <span className="relative flex size-1.5">
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
@@ -76,7 +92,10 @@ export function RsvpSignal({ n }: { n: number }) {
 }
 
 export function SourceStamp({ e, compact = false }: { e: EventRow; compact?: boolean }) {
-  const all = [[e.primary_source, e.source_url], ...Object.entries(e.additional_links ?? {})] as [keyof typeof SOURCE_LABEL, string][];
+  const all = [[e.primary_source, e.source_url], ...Object.entries(e.additional_links ?? {})] as [
+    keyof typeof SOURCE_LABEL,
+    string,
+  ][];
   return (
     <span className="flex items-center gap-1">
       {all.map(([s, url]) => (
@@ -102,12 +121,24 @@ export function TicketAvailability({ e, compact = false }: { e: EventRow; compac
   const sold = e.tickets_sold;
   if (remaining === null && sold === null) return null;
   const soldOut = remaining === 0;
-  const label = remaining !== null
-    ? soldOut ? "Sold out" : `${remaining.toLocaleString()} left`
-    : `${sold?.toLocaleString()} sold`;
+  const label =
+    remaining !== null
+      ? soldOut
+        ? "Sold out"
+        : `${remaining.toLocaleString()} left`
+      : `${sold?.toLocaleString()} sold`;
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full border font-mono font-semibold tabular-nums", compact ? "px-1.5 py-px text-[9px]" : "px-2.5 py-1 text-[11px]", soldOut ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/40 bg-primary/10 text-primary")}>
-      <TicketCheck className={compact ? "size-2.5" : "size-3"} />{label}
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border font-mono font-semibold tabular-nums",
+        compact ? "px-1.5 py-px text-[9px]" : "px-2.5 py-1 text-[11px]",
+        soldOut
+          ? "border-destructive/40 bg-destructive/10 text-destructive"
+          : "border-primary/40 bg-primary/10 text-primary",
+      )}
+    >
+      <TicketCheck className={compact ? "size-2.5" : "size-3"} />
+      {label}
     </span>
   );
 }
@@ -115,8 +146,16 @@ export function TicketAvailability({ e, compact = false }: { e: EventRow; compac
 export function fmtDate(iso: string) {
   const d = new Date(iso);
   return {
-    day: d.toLocaleDateString(undefined, { weekday: "short" }),
-    date: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-    time: d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+    day: d.toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "short" }),
+    date: d.toLocaleDateString("en-SG", {
+      timeZone: "Asia/Singapore",
+      month: "short",
+      day: "numeric",
+    }),
+    time: d.toLocaleTimeString("en-SG", {
+      timeZone: "Asia/Singapore",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
   };
 }

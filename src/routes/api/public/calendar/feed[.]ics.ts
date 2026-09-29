@@ -13,47 +13,59 @@ export const Route = createFileRoute("/api/public/calendar/feed.ics")({
     handlers: {
       GET: async ({ request }) => {
         const url = new URL(request.url);
-        const category = url.searchParams.get("category");
-        const city = url.searchParams.get("city");
-        const source = url.searchParams.get("source");
-        const key = url.search;
+        const categories = (url.searchParams.get("category") ?? "")
+          .split(",")
+          .filter((value) => CATEGORIES.includes(value));
+        const sources = (url.searchParams.get("source") ?? "")
+          .split(",")
+          .filter((value) => SOURCES.includes(value));
+        const cacheKey = url.search;
         const headers = {
           "Content-Type": "text/calendar; charset=utf-8",
           "Content-Disposition": 'inline; filename="highsignal-events.ics"',
           "Cache-Control": "no-cache, no-store, must-revalidate",
         };
         try {
-          const key = process.env['SUPABASE_PUBLISHABLE_KEY']!;
-          const supabase = createClient(process.env['SUPABASE_URL']!, key, {
+          const apiKey = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
+          const supabase = createClient(process.env["SUPABASE_URL"]!, apiKey, {
             auth: { persistSession: false, autoRefreshToken: false },
             global: {
               // Publishable keys are opaque, not JWTs: send as apikey only.
               fetch: (input, init) => {
                 const h = new Headers(init?.headers);
                 h.delete("Authorization");
-                h.set("apikey", key);
+                h.set("apikey", apiKey);
                 return fetch(input, { ...init, headers: h });
               },
             },
           });
           let q = supabase
             .from("events")
-            .select("id,title,summary,why_go,start_time,end_time,city,venue_name,address,source_url,category,updated_at")
+            .select(
+              "id,title,summary,why_go,start_time,end_time,city,venue_name,address,source_url,category,primary_source,additional_links,updated_at",
+            )
             .eq("city", "Singapore")
             .gte("start_time", new Date(Date.now() - 7 * 86400_000).toISOString())
             .order("start_time")
             .limit(1000);
-          if (category && CATEGORIES.includes(category)) q = q.eq("category", category);
-          if (city) q = q.eq("city", city.slice(0, 80));
-          if (source && SOURCES.includes(source)) q = q.eq("primary_source", source);
+          if (categories.length) q = q.in("category", categories);
           const { data, error } = await q;
           if (error) throw error;
-          const body = generateIcs((data ?? []) as IcsEvent[]);
-          lastGood = { key, body };
+          const filtered = sources.length
+            ? (data ?? []).filter((event) =>
+                sources.some(
+                  (source) =>
+                    event.primary_source === source ||
+                    Boolean((event.additional_links as Record<string, string> | null)?.[source]),
+                ),
+              )
+            : (data ?? []);
+          const body = generateIcs(filtered as IcsEvent[]);
+          lastGood = { key: cacheKey, body };
           return new Response(body, { headers });
         } catch (err) {
           console.error("ics feed error", err);
-          const body = lastGood?.key === key ? lastGood.body : generateIcs([]);
+          const body = lastGood?.key === cacheKey ? lastGood.body : generateIcs([]);
           return new Response(body, { headers });
         }
       },
