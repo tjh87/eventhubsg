@@ -68,7 +68,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
   type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; image_url?: unknown; price_tier?: unknown; tickets_sold?: unknown; tickets_remaining?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
   const earliest = Date.now() - 12 * 60 * 60_000;
   const allowedHost = {
-    luma: /(^|\.)luma\.com$/i,
+    luma: /(^|\.)(?:luma\.com|lu\.ma)$/i,
     eventbrite: /(^|\.)eventbrite\.com$/i,
     meetup: /(^|\.)meetup\.com$/i,
   }[platform];
@@ -117,8 +117,8 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       is_approval_required: Boolean(r.is_approval_required),
       rsvp_count: Number(r.rsvp_count) || 0,
       host_name: r.host_name ? String(r.host_name) : undefined,
-      host_followers: Number(r.host_followers) || undefined,
-      host_event_count: Number(r.host_event_count) || undefined,
+      host_followers: optionalCount(r.host_followers),
+      host_event_count: optionalCount(r.host_event_count),
     }));
 }
 

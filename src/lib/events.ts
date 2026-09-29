@@ -29,18 +29,6 @@ export type EventRow = {
   confidence: number | null;
 };
 
-export type RunRow = {
-  id: string;
-  platform: string;
-  status: string;
-  found: number;
-  kept: number;
-  merged: number;
-  error: string | null;
-  started_at: string;
-  finished_at: string | null;
-};
-
 export const eventsQuery = queryOptions({
   queryKey: ["events"],
   queryFn: async () => {
@@ -66,19 +54,6 @@ export function dedupeEvents(rows: EventRow[]) {
     return true;
   });
 }
-
-export const runsQuery = queryOptions({
-  queryKey: ["runs"],
-  queryFn: async () => {
-    const { data, error } = await supabase
-      .from("ingestion_runs")
-      .select("*")
-      .order("started_at", { ascending: false })
-      .limit(30);
-    if (error) throw error;
-    return (data ?? []) as RunRow[];
-  },
-});
 
 export const SOURCE_LABEL = { luma: "Luma", eventbrite: "Eventbrite", meetup: "Meetup" } as const;
 export const CATEGORY_LABEL = { AI: "Artificial Intelligence", Tech: "Tech & Engineering", Finance: "Finance & VC" } as const;

@@ -156,7 +156,7 @@ function Workspace() {
             )}
           </AnimatePresence>
         </main>
-        <MobileNav active={mobileView} onChange={setMobileView} filterCount={selected.size} />
+        <MobileNav active={mobileView} onChange={setMobileView} filterCount={selected.size + (hasWhenFilter(when) ? 1 : 0)} />
       </div>
     );
   }
@@ -329,7 +329,7 @@ function EventCard({ e, active, onClick, mobile }: { e: EventRow; active: boolea
   const d = fmtDate(e.start_time);
   const hoverMotion = mobile ? {} : { whileHover: { y: -1 } };
   const openLink = (event: React.MouseEvent<HTMLAnchorElement>) => event.stopPropagation();
-  return <motion.article id={`ev-${e.id}`} onClick={onClick} {...hoverMotion} transition={{ type: "spring", stiffness: 350, damping: 28 }} className={cn("group grid w-full cursor-pointer grid-cols-[64px_minmax(0,1fr)] gap-3 text-left transition-colors", mobile ? "border-l-2 border-transparent bg-background px-3 py-3 active:bg-secondary" : "rounded border bg-card p-2.5", active && !mobile ? "border-primary/60 ring-1 ring-primary/30" : !mobile && "border-border hover:border-foreground/20", active && mobile && "border-l-primary bg-secondary/40")}>
+  return <motion.article id={`ev-${e.id}`} role="button" tabIndex={0} aria-selected={active} onClick={onClick} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onClick(); } }} {...hoverMotion} transition={{ type: "spring", stiffness: 350, damping: 28 }} className={cn("group grid w-full cursor-pointer grid-cols-[64px_minmax(0,1fr)] gap-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring", mobile ? "border-l-2 border-transparent bg-background px-3 py-3 active:bg-secondary" : "rounded border bg-card p-2.5", active && !mobile ? "border-primary/60 ring-1 ring-primary/30" : !mobile && "border-border hover:border-foreground/20", active && mobile && "border-l-primary bg-secondary/40")}>
     <EventThumbnail e={e} />
     <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-1"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div><span className="shrink-0 font-mono text-[9px] text-muted-foreground">{d.date.toUpperCase()} · {d.time}</span></div>
@@ -375,8 +375,8 @@ function Metric({ label, value, wide }: { label: string; value: string; wide?: b
 function SyncDrawer({ selected, standalone }: { selected: Set<string>; standalone?: boolean }) {
   const [copied, setCopied] = useState(false); const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.host), []);
-  const params = new URLSearchParams(); const cats = [...selected].filter((s) => s.startsWith("cat:")); const cities = [...selected].filter((s) => s.startsWith("city:")); const srcs = [...selected].filter((s) => s.startsWith("src:"));
-  if (cats.length === 1) params.set("category", cats[0]?.slice(4) ?? ""); if (cities.length === 1) params.set("city", cities[0]?.slice(5) ?? ""); if (srcs.length === 1) params.set("source", srcs[0]?.slice(4) ?? "");
+  const params = new URLSearchParams(); const cats = [...selected].filter((s) => s.startsWith("cat:")).map((s) => s.slice(4)); const srcs = [...selected].filter((s) => s.startsWith("src:")).map((s) => s.slice(4));
+  if (cats.length) params.set("category", cats.join(",")); if (srcs.length) params.set("source", srcs.join(","));
   const qs = params.toString() ? `?${params}` : ""; const path = `${origin}/api/public/calendar/feed.ics${qs}`;
   return <div className={cn("rounded border border-border bg-card p-4", !standalone && "mt-6")}><div className="mb-2 flex items-center gap-2 text-[13px] font-medium"><CalendarPlus className="size-4 text-primary" />Live calendar</div><p className="mb-4 text-[12px] leading-relaxed text-muted-foreground">Keep matching events updated in Apple Calendar, Google Calendar, or Outlook.</p><div className="mb-3 overflow-hidden text-ellipsis whitespace-nowrap rounded bg-secondary px-2 py-2 font-mono text-[10px] text-muted-foreground">webcal://{path}</div><div className="flex gap-2"><a href={`webcal://${path}`} className="flex h-10 flex-1 items-center justify-center rounded bg-primary text-xs font-semibold text-primary-foreground">Subscribe</a><button onClick={() => { navigator.clipboard.writeText(`https://${path}`); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="grid size-10 place-items-center rounded border border-border text-muted-foreground" aria-label="Copy feed link">{copied ? <Check className="size-4" /> : <Copy className="size-4" />}</button></div></div>;
 }
@@ -406,6 +406,7 @@ function Telemetry() {
 
 type WhenFilter = { from: string; to: string; timeFrom: string; timeTo: string; preset: string };
 const EMPTY_WHEN: WhenFilter = { from: "", to: "", timeFrom: "", timeTo: "", preset: "" };
+function hasWhenFilter(value: WhenFilter) { return Boolean(value.from || value.to || value.timeFrom || value.timeTo); }
 const SG_TZ = "Asia/Singapore";
 function sgParts(iso: string) {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: SG_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
