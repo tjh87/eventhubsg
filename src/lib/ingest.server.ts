@@ -3,7 +3,7 @@ import { classifyBatch, GatewayError, type RawEvent } from "./classify.server";
 type Platform = "luma" | "eventbrite" | "meetup";
 
 const FIELDS =
-  "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number)";
+  "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number), tickets_sold (number, only when explicitly shown), tickets_remaining (number, only when explicitly shown), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number)";
 
 function currentDate() {
   return new Date().toISOString().slice(0, 10);
@@ -65,7 +65,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
     : json && typeof json === "object"
       ? Object.values(json).find(Array.isArray) ?? []
       : [];
-  type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; image_url?: unknown; price_tier?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
+  type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; image_url?: unknown; price_tier?: unknown; tickets_sold?: unknown; tickets_remaining?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
   const earliest = Date.now() - 12 * 60 * 60_000;
   const allowedHost = {
     luma: /(^|\.)luma\.com$/i,
@@ -81,6 +81,11 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       if (date.getTime() < earliest) date.setUTCFullYear(now.getUTCFullYear() + 1);
     }
     return date.toISOString();
+  };
+  const optionalCount = (value: unknown) => {
+    if (value === null || value === undefined || value === "") return undefined;
+    const count = Number(value);
+    return Number.isInteger(count) && count >= 0 ? count : undefined;
   };
   return ((result as Scraped[]) ?? [])
     .filter((r) => {
@@ -107,6 +112,8 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       source_url: canonicalUrl(String(r.source_url)),
       image_url: r.image_url && /^https:\/\//i.test(String(r.image_url)) ? String(r.image_url) : undefined,
       price_tier: r.price_tier ? String(r.price_tier) : undefined,
+      tickets_sold: optionalCount(r.tickets_sold),
+      tickets_remaining: optionalCount(r.tickets_remaining),
       is_approval_required: Boolean(r.is_approval_required),
       rsvp_count: Number(r.rsvp_count) || 0,
       host_name: r.host_name ? String(r.host_name) : undefined,
@@ -237,6 +244,8 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             image_url: e.image_url ?? null,
             is_approval_required: e.is_approval_required ?? false,
             ticket_price: e.price_tier ?? null,
+            tickets_sold: e.tickets_sold ?? null,
+            tickets_remaining: e.tickets_remaining ?? null,
             rsvp_count: e.rsvp_count ?? 0,
             confidence: c.confidence,
             updated_at: new Date().toISOString(),

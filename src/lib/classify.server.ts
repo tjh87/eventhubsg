@@ -14,6 +14,8 @@ export type RawEvent = {
   source_url: string;
   image_url?: string | undefined;
   price_tier?: string | undefined;
+  tickets_sold?: number | undefined;
+  tickets_remaining?: number | undefined;
   is_approval_required?: boolean | undefined;
   rsvp_count?: number | undefined;
   host_name?: string | undefined;

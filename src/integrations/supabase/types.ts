@@ -38,6 +38,8 @@ export type Database = {
           summary: string | null
           tags: string[]
           ticket_price: string | null
+          tickets_remaining: number | null
+          tickets_sold: number | null
           title: string
           updated_at: string
           venue_name: string | null
@@ -66,6 +68,8 @@ export type Database = {
           summary?: string | null
           tags?: string[]
           ticket_price?: string | null
+          tickets_remaining?: number | null
+          tickets_sold?: number | null
           title: string
           updated_at?: string
           venue_name?: string | null
@@ -94,6 +98,8 @@ export type Database = {
           summary?: string | null
           tags?: string[]
           ticket_price?: string | null
+          tickets_remaining?: number | null
+          tickets_sold?: number | null
           title?: string
           updated_at?: string
           venue_name?: string | null

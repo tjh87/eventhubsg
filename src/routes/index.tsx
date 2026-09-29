@@ -13,7 +13,7 @@ import { getScrapeStatus } from "@/lib/status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
-import { ApprovalPill, CategoryPill, RsvpSignal, SourceStamp, SRC_DOT, fmtDate, TagPill, CAT_CLASS, CAT_SOLID } from "@/components/EventBits";
+import { ApprovalPill, CategoryPill, RsvpSignal, SourceStamp, SRC_DOT, fmtDate, TagPill, CAT_CLASS, CAT_SOLID, TicketAvailability } from "@/components/EventBits";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
 
 export const Route = createFileRoute("/")({
@@ -48,7 +48,7 @@ function Workspace() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [view, setView] = useState<WorkspaceView>("list");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [theme, setTheme] = useState<Theme>("carbon");
+  const [theme, setTheme] = useState<Theme>("paper");
   const [mobileView, setMobileView] = useState<MobileView>("feed");
   const searchRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
@@ -93,6 +93,7 @@ function Workspace() {
 
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0] ?? null;
   const clearCats = () => setSelected((current) => new Set([...current].filter((id) => !id.startsWith("cat:"))));
+  const clearSources = () => setSelected((current) => new Set([...current].filter((id) => !id.startsWith("src:"))));
   const toggle = (id: string) => setSelected((current) => { const next = new Set(current); next.has(id) ? next.delete(id) : next.add(id); return next; });
   const pickEvent = (id: string) => { setActiveId(id); if (isMobile) setMobileView("detail"); };
 
@@ -119,7 +120,7 @@ function Workspace() {
           <AnimatePresence mode="wait" initial={false}>
             {mobileView === "feed" && (
               <div key="feed">
-                <QuickFilters selected={selected} onToggle={toggle} onOpen={() => setMobileView("filters")} onClearCats={clearCats} />
+                 <QuickFilters selected={selected} onToggle={toggle} onOpen={() => setMobileView("filters")} onClearCats={clearCats} onClearSources={clearSources} />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span><span>Soonest first</span>
                 </div>
@@ -189,7 +190,7 @@ function Workspace() {
             </Panel>
             <Handle />
             <Panel defaultSize={48} minSize={30} className="flex flex-col bg-gridlines">
-              <QuickFilters selected={selected} onToggle={toggle} onClearCats={clearCats} desktop />
+               <QuickFilters selected={selected} onToggle={toggle} onClearCats={clearCats} onClearSources={clearSources} desktop />
               <div className="flex h-9 shrink-0 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
                  <span>{filtered.length} events · {view === "calendar" ? "grouped by date" : "soonest first"}</span><span>j/k move · o RSVP</span>
               </div>
@@ -231,13 +232,18 @@ function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme)
   return <div className="relative"><IconBtn label="Choose theme" onClick={() => setOpen((value) => !value)}><Palette className="size-4" /></IconBtn>{open && <div className="absolute right-0 top-9 z-50 w-36 overflow-hidden rounded border border-border bg-popover p-1 shadow-xl">{THEMES.map((item) => <button key={item.id} onClick={() => { setTheme(item.id); setOpen(false); }} className={cn("flex w-full items-center gap-2 rounded px-2 py-2 text-left text-xs hover:bg-secondary", theme === item.id && "bg-accent text-accent-foreground")}><span className={cn("size-3 rounded-full border border-border", item.swatch)} />{item.label}{theme === item.id && <Check className="ml-auto size-3" />}</button>)}</div>}</div>;
 }
 
-function QuickFilters({ selected, onToggle, onOpen, onClearCats, desktop }: { selected: Set<string>; onToggle: (id: string) => void; onOpen?: () => void; onClearCats: () => void; desktop?: boolean }) {
+function QuickFilters({ selected, onToggle, onOpen, onClearCats, onClearSources, desktop }: { selected: Set<string>; onToggle: (id: string) => void; onOpen?: () => void; onClearCats: () => void; onClearSources: () => void; desktop?: boolean }) {
   const cats = (["AI", "Tech", "Finance"] as const);
+  const sources = (["luma", "eventbrite", "meetup"] as const);
   const none = !cats.some((c) => selected.has(`cat:${c}`));
+  const allSources = !sources.some((source) => selected.has(`src:${source}`));
   const base = "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-semibold transition-all active:scale-95";
   return <div className={cn("flex items-center gap-2 overflow-x-auto border-b border-border [scrollbar-width:none]", desktop ? "px-3 py-2" : "px-4 py-3")}>
     <button onClick={onClearCats} className={cn(base, none ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground")}>All</button>
     {cats.map((cat) => { const on = selected.has(`cat:${cat}`); return <button key={cat} aria-pressed={on} onClick={() => onToggle(`cat:${cat}`)} className={cn(base, on ? CAT_SOLID[cat] : CAT_CLASS[cat])}>{on ? <Check className="size-3" /> : <span className={cn("size-1.5 rounded-full", CAT_DOT[cat])} />}{cat}</button>; })}
+    <span className="h-5 w-px shrink-0 bg-border" />
+    <button onClick={onClearSources} className={cn(base, allSources ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground")}>All platforms</button>
+    {sources.map((source) => { const on = selected.has(`src:${source}`); return <button key={source} aria-pressed={on} onClick={() => onToggle(`src:${source}`)} className={cn(base, on ? "border-primary bg-primary/15 text-primary" : "border-border bg-card text-muted-foreground")}><span className={cn("size-1.5 rounded-full", SRC_DOT[source])} />{SOURCE_LABEL[source]}{on && <Check className="size-3" />}</button>; })}
     {!desktop && onOpen && <button onClick={onOpen} className={cn(base, "border-border bg-card text-muted-foreground")}><SlidersHorizontal className="size-3" />More{selected.size > 0 && <span className="text-primary">{selected.size}</span>}</button>}
     <span className="ml-auto hidden shrink-0 font-mono text-[10px] text-muted-foreground sm:inline">Tap several to combine</span>
   </div>;
@@ -326,7 +332,7 @@ function EventCard({ e, active, onClick, mobile }: { e: EventRow; active: boolea
       <div className={cn("font-semibold leading-snug", mobile ? "line-clamp-2 text-[13px]" : "truncate text-[13px]")}>{e.title}</div>
       <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{e.summary}</p>
       {e.tags?.length ? <div className="mt-1.5 flex flex-wrap gap-1">{e.tags.slice(0, 3).map((t) => <TagPill key={t} tag={t} size="xs" />)}</div> : null}
-      <div className="mt-2 flex items-center justify-between gap-2"><SourceStamp e={e} compact /><div className="flex shrink-0 items-center gap-2"><RsvpSignal n={e.rsvp_count} />{Object.keys(e.additional_links ?? {}).length > 0 && <span title="Duplicate listings on other sites were merged into this one" className="rounded-sm bg-warn/15 px-1 font-mono text-[9px] uppercase text-warn">Merged ×{Object.keys(e.additional_links).length + 1}</span>}<Link to="/events/$id" params={{ id: e.id }} onClick={(ev) => ev.stopPropagation()} className="font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground hover:underline">Details</Link><a href={e.source_url} target="_blank" rel="noreferrer" onClick={openLink} aria-label={`Open ${e.title} on ${SOURCE_LABEL[e.primary_source]}`} className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-primary hover:underline">Event <ArrowUpRight className="size-3" /></a><a href={e.source_url} target="_blank" rel="noreferrer" onClick={openLink} aria-label={`Get tickets for ${e.title}`} className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary hover:bg-primary/25"><Ticket className="size-3" />Tickets</a></div></div>
+       <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><SourceStamp e={e} compact /><div className="flex shrink-0 flex-wrap items-center justify-end gap-2"><TicketAvailability e={e} compact /><RsvpSignal n={e.rsvp_count} />{Object.keys(e.additional_links ?? {}).length > 0 && <span title="Duplicate listings on other sites were merged into this one" className="rounded-sm bg-warn/15 px-1 font-mono text-[9px] uppercase text-warn">Merged ×{Object.keys(e.additional_links).length + 1}</span>}<Link to="/events/$id" params={{ id: e.id }} onClick={(ev) => ev.stopPropagation()} className="font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground hover:underline">Details</Link><a href={e.source_url} target="_blank" rel="noreferrer" onClick={openLink} aria-label={`Open ${e.title} on ${SOURCE_LABEL[e.primary_source]}`} className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-primary hover:underline">Event <ArrowUpRight className="size-3" /></a><a href={e.source_url} target="_blank" rel="noreferrer" onClick={openLink} aria-label={`Get tickets for ${e.title}`} className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary hover:bg-primary/25"><Ticket className="size-3" />Tickets</a></div></div>
     </div>
   </motion.article>;
 }
@@ -346,6 +352,7 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
     <div className="mb-3 flex flex-wrap gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div>
     <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>{e.title}</h2>
     <p className="mt-2 font-mono text-[11px] text-muted-foreground">{d.day} {d.date} · {d.time}{end ? `–${end}` : ""} · {e.ticket_price ?? "—"}</p>
+    <div className="mt-3"><TicketAvailability e={e} /></div>
     <a href={e.source_url} target="_blank" rel="noreferrer" className={cn("mt-5 flex items-center justify-center gap-1.5 rounded bg-primary font-semibold text-primary-foreground transition-opacity hover:opacity-90", mobile ? "h-12 text-sm" : "h-10 text-[13px]")}>RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" /></a>
     <a href={e.source_url} target="_blank" rel="noreferrer" className={cn("mt-2 flex items-center justify-center gap-1.5 rounded border border-primary/40 font-semibold text-primary transition-colors hover:bg-primary/10", mobile ? "h-11 text-sm" : "h-9 text-[13px]")}><Ticket className="size-4" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</a>
     <Link to="/events/$id" params={{ id: e.id }} className="mt-2 flex h-9 items-center justify-center rounded border border-border font-mono text-[11px] uppercase text-muted-foreground hover:text-foreground">Open full event page</Link>

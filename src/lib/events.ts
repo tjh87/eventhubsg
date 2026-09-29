@@ -23,6 +23,8 @@ export type EventRow = {
   additional_links: Record<string, string>;
   is_approval_required: boolean;
   ticket_price: string | null;
+  tickets_sold: number | null;
+  tickets_remaining: number | null;
   rsvp_count: number;
   confidence: number | null;
 };
