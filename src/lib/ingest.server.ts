@@ -5,6 +5,10 @@ type Platform = "luma" | "eventbrite" | "meetup";
 const FIELDS =
   "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number)";
 
+function currentDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function slug(city: string) {
   return city.toLowerCase().replace(/\s+/g, "-");
 }
@@ -13,64 +17,73 @@ function target(platform: Platform, city: string) {
   switch (platform) {
     case "luma":
       return {
-        url: "https://lu.ma/discover",
-        goal: `Logged-in session. Open the discover feed and the user's subscribed calendars. Scroll fully and extract upcoming tech, AI and finance events in ${city}. Open each event page for details. For each return ${FIELDS}. Return a JSON array.`,
-        profile: true,
+        url: `https://lu.ma/${slug(city)}`,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming public AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated social events. Preserve the displayed 2026 date and timezone exactly. For each return ${FIELDS}.`,
       };
     case "eventbrite":
       return {
         url: `https://www.eventbrite.com/d/${slug(city)}/science-and-tech--events/`,
-        goal: `Dismiss any cookie or bot challenge, scroll the search results to load all events, then extract each event. For each return ${FIELDS}. Return a JSON array.`,
-        profile: false,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated listings. Preserve the displayed 2026 date and timezone exactly. For each return ${FIELDS}.`,
       };
     case "meetup":
       return {
         url: `https://www.meetup.com/find/?keywords=technology&location=${encodeURIComponent(city)}&source=EVENTS`,
-        goal: `Scroll to load all results and extract upcoming AI, tech and fintech meetups. host_name is the group name, host_followers is group member count. For each return ${FIELDS}. Return a JSON array.`,
-        profile: false,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city} or explicitly online. Ignore past events and events in any other city. Preserve the displayed 2026 date and timezone exactly. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
       };
   }
 }
 
 async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
-  const key = process.env['TINYFISH_API_KEY'];
-  if (!key) throw new Error("TinyFish API key is not configured");
+  const connectionKey = process.env['FIRECRAWL_API_KEY'];
+  const lovableKey = process.env['LOVABLE_API_KEY'];
+  if (!connectionKey || !lovableKey) throw new Error("Firecrawl is not configured");
   const t = target(platform, city);
-  const body: Record<string, unknown> = { url: t.url, goal: t.goal };
-  if (t.profile) {
-    const profileId = process.env['TINYFISH_LUMA_PROFILE_ID'];
-    if (profileId) {
-      body['use_profile'] = true;
-      body['profile_id'] = profileId;
-    }
-  }
-  const res = await fetch("https://agent.tinyfish.ai/v1/automation/run", {
+  const res = await fetch("https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
     method: "POST",
-    headers: { "X-API-Key": key, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    headers: {
+      Authorization: `Bearer ${lovableKey}`,
+      "X-Connection-Api-Key": connectionKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      url: t.url,
+      formats: [{ type: "json", prompt: t.goal }],
+      onlyMainContent: true,
+      waitFor: 3000,
+      location: { country: "US", languages: ["en"] },
+    }),
   });
-  if (!res.ok) throw new Error(`TinyFish ${platform} ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = (await res.json()) as { result?: unknown; resultJson?: unknown };
-  let result = data.result ?? data.resultJson;
-  if (typeof result === "string") {
-    try {
-      result = JSON.parse(result);
-    } catch {
-      result = [];
-    }
-  }
-  if (result && !Array.isArray(result) && typeof result === "object") {
-    const first = Object.values(result).find(Array.isArray);
-    result = first ?? [];
-  }
+  if (!res.ok) throw new Error(`Firecrawl ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const response = (await res.json()) as { data?: { json?: unknown }; json?: unknown };
+  const json = response.data?.json ?? response.json;
+  const result = Array.isArray(json)
+    ? json
+    : json && typeof json === "object"
+      ? Object.values(json).find(Array.isArray) ?? []
+      : [];
   type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; image_url?: unknown; price_tier?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
+  const earliest = Date.now() - 12 * 60 * 60_000;
+  const normalizeUpcomingDate = (value: unknown) => {
+    const date = new Date(String(value ?? ""));
+    if (!Number.isFinite(date.getTime())) return undefined;
+    if (date.getTime() < earliest) {
+      const now = new Date();
+      date.setUTCFullYear(now.getUTCFullYear());
+      if (date.getTime() < earliest) date.setUTCFullYear(now.getUTCFullYear() + 1);
+    }
+    return date.toISOString();
+  };
   return ((result as Scraped[]) ?? [])
-    .filter((r) => r && r.title && r.source_url && r.start_time && !isNaN(Date.parse(String(r.start_time))))
+    .filter((r) => {
+      const timestamp = Date.parse(normalizeUpcomingDate(r?.start_time) ?? "");
+      const url = String(r?.source_url ?? "");
+      return r?.title && Number.isFinite(timestamp) && timestamp >= earliest && /^https:\/\//i.test(url);
+    })
     .map((r) => ({
       title: String(r.title),
       description: r.description ? String(r.description) : undefined,
-      start_time: new Date(String(r.start_time)).toISOString(),
-      end_time: r.end_time && !isNaN(Date.parse(String(r.end_time))) ? new Date(String(r.end_time)).toISOString() : undefined,
+      start_time: normalizeUpcomingDate(r.start_time) ?? new Date().toISOString(),
+      end_time: r.end_time ? normalizeUpcomingDate(r.end_time) : undefined,
       location: r.location ? String(r.location) : undefined,
       address: r.address ? String(r.address) : undefined,
       city,

@@ -244,8 +244,9 @@ function EventCard({ e, active, onClick, mobile }: { e: EventRow; active: boolea
 }
 
 function EventThumbnail({ e }: { e: EventRow }) {
-  return <div className={cn("relative aspect-square w-full shrink-0 overflow-hidden rounded border border-border bg-secondary", !e.image_url && "bg-gridlines")}>
-    {e.image_url ? <img src={e.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><span className={cn("size-2 rounded-full", CAT_DOT[e.category])} /><span className="absolute bottom-1.5 font-mono text-[8px] text-muted-foreground">{e.category.toUpperCase()}</span></div>}
+  return <div className="relative aspect-square w-full shrink-0 overflow-hidden rounded border border-border bg-secondary bg-gridlines">
+    <div className="absolute inset-0 grid place-items-center"><span className={cn("size-2 rounded-full", CAT_DOT[e.category])} /><span className="absolute bottom-1.5 font-mono text-[8px] text-muted-foreground">{e.category.toUpperCase()}</span></div>
+    {e.image_url && <img src={e.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} className="relative h-full w-full object-cover" />}
   </div>;
 }
 
@@ -253,7 +254,7 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
   const d = fmtDate(e.start_time); const end = e.end_time ? fmtDate(e.end_time).time : null;
   const mapQ = encodeURIComponent([e.venue_name, e.address, e.city].filter(Boolean).join(", "));
   return <motion.div initial={mobile ? false : { opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} className={cn(mobile ? "px-4 pb-28 pt-5" : "p-5")}>
-    {e.image_url && <img src={e.image_url} alt="" referrerPolicy="no-referrer" className="mb-4 aspect-[16/7] w-full rounded object-cover" />}
+    {e.image_url && <img src={e.image_url} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} className="mb-4 aspect-[16/7] w-full rounded object-cover" />}
     <div className="mb-3 flex flex-wrap gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div>
     <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>{e.title}</h2>
     <p className="mt-2 font-mono text-[11px] text-muted-foreground">{d.day} {d.date} · {d.time}{end ? `–${end}` : ""} · {e.ticket_price ?? "—"}</p>
