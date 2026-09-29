@@ -5,7 +5,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Search, Sun, Moon, CalendarDays, CalendarPlus, Copy, Check, MapPin, ArrowUpRight, LayoutList, LayoutGrid,
-  Activity, Keyboard, SlidersHorizontal, Radio, ChevronLeft, Palette, X, Bell, BellRing,
+  Activity, Keyboard, SlidersHorizontal, Radio, ChevronLeft, Palette, X, Bell, BellRing, Ticket,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -326,7 +326,7 @@ function EventCard({ e, active, onClick, mobile }: { e: EventRow; active: boolea
       <div className={cn("font-semibold leading-snug", mobile ? "line-clamp-2 text-[13px]" : "truncate text-[13px]")}>{e.title}</div>
       <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{e.summary}</p>
       {e.tags?.length ? <div className="mt-1.5 flex flex-wrap gap-1">{e.tags.slice(0, 3).map((t) => <TagPill key={t} tag={t} size="xs" />)}</div> : null}
-      <div className="mt-2 flex items-center justify-between gap-2"><SourceStamp e={e} compact /><div className="flex shrink-0 items-center gap-2"><RsvpSignal n={e.rsvp_count} />{Object.keys(e.additional_links ?? {}).length > 0 && <span title="Duplicate listings on other sites were merged into this one" className="rounded-sm bg-warn/15 px-1 font-mono text-[9px] uppercase text-warn">Merged ×{Object.keys(e.additional_links).length + 1}</span>}<Link to="/events/$id" params={{ id: e.id }} onClick={(ev) => ev.stopPropagation()} className="font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground hover:underline">Details</Link><a href={e.source_url} target="_blank" rel="noreferrer" onClick={openLink} aria-label={`Open ${e.title} on ${SOURCE_LABEL[e.primary_source]}`} className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-primary hover:underline">Event <ArrowUpRight className="size-3" /></a></div></div>
+      <div className="mt-2 flex items-center justify-between gap-2"><SourceStamp e={e} compact /><div className="flex shrink-0 items-center gap-2"><RsvpSignal n={e.rsvp_count} />{Object.keys(e.additional_links ?? {}).length > 0 && <span title="Duplicate listings on other sites were merged into this one" className="rounded-sm bg-warn/15 px-1 font-mono text-[9px] uppercase text-warn">Merged ×{Object.keys(e.additional_links).length + 1}</span>}<Link to="/events/$id" params={{ id: e.id }} onClick={(ev) => ev.stopPropagation()} className="font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground hover:underline">Details</Link><a href={e.source_url} target="_blank" rel="noreferrer" onClick={openLink} aria-label={`Open ${e.title} on ${SOURCE_LABEL[e.primary_source]}`} className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-primary hover:underline">Event <ArrowUpRight className="size-3" /></a><a href={e.source_url} target="_blank" rel="noreferrer" onClick={openLink} aria-label={`Get tickets for ${e.title}`} className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary hover:bg-primary/25"><Ticket className="size-3" />Tickets</a></div></div>
     </div>
   </motion.article>;
 }
@@ -347,6 +347,7 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
     <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>{e.title}</h2>
     <p className="mt-2 font-mono text-[11px] text-muted-foreground">{d.day} {d.date} · {d.time}{end ? `–${end}` : ""} · {e.ticket_price ?? "—"}</p>
     <a href={e.source_url} target="_blank" rel="noreferrer" className={cn("mt-5 flex items-center justify-center gap-1.5 rounded bg-primary font-semibold text-primary-foreground transition-opacity hover:opacity-90", mobile ? "h-12 text-sm" : "h-10 text-[13px]")}>RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" /></a>
+    <a href={e.source_url} target="_blank" rel="noreferrer" className={cn("mt-2 flex items-center justify-center gap-1.5 rounded border border-primary/40 font-semibold text-primary transition-colors hover:bg-primary/10", mobile ? "h-11 text-sm" : "h-9 text-[13px]")}><Ticket className="size-4" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</a>
     <Link to="/events/$id" params={{ id: e.id }} className="mt-2 flex h-9 items-center justify-center rounded border border-border font-mono text-[11px] uppercase text-muted-foreground hover:text-foreground">Open full event page</Link>
     <Section title="Why go"><ul className="space-y-2">{e.why_go.map((reason, i) => <li key={i} className="flex gap-2.5 text-[13px] leading-relaxed"><span className="font-mono text-primary">{String(i + 1).padStart(2, "0")}</span>{reason}</li>)}</ul></Section>
     {e.summary && <Section title="Summary"><p className="text-[13px] leading-relaxed text-muted-foreground">{e.summary}</p></Section>}

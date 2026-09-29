@@ -72,6 +72,7 @@ function Detail({ e }: { e: EventRow }) {
       </div>
       <aside className="space-y-4 md:sticky md:top-16 md:self-start">
         <a href={e.source_url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90">RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" /></a>
+        <a href={e.source_url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/10"><Ticket className="size-4" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</a>
         <div className="space-y-3 rounded border border-border bg-card p-4 text-sm">
           <Row icon={<CalendarDays className="size-4" />}>{date}</Row>
           <Row icon={<Clock className="size-4" />}>{time} <span className="text-muted-foreground">SGT</span></Row>
