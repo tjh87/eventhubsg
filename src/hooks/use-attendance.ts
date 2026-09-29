@@ -18,13 +18,6 @@ export function useAttendance() {
       setSignedIn(Boolean(data.user));
       setAuthReady(true);
     });
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
-        setSignedIn(Boolean(session?.user));
-        void queryClient.invalidateQueries({ queryKey: ["my-attendance"] });
-      }
-    });
-    return () => data.subscription.unsubscribe();
   }, [queryClient]);
 
   const query = useQuery({
