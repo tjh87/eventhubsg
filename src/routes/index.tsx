@@ -186,6 +186,13 @@ function Workspace() {
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("cat:"))));
   const clearSources = () =>
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("src:"))));
+  const setConfirmedFilter = (value: boolean) => {
+    if (value && !attendance.signedIn) {
+      void attendance.signIn();
+      return;
+    }
+    setConfirmedOnly(value);
+  };
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -250,7 +257,7 @@ function Workspace() {
                   onClearCats={clearCats}
                   onClearSources={clearSources}
                   confirmedOnly={confirmedOnly}
-                  onConfirmedOnly={setConfirmedOnly}
+                  onConfirmedOnly={setConfirmedFilter}
                 />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span>
@@ -404,7 +411,7 @@ function Workspace() {
                 onClearSources={clearSources}
                 desktop
                   confirmedOnly={confirmedOnly}
-                  onConfirmedOnly={setConfirmedOnly}
+                   onConfirmedOnly={setConfirmedFilter}
               />
               <div className="flex h-9 shrink-0 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
                 <span>
