@@ -101,7 +101,11 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en" data-theme="paper">
       <head>
         <HeadContent />
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('highsignal-theme');if(t==='carbon'||t==='cobalt'||t==='paper'){document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t!=='paper')}}catch(e){}})();` }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('highsignal-theme');if(t==='carbon'||t==='cobalt'||t==='paper'){document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t!=='paper')}}catch(e){}})();`,
+          }}
+        />
       </head>
       <body>
         {children}

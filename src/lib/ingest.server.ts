@@ -38,8 +38,8 @@ function target(platform: Platform, city: string) {
 }
 
 async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
-  const connectionKey = process.env['FIRECRAWL_API_KEY'];
-  const lovableKey = process.env['LOVABLE_API_KEY'];
+  const connectionKey = process.env["FIRECRAWL_API_KEY"];
+  const lovableKey = process.env["LOVABLE_API_KEY"];
   if (!connectionKey || !lovableKey) throw new Error("Firecrawl is not configured");
   const t = target(platform, city);
   const res = await fetch("https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
@@ -57,15 +57,33 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       location: { country: "SG", languages: ["en"] },
     }),
   });
-  if (!res.ok) throw new Error(`Firecrawl ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok)
+    throw new Error(`Firecrawl ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const response = (await res.json()) as { data?: { json?: unknown }; json?: unknown };
   const json = response.data?.json ?? response.json;
   const result = Array.isArray(json)
     ? json
     : json && typeof json === "object"
-      ? Object.values(json).find(Array.isArray) ?? []
+      ? (Object.values(json).find(Array.isArray) ?? [])
       : [];
-  type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; image_url?: unknown; price_tier?: unknown; tickets_sold?: unknown; tickets_remaining?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
+  type Scraped = {
+    title?: unknown;
+    description?: unknown;
+    start_time?: unknown;
+    end_time?: unknown;
+    location?: unknown;
+    address?: unknown;
+    source_url?: unknown;
+    image_url?: unknown;
+    price_tier?: unknown;
+    tickets_sold?: unknown;
+    tickets_remaining?: unknown;
+    is_approval_required?: unknown;
+    rsvp_count?: unknown;
+    host_name?: unknown;
+    host_followers?: unknown;
+    host_event_count?: unknown;
+  };
   const earliest = Date.now() - 12 * 60 * 60_000;
   const allowedHost = {
     luma: /(^|\.)(?:luma\.com|lu\.ma)$/i,
@@ -93,12 +111,23 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       const url = String(r?.source_url ?? "");
       const location = `${String(r?.location ?? "")} ${String(r?.address ?? "")}`;
       const meetupContext = `${location} ${String(r?.host_name ?? "")} ${String(r?.title ?? "")}`;
-      const isUnqualifiedOnlineMeetup = platform === "meetup"
-        && /\bonline\b/i.test(location)
-        && !/\bsingapore\b|\bsg\b/i.test(meetupContext);
+      const isUnqualifiedOnlineMeetup =
+        platform === "meetup" &&
+        /\bonline\b/i.test(location) &&
+        !/\bsingapore\b|\bsg\b/i.test(meetupContext);
       let host = "";
-      try { host = new URL(url).hostname; } catch { return false; }
-      return r?.title && Number.isFinite(timestamp) && timestamp >= earliest && allowedHost.test(host) && !isUnqualifiedOnlineMeetup;
+      try {
+        host = new URL(url).hostname;
+      } catch {
+        return false;
+      }
+      return (
+        r?.title &&
+        Number.isFinite(timestamp) &&
+        timestamp >= earliest &&
+        allowedHost.test(host) &&
+        !isUnqualifiedOnlineMeetup
+      );
     })
     .map((r) => ({
       title: String(r.title),
@@ -110,7 +139,8 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       city,
       source_platform: platform,
       source_url: canonicalUrl(String(r.source_url)),
-      image_url: r.image_url && /^https:\/\//i.test(String(r.image_url)) ? String(r.image_url) : undefined,
+      image_url:
+        r.image_url && /^https:\/\//i.test(String(r.image_url)) ? String(r.image_url) : undefined,
       price_tier: r.price_tier ? String(r.price_tier) : undefined,
       tickets_sold: optionalCount(r.tickets_sold),
       tickets_remaining: optionalCount(r.tickets_remaining),
@@ -146,12 +176,19 @@ function bigrams(s: string) {
 export function canonicalUrl(raw: string) {
   try {
     const u = new URL(raw);
-    u.hash = ""; u.search = "";
-    u.hostname = u.hostname.toLowerCase().replace(/^lu\.ma$/, "luma.com").replace(/^(www\.)?eventbrite\.[a-z.]+$/, "www.eventbrite.com");
+    u.hash = "";
+    u.search = "";
+    u.hostname = u.hostname
+      .toLowerCase()
+      .replace(/^lu\.ma$/, "luma.com")
+      .replace(/^(www\.)?eventbrite\.[a-z.]+$/, "www.eventbrite.com");
     return u.toString().replace(/\/$/, "");
-  } catch { return raw; }
+  } catch {
+    return raw;
+  }
 }
-const sgDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
+const sgDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
 
 export function similarity(a: string, b: string) {
   if (a === b) return 1;
@@ -165,7 +202,13 @@ export function similarity(a: string, b: string) {
 
 const WINDOW = 90 * 60_000;
 
-type Existing = { id: string; normalized_title: string; start_time: string; additional_links: Record<string, string>; source_url: string };
+type Existing = {
+  id: string;
+  normalized_title: string;
+  start_time: string;
+  additional_links: Record<string, string>;
+  source_url: string;
+};
 
 export async function runIngestion(input: { platforms: Platform[]; city?: string }) {
   // App is Singapore-only: ignore any other requested city.
@@ -175,8 +218,11 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
 
   // Single-flight: skip if another run started in the last 20 minutes and is still running.
   const { data: busy } = await supabaseAdmin
-    .from("ingestion_runs").select("id").eq("status", "running")
-    .gte("started_at", new Date(Date.now() - 20 * 60_000).toISOString()).limit(1);
+    .from("ingestion_runs")
+    .select("id")
+    .eq("status", "running")
+    .gte("started_at", new Date(Date.now() - 20 * 60_000).toISOString())
+    .limit(1);
   if (busy?.length) return { skipped: "another run in progress" };
 
   for (const platform of opts.platforms) {
@@ -211,7 +257,8 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             (x) =>
               x.source_url === e.source_url ||
               (x.normalized_title === norm && sgDay(x.start_time) === sgDay(e.start_time)) ||
-              (Math.abs(Date.parse(x.start_time) - t) <= WINDOW && similarity(x.normalized_title, norm) > 0.82),
+              (Math.abs(Date.parse(x.start_time) - t) <= WINDOW &&
+                similarity(x.normalized_title, norm) > 0.82),
           );
           if (dup && dup.source_url !== e.source_url) {
             const links = { ...(dup.additional_links ?? {}), [platform]: e.source_url };
@@ -255,20 +302,37 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             .upsert(row, { onConflict: "source_url" })
             .select("id")
             .single();
-          if (up) existing.push({ id: up.id, normalized_title: norm, start_time: e.start_time, additional_links: {}, source_url: e.source_url });
+          if (up)
+            existing.push({
+              id: up.id,
+              normalized_title: norm,
+              start_time: e.start_time,
+              additional_links: {},
+              source_url: e.source_url,
+            });
           kept++;
         }
       }
       await supabaseAdmin
         .from("ingestion_runs")
-        .update({ status: "ok", found: raw.length, kept, merged, finished_at: new Date().toISOString() })
+        .update({
+          status: "ok",
+          found: raw.length,
+          kept,
+          merged,
+          finished_at: new Date().toISOString(),
+        })
         .eq("id", runId ?? "");
       summary[platform] = { found: raw.length, kept, merged };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       await supabaseAdmin
         .from("ingestion_runs")
-        .update({ status: "error", error: msg.slice(0, 500), finished_at: new Date().toISOString() })
+        .update({
+          status: "error",
+          error: msg.slice(0, 500),
+          finished_at: new Date().toISOString(),
+        })
         .eq("id", runId ?? "");
       summary[platform] = { error: msg };
       // Stop the whole run on AI credit / access problems instead of burning more calls.

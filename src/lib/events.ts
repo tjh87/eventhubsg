@@ -48,7 +48,10 @@ export const eventsQuery = queryOptions({
 export function dedupeEvents(rows: EventRow[]) {
   const seen = new Set<string>();
   return rows.filter((e) => {
-    const key = `${e.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}|${new Date(e.start_time).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" })}`;
+    const key = `${e.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim()}|${new Date(e.start_time).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" })}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -56,4 +59,8 @@ export function dedupeEvents(rows: EventRow[]) {
 }
 
 export const SOURCE_LABEL = { luma: "Luma", eventbrite: "Eventbrite", meetup: "Meetup" } as const;
-export const CATEGORY_LABEL = { AI: "Artificial Intelligence", Tech: "Tech & Engineering", Finance: "Finance & VC" } as const;
+export const CATEGORY_LABEL = {
+  AI: "Artificial Intelligence",
+  Tech: "Tech & Engineering",
+  Finance: "Finance & VC",
+} as const;
