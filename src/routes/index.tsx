@@ -133,6 +133,7 @@ function Workspace() {
               <MobilePanel key="calendar" title="Events by date" onBack={() => setMobileView("feed")}>
                 <DateCalendar events={filtered} selectedDate={selectedDate} onSelectDate={setSelectedDate} onSelectEvent={pickEvent} mobile />
                 <SyncDrawer selected={selected} standalone />
+                <div className="mt-4 overflow-hidden rounded border border-border"><Telemetry /></div>
               </MobilePanel>
             )}
             {mobileView === "detail" && active && (
@@ -334,7 +335,7 @@ function Shortcuts() { const keys = [["j / k", "Next / previous"], ["/", "Search
 
 function Telemetry() {
   const fetchStatus = useServerFn(getScrapeStatus);
-  const { data: rows = [], dataUpdatedAt } = useQuery({ queryKey: ["scrape-status"], queryFn: () => fetchStatus(), refetchInterval: 30_000 });
+  const { data: rows = [] } = useQuery({ queryKey: ["scrape-status"], queryFn: () => fetchStatus(), refetchInterval: 30_000 });
   const ago = (iso: string | null) => { if (!iso) return "never"; const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
   const total = rows.reduce((n, r) => n + r.events, 0);
   const last = rows.map((r) => r.started_at).filter(Boolean).sort().at(-1) ?? null;
@@ -350,7 +351,6 @@ function Telemetry() {
         {r.status === "ok" && r.found === 0 && <div className="text-warn">No listings returned last run</div>}
       </div>
     </div>)}</div>
-    {dataUpdatedAt ? null : null}
   </div>;
 }
 
