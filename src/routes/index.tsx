@@ -4,9 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Search, Sun, Moon, CalendarPlus, Copy, Check, MapPin, Users, ArrowUpRight, LayoutList, LayoutGrid, Activity, Keyboard,
+  Search, Sun, Moon, CalendarPlus, Copy, Check, MapPin, ArrowUpRight, LayoutList, LayoutGrid,
+  Activity, Keyboard, SlidersHorizontal, Radio, ChevronLeft, Palette, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { eventsQuery, runsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
 import { ApprovalPill, CategoryPill, RsvpSignal, SourceStamp, SRC_DOT, fmtDate } from "@/components/EventBits";
@@ -26,6 +28,13 @@ export const Route = createFileRoute("/")({
 });
 
 const CAT_DOT = { AI: "bg-cat-ai", Tech: "bg-cat-tech", Finance: "bg-cat-finance" } as const;
+type Theme = "carbon" | "paper" | "cobalt";
+type MobileView = "feed" | "filters" | "calendar" | "detail";
+const THEMES: { id: Theme; label: string; swatch: string }[] = [
+  { id: "carbon", label: "Carbon", swatch: "bg-theme-carbon" },
+  { id: "paper", label: "Paper", swatch: "bg-theme-paper" },
+  { id: "cobalt", label: "Cobalt", swatch: "bg-theme-cobalt" },
+];
 
 function Workspace() {
   const { data: events = [], isLoading } = useQuery(eventsQuery);
@@ -33,12 +42,21 @@ function Workspace() {
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "grid">("list");
-  const [dark, setDark] = useState(true);
+  const [theme, setTheme] = useState<Theme>("carbon");
+  const [mobileView, setMobileView] = useState<MobileView>("feed");
   const searchRef = useRef<HTMLInputElement>(null);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
+    const saved = window.localStorage.getItem("highsignal-theme") as Theme | null;
+    if (saved && THEMES.some((item) => item.id === saved)) setTheme(saved);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset["theme"] = theme;
+    document.documentElement.classList.toggle("dark", theme !== "paper");
+    window.localStorage.setItem("highsignal-theme", theme);
+  }, [theme]);
 
   const branches: Branch[] = useMemo(() => {
     const count = (fn: (e: EventRow) => boolean) => events.filter(fn).length;
@@ -51,7 +69,7 @@ function Workspace() {
   }, [events]);
 
   const filtered = useMemo(() => {
-    const by = (p: string) => [...selected].filter((s) => s.startsWith(p + ":")).map((s) => s.slice(p.length + 1));
+    const by = (p: string) => [...selected].filter((s) => s.startsWith(`${p}:`)).map((s) => s.slice(p.length + 1));
     const cats = by("cat"), cities = by("city"), srcs = by("src");
     const q = query.trim().toLowerCase();
     return events.filter((e) =>
@@ -63,303 +81,194 @@ function Workspace() {
   }, [events, selected, query]);
 
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0] ?? null;
+  const toggle = (id: string) => setSelected((current) => { const next = new Set(current); next.has(id) ? next.delete(id) : next.add(id); return next; });
+  const pickEvent = (id: string) => { setActiveId(id); if (isMobile) setMobileView("detail"); };
 
   useEffect(() => {
+    if (isMobile) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "INPUT") {
-        if (e.key === "Escape") (e.target as HTMLInputElement).blur();
-        return;
-      }
+      if ((e.target as HTMLElement)?.tagName === "INPUT") { if (e.key === "Escape") (e.target as HTMLInputElement).blur(); return; }
       const idx = active ? filtered.findIndex((x) => x.id === active.id) : -1;
-      if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); const n = filtered[Math.min(idx + 1, filtered.length - 1)]; if (n) setActiveId(n.id); }
-      if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); const n = filtered[Math.max(idx - 1, 0)]; if (n) setActiveId(n.id); }
+      if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); const next = filtered[Math.min(idx + 1, filtered.length - 1)]; if (next) setActiveId(next.id); }
+      if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); const next = filtered[Math.max(idx - 1, 0)]; if (next) setActiveId(next.id); }
       if (e.key === "/") { e.preventDefault(); searchRef.current?.focus(); }
       if (e.key === "o" && active) window.open(active.source_url, "_blank");
-      if (e.key === "t") setDark((d) => !d);
-      if (e.key === "g") setView((v) => (v === "list" ? "grid" : "list"));
+      if (e.key === "g") setView((current) => current === "list" ? "grid" : "list");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [filtered, active]);
+  }, [filtered, active, isMobile]);
 
-  useEffect(() => {
-    if (active) document.getElementById(`ev-${active.id}`)?.scrollIntoView({ block: "nearest" });
-  }, [active?.id]);
-
-  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  if (isMobile) {
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+        <MobileHeader query={query} setQuery={setQuery} searchRef={searchRef} theme={theme} setTheme={setTheme} />
+        <main className="min-h-0 flex-1 overflow-y-auto pb-20">
+          <AnimatePresence mode="wait" initial={false}>
+            {mobileView === "feed" && (
+              <div key="feed">
+                <QuickFilters selected={selected} onToggle={toggle} onOpen={() => setMobileView("filters")} />
+                <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
+                  <span>{filtered.length} signals</span><span>Soonest first</span>
+                </div>
+                <EventFeed events={filtered} active={active} isLoading={isLoading} view="list" onSelect={pickEvent} mobile />
+              </div>
+            )}
+            {mobileView === "filters" && (
+              <MobilePanel key="filters" title="Filter signals" onBack={() => setMobileView("feed")}>
+                <BranchedMenu branches={branches} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())} total={events.length} />
+                <button onClick={() => setMobileView("feed")} className="mt-6 h-11 w-full rounded bg-primary text-sm font-semibold text-primary-foreground">Show {filtered.length} events</button>
+              </MobilePanel>
+            )}
+            {mobileView === "calendar" && (
+              <MobilePanel key="calendar" title="Calendar sync" onBack={() => setMobileView("feed")}>
+                <SyncDrawer selected={selected} standalone />
+              </MobilePanel>
+            )}
+            {mobileView === "detail" && active && (
+              <div key={active.id}>
+                <div className="sticky top-0 z-20 flex h-12 items-center border-b border-border bg-background/95 px-2 backdrop-blur">
+                  <IconBtn label="Back to events" onClick={() => setMobileView("feed")}><ChevronLeft className="size-5" /></IconBtn>
+                  <span className="ml-2 font-mono text-[11px] uppercase text-muted-foreground">Event brief</span>
+                </div>
+                <Inspector e={active} mobile />
+              </div>
+            )}
+          </AnimatePresence>
+        </main>
+        <MobileNav active={mobileView} onChange={setMobileView} filterCount={selected.size} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
-      <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border px-3">
-        <div className="flex items-center gap-2 font-mono text-[13px] font-medium tracking-tight">
-          <span className="grid size-5 place-items-center rounded-sm bg-primary text-[10px] font-bold text-primary-foreground">HS</span>
-          HighSignal
-          <span className="text-muted-foreground">/ events</span>
+      <header className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(240px,420px)_minmax(0,1fr)] items-center gap-4 border-b border-border px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid size-7 shrink-0 place-items-center rounded bg-primary font-mono text-[10px] font-bold text-primary-foreground">HS</span>
+          <span className="truncate text-[13px] font-semibold">HighSignal</span>
+          <span className="font-mono text-[11px] text-muted-foreground">/ events</span>
         </div>
-        <div className="relative ml-4 max-w-md flex-1">
-          <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search events, hosts, tags"
-            className="h-7 w-full rounded border border-border bg-secondary/50 pl-8 pr-8 font-mono text-[12px] outline-none placeholder:text-muted-foreground focus:border-ring"
-          />
-          <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">/</kbd>
-        </div>
-        <div className="ml-auto flex items-center gap-1">
-          <IconBtn label="Toggle view (g)" onClick={() => setView((v) => (v === "list" ? "grid" : "list"))}>
-            {view === "list" ? <LayoutGrid className="size-3.5" /> : <LayoutList className="size-3.5" />}
-          </IconBtn>
-          <IconBtn label="Toggle theme (t)" onClick={() => setDark((d) => !d)}>
-            {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-          </IconBtn>
+        <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
+        <div className="flex justify-end gap-1">
+          <IconBtn label="Toggle view (g)" onClick={() => setView((current) => current === "list" ? "grid" : "list")}>{view === "list" ? <LayoutGrid className="size-4" /> : <LayoutList className="size-4" />}</IconBtn>
+          <ThemeMenu theme={theme} setTheme={setTheme} />
         </div>
       </header>
-
-      <PanelGroup direction="vertical" className="flex-1">
-        <Panel defaultSize={82} minSize={40}>
+      <PanelGroup direction="vertical" className="min-h-0 flex-1">
+        <Panel defaultSize={84} minSize={45}>
           <PanelGroup direction="horizontal" autoSaveId="hs-main">
-            <Panel defaultSize={18} minSize={12} maxSize={30} className="overflow-y-auto border-r border-border p-3">
+            <Panel defaultSize={20} minSize={16} maxSize={28} className="overflow-y-auto border-r border-border bg-sidebar p-4">
               <BranchedMenu branches={branches} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())} total={events.length} />
               <SyncDrawer selected={selected} />
               <Shortcuts />
             </Panel>
             <Handle />
-            <Panel defaultSize={50} minSize={30} className="bg-gridlines">
-              <div className="flex h-8 items-center justify-between border-b border-border bg-background/80 px-3 font-mono text-[11px] text-muted-foreground backdrop-blur">
-                <span>{filtered.length} events · sorted by start time</span>
-                <span>j/k to move · o to RSVP</span>
+            <Panel defaultSize={48} minSize={30} className="bg-gridlines">
+              <div className="flex h-9 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
+                <span>{filtered.length} events · soonest first</span><span>j/k move · o RSVP</span>
               </div>
-              <div className="h-[calc(100%-2rem)] overflow-y-auto p-3">
-                {isLoading ? (
-                  <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-24 animate-pulse rounded border border-border bg-card" />)}</div>
-                ) : filtered.length === 0 ? (
-                  <div className="grid h-64 place-items-center font-mono text-[12px] text-muted-foreground">No events match these filters.</div>
-                ) : (
-                  <div className={cn(view === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2" : "space-y-2")}>
-                    {filtered.map((e) => (
-                      <EventCard key={e.id} e={e} active={active?.id === e.id} onClick={() => setActiveId(e.id)} />
-                    ))}
-                  </div>
-                )}
-              </div>
+              <div className="h-[calc(100%-2.25rem)] overflow-y-auto p-3"><EventFeed events={filtered} active={active} isLoading={isLoading} view={view} onSelect={pickEvent} /></div>
             </Panel>
             <Handle />
-            <Panel defaultSize={32} minSize={22} className="overflow-y-auto">
-              <AnimatePresence mode="wait">
-                {active ? <Inspector key={active.id} e={active} /> : null}
-              </AnimatePresence>
+            <Panel defaultSize={32} minSize={24} className="overflow-y-auto bg-background">
+              <AnimatePresence mode="wait">{active ? <Inspector key={active.id} e={active} /> : null}</AnimatePresence>
             </Panel>
           </PanelGroup>
         </Panel>
         <PanelResizeHandle className="h-px bg-border transition-colors hover:bg-primary data-[resize-handle-state=drag]:bg-primary" />
-        <Panel defaultSize={18} minSize={8} className="overflow-hidden">
-          <Telemetry />
-        </Panel>
+        <Panel defaultSize={16} minSize={9} className="overflow-hidden"><Telemetry /></Panel>
       </PanelGroup>
     </div>
   );
 }
 
-function Handle() {
-  return <PanelResizeHandle className="w-px bg-border transition-colors hover:bg-primary data-[resize-handle-state=drag]:bg-primary" />;
+function MobileHeader({ query, setQuery, searchRef, theme, setTheme }: { query: string; setQuery: (value: string) => void; searchRef: React.RefObject<HTMLInputElement | null>; theme: Theme; setTheme: (theme: Theme) => void }) {
+  return <header className="shrink-0 border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
+    <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2"><span className="grid size-7 shrink-0 place-items-center rounded bg-primary font-mono text-[10px] font-bold text-primary-foreground">HS</span><span className="truncate text-sm font-semibold">HighSignal</span><span className="font-mono text-[10px] text-muted-foreground">LIVE</span></div>
+      <ThemeMenu theme={theme} setTheme={setTheme} />
+    </div>
+    <SearchField query={query} setQuery={setQuery} searchRef={searchRef} mobile />
+  </header>;
 }
 
-function IconBtn({ children, label, onClick }: { children: React.ReactNode; label: string; onClick: () => void }) {
-  return (
-    <button aria-label={label} title={label} onClick={onClick} className="grid size-7 place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
-      {children}
-    </button>
-  );
+function SearchField({ query, setQuery, searchRef, mobile }: { query: string; setQuery: (value: string) => void; searchRef: React.RefObject<HTMLInputElement | null>; mobile?: boolean }) {
+  return <div className={cn("relative", mobile && "w-full")}><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events, hosts, tags" className={cn("w-full rounded border border-input bg-secondary/60 pl-9 pr-9 font-mono text-xs outline-none transition-colors placeholder:text-muted-foreground focus:border-ring", mobile ? "h-10" : "h-8")} />{!mobile && <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">/</kbd>}</div>;
 }
 
-function EventCard({ e, active, onClick }: { e: EventRow; active: boolean; onClick: () => void }) {
+function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme) => void }) {
+  const [open, setOpen] = useState(false);
+  return <div className="relative"><IconBtn label="Choose theme" onClick={() => setOpen((value) => !value)}><Palette className="size-4" /></IconBtn>{open && <div className="absolute right-0 top-9 z-50 w-36 overflow-hidden rounded border border-border bg-popover p-1 shadow-xl">{THEMES.map((item) => <button key={item.id} onClick={() => { setTheme(item.id); setOpen(false); }} className={cn("flex w-full items-center gap-2 rounded px-2 py-2 text-left text-xs hover:bg-secondary", theme === item.id && "bg-accent text-accent-foreground")}><span className={cn("size-3 rounded-full border border-border", item.swatch)} />{item.label}{theme === item.id && <Check className="ml-auto size-3" />}</button>)}</div>}</div>;
+}
+
+function QuickFilters({ selected, onToggle, onOpen }: { selected: Set<string>; onToggle: (id: string) => void; onOpen: () => void }) {
+  return <div className="flex gap-2 overflow-x-auto border-b border-border px-4 py-3 [scrollbar-width:none]">{(["AI", "Tech", "Finance"] as const).map((cat) => <button key={cat} onClick={() => onToggle(`cat:${cat}`)} className={cn("shrink-0 rounded border px-3 py-1.5 font-mono text-[11px] transition-colors", selected.has(`cat:${cat}`) ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground")}>{cat}</button>)}<button onClick={onOpen} className="flex shrink-0 items-center gap-1.5 rounded border border-border bg-card px-3 py-1.5 font-mono text-[11px] text-muted-foreground"><SlidersHorizontal className="size-3" />More{selected.size > 0 && <span className="text-primary">{selected.size}</span>}</button></div>;
+}
+
+function MobileNav({ active, onChange, filterCount }: { active: MobileView; onChange: (view: MobileView) => void; filterCount: number }) {
+  const items: { id: MobileView; label: string; icon: React.ReactNode }[] = [
+    { id: "feed", label: "Discover", icon: <Radio className="size-5" /> },
+    { id: "filters", label: "Filters", icon: <SlidersHorizontal className="size-5" /> },
+    { id: "calendar", label: "Calendar", icon: <CalendarPlus className="size-5" /> },
+  ];
+  return <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-3 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">{items.map((item) => <button key={item.id} onClick={() => onChange(item.id)} className={cn("relative flex flex-col items-center justify-center gap-1 font-mono text-[10px]", active === item.id ? "text-primary" : "text-muted-foreground")}>{item.icon}{item.label}{item.id === "filters" && filterCount > 0 && <span className="absolute left-[55%] top-2 grid size-4 place-items-center rounded-full bg-primary text-[9px] text-primary-foreground">{filterCount}</span>}</button>)}</nav>;
+}
+
+function MobilePanel({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
+  return <section className="min-h-full p-4"><div className="mb-5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2"><IconBtn label="Back" onClick={onBack}><ChevronLeft className="size-5" /></IconBtn><h1 className="truncate text-base font-semibold">{title}</h1><span /></div>{children}</section>;
+}
+
+function EventFeed({ events, active, isLoading, view, onSelect, mobile }: { events: EventRow[]; active: EventRow | null; isLoading: boolean; view: "list" | "grid"; onSelect: (id: string) => void; mobile?: boolean }) {
+  if (isLoading) return <div className={cn("space-y-2", mobile && "p-4")}>{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded border border-border bg-card" />)}</div>;
+  if (!events.length) return <div className="grid h-64 place-items-center px-6 text-center font-mono text-xs text-muted-foreground">No events match these filters.</div>;
+  return <div className={cn(view === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-2" : mobile ? "divide-y divide-border" : "space-y-2")}>{events.map((event) => <EventCard key={event.id} e={event} active={active?.id === event.id} onClick={() => onSelect(event.id)} mobile={mobile === true} />)}</div>;
+}
+
+function Handle() { return <PanelResizeHandle className="w-px bg-border transition-colors hover:bg-primary data-[resize-handle-state=drag]:bg-primary" />; }
+function IconBtn({ children, label, onClick }: { children: React.ReactNode; label: string; onClick: () => void }) { return <button aria-label={label} title={label} onClick={onClick} className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{children}</button>; }
+
+function EventCard({ e, active, onClick, mobile }: { e: EventRow; active: boolean; onClick: () => void; mobile?: boolean }) {
   const d = fmtDate(e.start_time);
-  return (
-    <motion.button
-      id={`ev-${e.id}`}
-      onClick={onClick}
-      whileHover={{ y: -2 }}
-      transition={{ type: "spring", stiffness: 350, damping: 28 }}
-      className={cn(
-        "group flex w-full gap-3 rounded border bg-card p-3 text-left transition-colors",
-        active ? "border-primary/60 ring-1 ring-primary/30" : "border-border hover:border-foreground/20",
-      )}
-    >
-      <div className="w-12 shrink-0 border-r border-border pr-3 font-mono">
-        <div className="text-[10px] uppercase text-muted-foreground">{d.day}</div>
-        <div className="text-[13px] font-medium leading-tight">{d.date}</div>
-        <div className="mt-1 text-[10px] text-muted-foreground">{d.time}</div>
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="mb-1 flex flex-wrap items-center gap-1.5">
-          <CategoryPill c={e.category} />
-          {e.is_approval_required && <ApprovalPill />}
-        </div>
-        <div className="truncate text-[14px] font-medium tracking-tight">{e.title}</div>
-        <div className="mt-0.5 line-clamp-1 text-[12px] text-muted-foreground">{e.summary}</div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <SourceStamp e={e} />
-          <RsvpSignal n={e.rsvp_count} />
-        </div>
-      </div>
-    </motion.button>
-  );
+  const hoverMotion = mobile ? {} : { whileHover: { y: -2 } };
+  return <motion.button id={`ev-${e.id}`} onClick={onClick} {...hoverMotion} transition={{ type: "spring", stiffness: 350, damping: 28 }} className={cn("group w-full text-left transition-colors", mobile ? "border-l-2 border-transparent bg-background px-4 py-4 active:bg-secondary" : "flex gap-3 rounded border bg-card p-3", active && !mobile ? "border-primary/60 ring-1 ring-primary/30" : !mobile && "border-border hover:border-foreground/20", active && mobile && "border-l-primary bg-secondary/40")}>
+    {mobile ? <><div className="mb-2 flex items-start justify-between gap-3"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div><span className="shrink-0 font-mono text-[10px] text-muted-foreground">{d.date.toUpperCase()} · {d.time}</span></div><div className="text-[15px] font-semibold leading-snug">{e.title}</div><p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">{e.summary}</p><div className="mt-3 flex items-center justify-between gap-3"><SourceStamp e={e} /><RsvpSignal n={e.rsvp_count} /></div></> : <><div className="w-12 shrink-0 border-r border-border pr-3 font-mono"><div className="text-[10px] uppercase text-muted-foreground">{d.day}</div><div className="text-[13px] font-medium leading-tight">{d.date}</div><div className="mt-1 text-[10px] text-muted-foreground">{d.time}</div></div><div className="min-w-0 flex-1"><div className="mb-1 flex flex-wrap items-center gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div><div className="truncate text-[14px] font-medium">{e.title}</div><div className="mt-0.5 line-clamp-1 text-[12px] text-muted-foreground">{e.summary}</div><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><SourceStamp e={e} /><RsvpSignal n={e.rsvp_count} /></div></div></>}
+  </motion.button>;
 }
 
-function Inspector({ e }: { e: EventRow }) {
-  const d = fmtDate(e.start_time);
-  const end = e.end_time ? fmtDate(e.end_time).time : null;
+function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
+  const d = fmtDate(e.start_time); const end = e.end_time ? fmtDate(e.end_time).time : null;
   const mapQ = encodeURIComponent([e.venue_name, e.address, e.city].filter(Boolean).join(", "));
-  return (
-    <motion.div initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} className="p-4">
-      <div className="mb-2 flex flex-wrap gap-1.5">
-        <CategoryPill c={e.category} />
-        {e.is_approval_required && <ApprovalPill />}
-      </div>
-      <h2 className="text-[19px] font-semibold leading-snug tracking-tight">{e.title}</h2>
-      <p className="mt-1 font-mono text-[12px] text-muted-foreground">
-        {d.day} {d.date} · {d.time}{end ? `–${end}` : ""} · {e.ticket_price ?? "—"}
-      </p>
-      <a href={e.source_url} target="_blank" rel="noreferrer" className="mt-4 flex h-9 items-center justify-center gap-1.5 rounded bg-primary text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90">
-        RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-3.5" />
-      </a>
-
-      <Section title="Why go">
-        <ul className="space-y-1.5">
-          {e.why_go.map((w, i) => (
-            <li key={i} className="flex gap-2 text-[13px]"><span className="font-mono text-primary">{String(i + 1).padStart(2, "0")}</span>{w}</li>
-          ))}
-        </ul>
-      </Section>
-
-      {e.summary && <Section title="Summary"><p className="text-[13px] leading-relaxed text-muted-foreground">{e.summary}</p></Section>}
-
-      <Section title="Host">
-        <div className="grid grid-cols-3 gap-px overflow-hidden rounded border border-border bg-border font-mono">
-          <Metric label="Host" value={e.host_name ?? "—"} wide />
-          <Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} />
-          <Metric label="Events" value={e.host_event_count?.toString() ?? "—"} />
-          <Metric label="Going" value={e.rsvp_count.toString()} />
-        </div>
-      </Section>
-
-      <Section title="Venue">
-        <div className="flex items-start gap-2 text-[13px]">
-          <MapPin className="mt-0.5 size-3.5 text-muted-foreground" />
-          <div>
-            <div>{e.venue_name ?? "TBA"}</div>
-            <div className="text-muted-foreground">{[e.address, e.city].filter(Boolean).join(", ")}</div>
-          </div>
-        </div>
-        <a href={`https://www.google.com/maps/search/?api=1&query=${mapQ}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground">
-          Open in maps <ArrowUpRight className="size-3" />
-        </a>
-      </Section>
-
-      <Section title="Listed on"><SourceStamp e={e} /></Section>
-      {e.tags?.length ? (
-        <Section title="Tags">
-          <div className="flex flex-wrap gap-1">{e.tags.map((t) => <span key={t} className="rounded-sm bg-secondary px-1.5 py-px font-mono text-[11px] text-muted-foreground">#{t}</span>)}</div>
-        </Section>
-      ) : null}
-    </motion.div>
-  );
+  return <motion.div initial={mobile ? false : { opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} className={cn(mobile ? "px-4 pb-28 pt-5" : "p-5")}>
+    <div className="mb-3 flex flex-wrap gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div>
+    <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>{e.title}</h2>
+    <p className="mt-2 font-mono text-[11px] text-muted-foreground">{d.day} {d.date} · {d.time}{end ? `–${end}` : ""} · {e.ticket_price ?? "—"}</p>
+    <a href={e.source_url} target="_blank" rel="noreferrer" className={cn("mt-5 flex items-center justify-center gap-1.5 rounded bg-primary font-semibold text-primary-foreground transition-opacity hover:opacity-90", mobile ? "h-12 text-sm" : "h-10 text-[13px]")}>RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" /></a>
+    <Section title="Why go"><ul className="space-y-2">{e.why_go.map((reason, i) => <li key={i} className="flex gap-2.5 text-[13px] leading-relaxed"><span className="font-mono text-primary">{String(i + 1).padStart(2, "0")}</span>{reason}</li>)}</ul></Section>
+    {e.summary && <Section title="Summary"><p className="text-[13px] leading-relaxed text-muted-foreground">{e.summary}</p></Section>}
+    <Section title="Host"><div className="grid grid-cols-3 gap-px overflow-hidden rounded border border-border bg-border font-mono"><Metric label="Host" value={e.host_name ?? "—"} wide /><Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} /><Metric label="Events" value={e.host_event_count?.toString() ?? "—"} /><Metric label="Going" value={e.rsvp_count.toString()} /></div></Section>
+    <Section title="Venue"><div className="flex items-start gap-2 text-[13px]"><MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><div>{e.venue_name ?? "TBA"}</div><div className="text-muted-foreground">{[e.address, e.city].filter(Boolean).join(", ")}</div></div></div><a href={`https://www.google.com/maps/search/?api=1&query=${mapQ}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground">Open in maps <ArrowUpRight className="size-3" /></a></Section>
+    <Section title="Listed on"><SourceStamp e={e} /></Section>
+    {e.tags?.length ? <Section title="Tags"><div className="flex flex-wrap gap-1">{e.tags.map((tag) => <span key={tag} className="rounded-sm bg-secondary px-1.5 py-px font-mono text-[11px] text-muted-foreground">#{tag}</span>)}</div></Section> : null}
+  </motion.div>;
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-5 border-t border-border pt-3">
-      <h3 className="mb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{title}</h3>
-      {children}
-    </section>
-  );
-}
+function Section({ title, children }: { title: string; children: React.ReactNode }) { return <section className="mt-6 border-t border-border pt-4"><h3 className="mb-3 font-mono text-[10px] uppercase text-muted-foreground">{title}</h3>{children}</section>; }
+function Metric({ label, value, wide }: { label: string; value: string; wide?: boolean }) { return <div className={cn("bg-card px-2 py-2", wide && "col-span-2")}><div className="text-[9px] uppercase text-muted-foreground">{label}</div><div className="truncate text-[12px]">{value}</div></div>; }
 
-function Metric({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
-  return (
-    <div className={cn("bg-card px-2 py-1.5", wide && "col-span-2")}>
-      <div className="text-[9px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="truncate text-[12px]">{value}</div>
-    </div>
-  );
-}
-
-function SyncDrawer({ selected }: { selected: Set<string> }) {
-  const [copied, setCopied] = useState(false);
-  const [origin, setOrigin] = useState("");
+function SyncDrawer({ selected, standalone }: { selected: Set<string>; standalone?: boolean }) {
+  const [copied, setCopied] = useState(false); const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.host), []);
-  const params = new URLSearchParams();
-  const cats = [...selected].filter((s) => s.startsWith("cat:"));
-  const cities = [...selected].filter((s) => s.startsWith("city:"));
-  const srcs = [...selected].filter((s) => s.startsWith("src:"));
-  if (cats.length === 1) params.set("category", cats[0]!.slice(4));
-  if (cities.length === 1) params.set("city", cities[0]!.slice(5));
-  if (srcs.length === 1) params.set("source", srcs[0]!.slice(4));
-  const qs = params.toString() ? `?${params}` : "";
-  const path = `${origin}/api/public/calendar/feed.ics${qs}`;
-  return (
-    <div className="mt-6 rounded border border-border bg-card p-3">
-      <div className="mb-1 flex items-center gap-1.5 text-[12px] font-medium"><CalendarPlus className="size-3.5 text-primary" /> Calendar sync</div>
-      <p className="mb-2 text-[11px] text-muted-foreground">Live feed for Apple, Google or Outlook. Uses one domain, city and source filter if selected.</p>
-      <div className="mb-2 truncate rounded bg-secondary px-2 py-1 font-mono text-[10px] text-muted-foreground">webcal://{path}</div>
-      <div className="flex gap-1">
-        <a href={`webcal://${path}`} className="flex-1 rounded bg-primary py-1 text-center text-[11px] font-medium text-primary-foreground">Subscribe</a>
-        <button
-          onClick={() => { navigator.clipboard.writeText(`https://${path}`); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-          className="grid w-8 place-items-center rounded border border-border text-muted-foreground hover:text-foreground"
-          aria-label="Copy feed link"
-        >
-          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-        </button>
-      </div>
-    </div>
-  );
+  const params = new URLSearchParams(); const cats = [...selected].filter((s) => s.startsWith("cat:")); const cities = [...selected].filter((s) => s.startsWith("city:")); const srcs = [...selected].filter((s) => s.startsWith("src:"));
+  if (cats.length === 1) params.set("category", cats[0]?.slice(4) ?? ""); if (cities.length === 1) params.set("city", cities[0]?.slice(5) ?? ""); if (srcs.length === 1) params.set("source", srcs[0]?.slice(4) ?? "");
+  const qs = params.toString() ? `?${params}` : ""; const path = `${origin}/api/public/calendar/feed.ics${qs}`;
+  return <div className={cn("rounded border border-border bg-card p-4", !standalone && "mt-6")}><div className="mb-2 flex items-center gap-2 text-[13px] font-medium"><CalendarPlus className="size-4 text-primary" />Live calendar</div><p className="mb-4 text-[12px] leading-relaxed text-muted-foreground">Keep matching events updated in Apple Calendar, Google Calendar, or Outlook.</p><div className="mb-3 overflow-hidden text-ellipsis whitespace-nowrap rounded bg-secondary px-2 py-2 font-mono text-[10px] text-muted-foreground">webcal://{path}</div><div className="flex gap-2"><a href={`webcal://${path}`} className="flex h-10 flex-1 items-center justify-center rounded bg-primary text-xs font-semibold text-primary-foreground">Subscribe</a><button onClick={() => { navigator.clipboard.writeText(`https://${path}`); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="grid size-10 place-items-center rounded border border-border text-muted-foreground" aria-label="Copy feed link">{copied ? <Check className="size-4" /> : <Copy className="size-4" />}</button></div></div>;
 }
 
-function Shortcuts() {
-  const keys = [["j / k", "Next / previous"], ["/", "Search"], ["o", "Open RSVP"], ["g", "Grid / list"], ["t", "Theme"]];
-  return (
-    <div className="mt-4 space-y-1 px-1 font-mono text-[10px] text-muted-foreground">
-      <div className="mb-1 flex items-center gap-1 uppercase tracking-[0.14em]"><Keyboard className="size-3" /> Keys</div>
-      {keys.map(([k, v]) => (
-        <div key={k} className="flex justify-between"><kbd className="rounded border border-border px-1">{k}</kbd><span>{v}</span></div>
-      ))}
-    </div>
-  );
-}
+function Shortcuts() { const keys = [["j / k", "Next / previous"], ["/", "Search"], ["o", "Open RSVP"], ["g", "Grid / list"]]; return <div className="mt-5 space-y-1.5 px-1 font-mono text-[10px] text-muted-foreground"><div className="mb-2 flex items-center gap-1 uppercase"><Keyboard className="size-3" /> Keys</div>{keys.map(([key, value]) => <div key={key} className="flex justify-between"><kbd className="rounded border border-border px-1">{key}</kbd><span>{value}</span></div>)}</div>; }
 
 function Telemetry() {
   const { data: runs = [] } = useQuery({ ...runsQuery, refetchInterval: 30_000 });
-  const latest = (["luma", "eventbrite", "meetup"] as const).map((p) => ({ p, r: runs.find((x) => x.platform === p) }));
-  return (
-    <div className="flex h-full flex-col font-mono text-[11px]">
-      <div className="flex h-7 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground">
-        <Activity className="size-3" /> Ingestion telemetry
-      </div>
-      <div className="grid flex-1 grid-cols-3 gap-px overflow-y-auto bg-border">
-        {latest.map(({ p, r }) => (
-          <div key={p} className="bg-background p-3">
-            <div className="flex items-center gap-1.5">
-              <span className={cn("size-1.5 rounded-full", SRC_DOT[p])} />
-              <span className="text-foreground">{SOURCE_LABEL[p]}</span>
-              <span className={cn("ml-auto rounded-sm px-1 text-[9px] uppercase", !r ? "text-muted-foreground" : r.status === "ok" ? "bg-primary/15 text-primary" : r.status === "error" ? "bg-destructive/15 text-destructive" : "bg-warn/15 text-warn")}>
-                {r?.status ?? "idle"}
-              </span>
-            </div>
-            {r ? (
-              <div className="mt-2 space-y-0.5 text-muted-foreground">
-                <div>last sync {new Date(r.started_at).toLocaleString()}</div>
-                <div className="text-foreground">{r.found} found · {r.kept} kept · {r.merged} merged</div>
-                {r.error && <div className="line-clamp-2 text-destructive">{r.error}</div>}
-              </div>
-            ) : (
-              <div className="mt-2 text-muted-foreground">No runs yet. Showing sample events.</div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  const latest = (["luma", "eventbrite", "meetup"] as const).map((platform) => ({ platform, run: runs.find((item) => item.platform === platform) }));
+  return <div className="flex h-full flex-col font-mono text-[11px]"><div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground"><Activity className="size-3" /> Ingestion telemetry</div><div className="grid flex-1 grid-cols-3 gap-px overflow-y-auto bg-border">{latest.map(({ platform, run }) => <div key={platform} className="bg-background p-3"><div className="flex items-center gap-1.5"><span className={cn("size-1.5 rounded-full", SRC_DOT[platform])} /><span>{SOURCE_LABEL[platform]}</span><span className={cn("ml-auto rounded-sm px-1 text-[9px] uppercase", !run ? "text-muted-foreground" : run.status === "ok" ? "bg-primary/15 text-primary" : run.status === "error" ? "bg-destructive/15 text-destructive" : "bg-warn/15 text-warn")}>{run?.status ?? "idle"}</span></div>{run ? <div className="mt-2 space-y-0.5 text-muted-foreground"><div>last sync {new Date(run.started_at).toLocaleString()}</div><div className="text-foreground">{run.found} found · {run.kept} kept · {run.merged} merged</div>{run.error && <div className="line-clamp-2 text-destructive">{run.error}</div>}</div> : <div className="mt-2 text-muted-foreground">No runs yet. Showing sample events.</div>}</div>)}</div></div>;
 }
