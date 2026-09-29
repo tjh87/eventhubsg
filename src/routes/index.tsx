@@ -53,7 +53,7 @@ function Workspace() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset["theme"] = theme;
     document.documentElement.classList.toggle("dark", theme !== "paper");
     window.localStorage.setItem("highsignal-theme", theme);
   }, [theme]);
@@ -222,7 +222,7 @@ function MobilePanel({ title, onBack, children }: { title: string; onBack: () =>
 function EventFeed({ events, active, isLoading, view, onSelect, mobile }: { events: EventRow[]; active: EventRow | null; isLoading: boolean; view: "list" | "grid"; onSelect: (id: string) => void; mobile?: boolean }) {
   if (isLoading) return <div className={cn("space-y-2", mobile && "p-4")}>{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded border border-border bg-card" />)}</div>;
   if (!events.length) return <div className="grid h-64 place-items-center px-6 text-center font-mono text-xs text-muted-foreground">No events match these filters.</div>;
-  return <div className={cn(view === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-2" : mobile ? "divide-y divide-border" : "space-y-2")}>{events.map((event) => <EventCard key={event.id} e={event} active={active?.id === event.id} onClick={() => onSelect(event.id)} mobile={mobile} />)}</div>;
+  return <div className={cn(view === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-2" : mobile ? "divide-y divide-border" : "space-y-2")}>{events.map((event) => <EventCard key={event.id} e={event} active={active?.id === event.id} onClick={() => onSelect(event.id)} mobile={mobile === true} />)}</div>;
 }
 
 function Handle() { return <PanelResizeHandle className="w-px bg-border transition-colors hover:bg-primary data-[resize-handle-state=drag]:bg-primary" />; }
@@ -230,7 +230,8 @@ function IconBtn({ children, label, onClick }: { children: React.ReactNode; labe
 
 function EventCard({ e, active, onClick, mobile }: { e: EventRow; active: boolean; onClick: () => void; mobile?: boolean }) {
   const d = fmtDate(e.start_time);
-  return <motion.button id={`ev-${e.id}`} onClick={onClick} whileHover={mobile ? undefined : { y: -2 }} transition={{ type: "spring", stiffness: 350, damping: 28 }} className={cn("group w-full text-left transition-colors", mobile ? "border-l-2 border-transparent bg-background px-4 py-4 active:bg-secondary" : "flex gap-3 rounded border bg-card p-3", active && !mobile ? "border-primary/60 ring-1 ring-primary/30" : !mobile && "border-border hover:border-foreground/20", active && mobile && "border-l-primary bg-secondary/40")}>
+  const hoverMotion = mobile ? {} : { whileHover: { y: -2 } };
+  return <motion.button id={`ev-${e.id}`} onClick={onClick} {...hoverMotion} transition={{ type: "spring", stiffness: 350, damping: 28 }} className={cn("group w-full text-left transition-colors", mobile ? "border-l-2 border-transparent bg-background px-4 py-4 active:bg-secondary" : "flex gap-3 rounded border bg-card p-3", active && !mobile ? "border-primary/60 ring-1 ring-primary/30" : !mobile && "border-border hover:border-foreground/20", active && mobile && "border-l-primary bg-secondary/40")}>
     {mobile ? <><div className="mb-2 flex items-start justify-between gap-3"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div><span className="shrink-0 font-mono text-[10px] text-muted-foreground">{d.date.toUpperCase()} · {d.time}</span></div><div className="text-[15px] font-semibold leading-snug">{e.title}</div><p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">{e.summary}</p><div className="mt-3 flex items-center justify-between gap-3"><SourceStamp e={e} /><RsvpSignal n={e.rsvp_count} /></div></> : <><div className="w-12 shrink-0 border-r border-border pr-3 font-mono"><div className="text-[10px] uppercase text-muted-foreground">{d.day}</div><div className="text-[13px] font-medium leading-tight">{d.date}</div><div className="mt-1 text-[10px] text-muted-foreground">{d.time}</div></div><div className="min-w-0 flex-1"><div className="mb-1 flex flex-wrap items-center gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div><div className="truncate text-[14px] font-medium">{e.title}</div><div className="mt-0.5 line-clamp-1 text-[12px] text-muted-foreground">{e.summary}</div><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><SourceStamp e={e} /><RsvpSignal n={e.rsvp_count} /></div></div></>}
   </motion.button>;
 }
