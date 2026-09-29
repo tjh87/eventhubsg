@@ -31,7 +31,7 @@ function target(platform: Platform, city: string) {
       };
     case "meetup":
       return {
-        url: `https://www.meetup.com/find/?keywords=technology&location=${encodeURIComponent(city)}&source=EVENTS`,
+        url: `https://www.meetup.com/find/?location=sg--Singapore&source=EVENTS&keywords=tech`,
         goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city}. Include an online event only when its organizer or event text explicitly identifies it with ${city}. Ignore past events and events or groups based in any other city. Preserve the displayed ${currentYear()} date and timezone exactly. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
       };
   }
@@ -54,7 +54,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       formats: [{ type: "json", prompt: t.goal }],
       onlyMainContent: true,
       waitFor: 3000,
-      location: { country: "US", languages: ["en"] },
+      location: { country: "SG", languages: ["en"] },
     }),
   });
   if (!res.ok) throw new Error(`Firecrawl ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -165,6 +165,12 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
   const opts = { ...input, city: "Singapore" };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const summary: Record<string, unknown> = {};
+
+  // Single-flight: skip if another run started in the last 20 minutes and is still running.
+  const { data: busy } = await supabaseAdmin
+    .from("ingestion_runs").select("id").eq("status", "running")
+    .gte("started_at", new Date(Date.now() - 20 * 60_000).toISOString()).limit(1);
+  if (busy?.length) return { skipped: "another run in progress" };
 
   for (const platform of opts.platforms) {
     const { data: run } = await supabaseAdmin
