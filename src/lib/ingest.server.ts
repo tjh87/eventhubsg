@@ -31,7 +31,7 @@ function target(platform: Platform, city: string) {
       };
     case "meetup":
       return {
-        url: `https://www.meetup.com/find/?keywords=technology&location=${encodeURIComponent(city)}&source=EVENTS`,
+        url: `https://www.meetup.com/find/?location=sg--Singapore&source=EVENTS&keywords=tech`,
         goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city}. Include an online event only when its organizer or event text explicitly identifies it with ${city}. Ignore past events and events or groups based in any other city. Preserve the displayed ${currentYear()} date and timezone exactly. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
       };
   }
