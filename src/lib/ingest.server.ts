@@ -54,7 +54,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       formats: [{ type: "json", prompt: t.goal }],
       onlyMainContent: true,
       waitFor: 3000,
-      location: { country: "US", languages: ["en"] },
+      location: { country: "SG", languages: ["en"] },
     }),
   });
   if (!res.ok) throw new Error(`Firecrawl ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
