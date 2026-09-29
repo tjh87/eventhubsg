@@ -14,7 +14,129 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      events: {
+        Row: {
+          additional_links: Json
+          address: string | null
+          category: string
+          city: string
+          confidence: number | null
+          created_at: string
+          description: string | null
+          end_time: string | null
+          host_event_count: number | null
+          host_followers: number | null
+          host_name: string | null
+          id: string
+          is_approval_required: boolean
+          normalized_title: string
+          primary_source: string
+          rsvp_count: number
+          source_url: string
+          start_time: string
+          summary: string | null
+          tags: string[]
+          ticket_price: string | null
+          title: string
+          updated_at: string
+          venue_name: string | null
+          why_go: string[]
+        }
+        Insert: {
+          additional_links?: Json
+          address?: string | null
+          category: string
+          city: string
+          confidence?: number | null
+          created_at?: string
+          description?: string | null
+          end_time?: string | null
+          host_event_count?: number | null
+          host_followers?: number | null
+          host_name?: string | null
+          id?: string
+          is_approval_required?: boolean
+          normalized_title: string
+          primary_source: string
+          rsvp_count?: number
+          source_url: string
+          start_time: string
+          summary?: string | null
+          tags?: string[]
+          ticket_price?: string | null
+          title: string
+          updated_at?: string
+          venue_name?: string | null
+          why_go?: string[]
+        }
+        Update: {
+          additional_links?: Json
+          address?: string | null
+          category?: string
+          city?: string
+          confidence?: number | null
+          created_at?: string
+          description?: string | null
+          end_time?: string | null
+          host_event_count?: number | null
+          host_followers?: number | null
+          host_name?: string | null
+          id?: string
+          is_approval_required?: boolean
+          normalized_title?: string
+          primary_source?: string
+          rsvp_count?: number
+          source_url?: string
+          start_time?: string
+          summary?: string | null
+          tags?: string[]
+          ticket_price?: string | null
+          title?: string
+          updated_at?: string
+          venue_name?: string | null
+          why_go?: string[]
+        }
+        Relationships: []
+      }
+      ingestion_runs: {
+        Row: {
+          city: string | null
+          error: string | null
+          finished_at: string | null
+          found: number
+          id: string
+          kept: number
+          merged: number
+          platform: string
+          started_at: string
+          status: string
+        }
+        Insert: {
+          city?: string | null
+          error?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: string
+          kept?: number
+          merged?: number
+          platform: string
+          started_at?: string
+          status?: string
+        }
+        Update: {
+          city?: string | null
+          error?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: string
+          kept?: number
+          merged?: number
+          platform?: string
+          started_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
