@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EventsIdRouteImport } from './routes/events.$id'
+import { Route as ApiPublicCalendarConfirmedDoticsRouteImport } from './routes/api/public/calendar/confirmed[.]ics'
 import { Route as ApiPublicCalendarFeedDoticsRouteImport } from './routes/api/public/calendar/feed[.]ics'
 import { Route as ApiPublicHooksIngestRouteImport } from './routes/api/public/hooks/ingest'
 
@@ -24,6 +25,12 @@ const EventsIdRoute = EventsIdRouteImport.update({
   path: '/events/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCalendarConfirmedDoticsRoute =
+  ApiPublicCalendarConfirmedDoticsRouteImport.update({
+    id: '/api/public/calendar/confirmed.ics',
+    path: '/api/public/calendar/confirmed.ics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCalendarFeedDoticsRoute =
   ApiPublicCalendarFeedDoticsRouteImport.update({
     id: '/api/public/calendar/feed.ics',
@@ -39,12 +46,14 @@ const ApiPublicHooksIngestRoute = ApiPublicHooksIngestRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/events/$id': typeof EventsIdRoute
+  '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
   '/api/public/hooks/ingest': typeof ApiPublicHooksIngestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/events/$id': typeof EventsIdRoute
+  '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
   '/api/public/hooks/ingest': typeof ApiPublicHooksIngestRoute
 }
@@ -52,6 +61,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/events/$id': typeof EventsIdRoute
+  '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
   '/api/public/hooks/ingest': typeof ApiPublicHooksIngestRoute
 }
@@ -60,18 +70,21 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/events/$id'
+    | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
     | '/api/public/hooks/ingest'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/events/$id'
+    | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
     | '/api/public/hooks/ingest'
   id:
     | '__root__'
     | '/'
     | '/events/$id'
+    | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
     | '/api/public/hooks/ingest'
   fileRoutesById: FileRoutesById
@@ -79,6 +92,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   EventsIdRoute: typeof EventsIdRoute
+  ApiPublicCalendarConfirmedDoticsRoute: typeof ApiPublicCalendarConfirmedDoticsRoute
   ApiPublicCalendarFeedDoticsRoute: typeof ApiPublicCalendarFeedDoticsRoute
   ApiPublicHooksIngestRoute: typeof ApiPublicHooksIngestRoute
 }
@@ -97,6 +111,13 @@ declare module '@tanstack/react-router' {
       path: '/events/$id'
       fullPath: '/events/$id'
       preLoaderRoute: typeof EventsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/calendar/confirmed.ics': {
+      id: '/api/public/calendar/confirmed.ics'
+      path: '/api/public/calendar/confirmed.ics'
+      fullPath: '/api/public/calendar/confirmed.ics'
+      preLoaderRoute: typeof ApiPublicCalendarConfirmedDoticsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/calendar/feed.ics': {
@@ -119,6 +140,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   EventsIdRoute: EventsIdRoute,
+  ApiPublicCalendarConfirmedDoticsRoute: ApiPublicCalendarConfirmedDoticsRoute,
   ApiPublicCalendarFeedDoticsRoute: ApiPublicCalendarFeedDoticsRoute,
   ApiPublicHooksIngestRoute: ApiPublicHooksIngestRoute,
 }
