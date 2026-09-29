@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
@@ -63,20 +63,25 @@ function Workspace() {
 
   const branches: Branch[] = useMemo(() => {
     const count = (fn: (e: EventRow) => boolean) => events.filter(fn).length;
+    const tally = new Map<string, number>();
+    for (const e of events) for (const t of new Set((e.tags ?? []).map((x) => x.toLowerCase()))) tally.set(t, (tally.get(t) ?? 0) + 1);
+    const tagCounts = [...tally].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 30);
     return [
       { id: "cat", label: "Domain", children: (["AI", "Tech", "Finance"] as const).map((c) => ({ id: `cat:${c}`, label: CATEGORY_LABEL[c], count: count((e) => e.category === c), dot: CAT_DOT[c] })) },
+      { id: "tag", label: "Tags", children: tagCounts.map(([t, n]) => ({ id: `tag:${t}`, label: `#${t}`, count: n })) },
       { id: "src", label: "Source", children: (["luma", "eventbrite", "meetup"] as const).map((s) => ({ id: `src:${s}`, label: s === "luma" ? "Luma (member)" : SOURCE_LABEL[s], count: count((e) => e.primary_source === s || !!e.additional_links?.[s]), dot: SRC_DOT[s] })) },
     ];
   }, [events]);
 
   const filtered = useMemo(() => {
     const by = (p: string) => [...selected].filter((s) => s.startsWith(`${p}:`)).map((s) => s.slice(p.length + 1));
-    const cats = by("cat"), cities = by("city"), srcs = by("src");
+    const cats = by("cat"), cities = by("city"), srcs = by("src"), tags = by("tag");
     const q = query.trim().toLowerCase();
     return events.filter((e) =>
       (!cats.length || cats.includes(e.category)) &&
       (!cities.length || cities.includes(e.city)) &&
       matchesWhen(e, when) &&
+      (!tags.length || tags.some((t) => (e.tags ?? []).some((x) => x.toLowerCase() === t))) &&
       (!srcs.length || srcs.some((s) => e.primary_source === s || e.additional_links?.[s])) &&
       (!q || [e.title, e.summary, e.host_name, e.venue_name, ...(e.tags ?? [])].join(" ").toLowerCase().includes(q)),
     );
@@ -301,6 +306,7 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
     <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>{e.title}</h2>
     <p className="mt-2 font-mono text-[11px] text-muted-foreground">{d.day} {d.date} · {d.time}{end ? `–${end}` : ""} · {e.ticket_price ?? "—"}</p>
     <a href={e.source_url} target="_blank" rel="noreferrer" className={cn("mt-5 flex items-center justify-center gap-1.5 rounded bg-primary font-semibold text-primary-foreground transition-opacity hover:opacity-90", mobile ? "h-12 text-sm" : "h-10 text-[13px]")}>RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" /></a>
+    <Link to="/events/$id" params={{ id: e.id }} className="mt-2 flex h-9 items-center justify-center rounded border border-border font-mono text-[11px] uppercase text-muted-foreground hover:text-foreground">Open full event page</Link>
     <Section title="Why go"><ul className="space-y-2">{e.why_go.map((reason, i) => <li key={i} className="flex gap-2.5 text-[13px] leading-relaxed"><span className="font-mono text-primary">{String(i + 1).padStart(2, "0")}</span>{reason}</li>)}</ul></Section>
     {e.summary && <Section title="Summary"><p className="text-[13px] leading-relaxed text-muted-foreground">{e.summary}</p></Section>}
     <Section title="Host"><div className="grid grid-cols-3 gap-px overflow-hidden rounded border border-border bg-border font-mono"><Metric label="Host" value={e.host_name ?? "—"} wide /><Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} /><Metric label="Events" value={e.host_event_count?.toString() ?? "—"} /><Metric label="Going" value={e.rsvp_count.toString()} /></div></Section>
