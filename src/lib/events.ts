@@ -50,9 +50,20 @@ export const eventsQuery = queryOptions({
       .order("start_time")
       .limit(500);
     if (error) throw error;
-    return (data ?? []) as unknown as EventRow[];
+    return dedupeEvents((data ?? []) as unknown as EventRow[]);
   },
 });
+
+/** Display-side safety net: one card per title + Singapore date. */
+export function dedupeEvents(rows: EventRow[]) {
+  const seen = new Set<string>();
+  return rows.filter((e) => {
+    const key = `${e.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}|${new Date(e.start_time).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" })}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 export const runsQuery = queryOptions({
   queryKey: ["runs"],
