@@ -106,13 +106,13 @@ function Workspace() {
         <main className="min-h-0 flex-1 overflow-y-auto pb-20">
           <AnimatePresence mode="wait" initial={false}>
             {mobileView === "feed" && (
-              <motion.div key="feed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <div key="feed">
                 <QuickFilters selected={selected} onToggle={toggle} onOpen={() => setMobileView("filters")} />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span><span>Soonest first</span>
                 </div>
                 <EventFeed events={filtered} active={active} isLoading={isLoading} view="list" onSelect={pickEvent} mobile />
-              </motion.div>
+              </div>
             )}
             {mobileView === "filters" && (
               <MobilePanel key="filters" title="Filter signals" onBack={() => setMobileView("feed")}>
@@ -126,13 +126,13 @@ function Workspace() {
               </MobilePanel>
             )}
             {mobileView === "detail" && active && (
-              <motion.div key={active.id} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 18 }}>
+              <div key={active.id}>
                 <div className="sticky top-0 z-20 flex h-12 items-center border-b border-border bg-background/95 px-2 backdrop-blur">
                   <IconBtn label="Back to events" onClick={() => setMobileView("feed")}><ChevronLeft className="size-5" /></IconBtn>
                   <span className="ml-2 font-mono text-[11px] uppercase text-muted-foreground">Event brief</span>
                 </div>
                 <Inspector e={active} mobile />
-              </motion.div>
+              </div>
             )}
           </AnimatePresence>
         </main>
@@ -216,7 +216,7 @@ function MobileNav({ active, onChange, filterCount }: { active: MobileView; onCh
 }
 
 function MobilePanel({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
-  return <motion.section initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 18 }} className="min-h-full p-4"><div className="mb-5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2"><IconBtn label="Back" onClick={onBack}><ChevronLeft className="size-5" /></IconBtn><h1 className="truncate text-base font-semibold">{title}</h1><span /></div>{children}</motion.section>;
+  return <section className="min-h-full p-4"><div className="mb-5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2"><IconBtn label="Back" onClick={onBack}><ChevronLeft className="size-5" /></IconBtn><h1 className="truncate text-base font-semibold">{title}</h1><span /></div>{children}</section>;
 }
 
 function EventFeed({ events, active, isLoading, view, onSelect, mobile }: { events: EventRow[]; active: EventRow | null; isLoading: boolean; view: "list" | "grid"; onSelect: (id: string) => void; mobile?: boolean }) {
@@ -239,7 +239,7 @@ function EventCard({ e, active, onClick, mobile }: { e: EventRow; active: boolea
 function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
   const d = fmtDate(e.start_time); const end = e.end_time ? fmtDate(e.end_time).time : null;
   const mapQ = encodeURIComponent([e.venue_name, e.address, e.city].filter(Boolean).join(", "));
-  return <motion.div initial={{ opacity: 0, x: mobile ? 0 : 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} className={cn(mobile ? "px-4 pb-28 pt-5" : "p-5")}>
+  return <motion.div initial={mobile ? false : { opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} className={cn(mobile ? "px-4 pb-28 pt-5" : "p-5")}>
     <div className="mb-3 flex flex-wrap gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div>
     <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>{e.title}</h2>
     <p className="mt-2 font-mono text-[11px] text-muted-foreground">{d.day} {d.date} · {d.time}{end ? `–${end}` : ""} · {e.ticket_price ?? "—"}</p>
