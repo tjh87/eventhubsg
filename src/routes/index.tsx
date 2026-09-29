@@ -41,6 +41,7 @@ function Workspace() {
   const { data: events = [], isLoading } = useQuery(eventsQuery);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
+  const [when, setWhen] = useState<WhenFilter>(EMPTY_WHEN);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [view, setView] = useState<WorkspaceView>("list");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -62,10 +63,8 @@ function Workspace() {
 
   const branches: Branch[] = useMemo(() => {
     const count = (fn: (e: EventRow) => boolean) => events.filter(fn).length;
-    const cities = [...new Set(events.map((e) => e.city))].sort();
     return [
       { id: "cat", label: "Domain", children: (["AI", "Tech", "Finance"] as const).map((c) => ({ id: `cat:${c}`, label: CATEGORY_LABEL[c], count: count((e) => e.category === c), dot: CAT_DOT[c] })) },
-      { id: "city", label: "City", children: cities.map((c) => ({ id: `city:${c}`, label: c, count: count((e) => e.city === c) })) },
       { id: "src", label: "Source", children: (["luma", "eventbrite", "meetup"] as const).map((s) => ({ id: `src:${s}`, label: s === "luma" ? "Luma (member)" : SOURCE_LABEL[s], count: count((e) => e.primary_source === s || !!e.additional_links?.[s]), dot: SRC_DOT[s] })) },
     ];
   }, [events]);
@@ -77,10 +76,11 @@ function Workspace() {
     return events.filter((e) =>
       (!cats.length || cats.includes(e.category)) &&
       (!cities.length || cities.includes(e.city)) &&
+      matchesWhen(e, when) &&
       (!srcs.length || srcs.some((s) => e.primary_source === s || e.additional_links?.[s])) &&
       (!q || [e.title, e.summary, e.host_name, e.venue_name, ...(e.tags ?? [])].join(" ").toLowerCase().includes(q)),
     );
-  }, [events, selected, query]);
+  }, [events, selected, query, when]);
 
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0] ?? null;
   const toggle = (id: string) => setSelected((current) => { const next = new Set(current); next.has(id) ? next.delete(id) : next.add(id); return next; });
@@ -118,7 +118,7 @@ function Workspace() {
             )}
             {mobileView === "filters" && (
               <MobilePanel key="filters" title="Filter signals" onBack={() => setMobileView("feed")}>
-                <BranchedMenu branches={branches} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())} total={events.length} />
+                <WhenFilterPanel value={when} onChange={setWhen} /><BranchedMenu branches={branches} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())} total={events.length} />
                 <button onClick={() => setMobileView("feed")} className="mt-6 h-11 w-full rounded bg-primary text-sm font-semibold text-primary-foreground">Show {filtered.length} events</button>
               </MobilePanel>
             )}
@@ -166,7 +166,7 @@ function Workspace() {
         <Panel defaultSize={84} minSize={45}>
           <PanelGroup direction="horizontal" autoSaveId="hs-main">
             <Panel defaultSize={20} minSize={16} maxSize={28} className="overflow-y-auto border-r border-border bg-sidebar p-4">
-              <BranchedMenu branches={branches} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())} total={events.length} />
+              <WhenFilterPanel value={when} onChange={setWhen} /><BranchedMenu branches={branches} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())} total={events.length} />
               <SyncDrawer selected={selected} />
               <Shortcuts />
             </Panel>
@@ -328,4 +328,47 @@ function Telemetry() {
   const { data: runs = [] } = useQuery({ ...runsQuery, refetchInterval: 30_000 });
   const latest = (["luma", "eventbrite", "meetup"] as const).map((platform) => ({ platform, run: runs.find((item) => item.platform === platform) }));
   return <div className="flex h-full flex-col font-mono text-[11px]"><div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground"><Activity className="size-3" /> Ingestion telemetry</div><div className="grid flex-1 grid-cols-3 gap-px overflow-y-auto bg-border">{latest.map(({ platform, run }) => <div key={platform} className="bg-background p-3"><div className="flex items-center gap-1.5"><span className={cn("size-1.5 rounded-full", SRC_DOT[platform])} /><span>{SOURCE_LABEL[platform]}</span><span className={cn("ml-auto rounded-sm px-1 text-[9px] uppercase", !run ? "text-muted-foreground" : run.status === "ok" ? "bg-primary/15 text-primary" : run.status === "error" ? "bg-destructive/15 text-destructive" : "bg-warn/15 text-warn")}>{run?.status ?? "idle"}</span></div>{run ? <div className="mt-2 space-y-0.5 text-muted-foreground"><div>last sync {new Date(run.started_at).toLocaleString()}</div><div className="text-foreground">{run.found} found · {run.kept} kept · {run.merged} merged</div>{run.error && <div className="line-clamp-2 text-destructive">{run.error}</div>}</div> : <div className="mt-2 text-muted-foreground">No runs yet. Showing sample events.</div>}</div>)}</div></div>;
+}
+
+type WhenFilter = { from: string; to: string; timeFrom: string; timeTo: string; preset: string };
+const EMPTY_WHEN: WhenFilter = { from: "", to: "", timeFrom: "", timeTo: "", preset: "" };
+const SG_TZ = "Asia/Singapore";
+function sgParts(iso: string) {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: SG_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return { date: `${g("year")}-${g("month")}-${g("day")}`, time: `${g("hour")}:${g("minute")}` };
+}
+function sgToday(offset = 0) { return sgParts(new Date(Date.now() + offset * 86400_000).toISOString()).date; }
+function matchesWhen(e: EventRow, w: WhenFilter) {
+  const { date, time } = sgParts(e.start_time);
+  if (w.from && date < w.from) return false;
+  if (w.to && date > w.to) return false;
+  if (w.timeFrom && time < w.timeFrom) return false;
+  if (w.timeTo && time > w.timeTo) return false;
+  return true;
+}
+const DATE_PRESETS = [
+  { id: "today", label: "Today", range: () => [sgToday(), sgToday()] },
+  { id: "tomorrow", label: "Tomorrow", range: () => [sgToday(1), sgToday(1)] },
+  { id: "week", label: "7 days", range: () => [sgToday(), sgToday(6)] },
+  { id: "month", label: "30 days", range: () => [sgToday(), sgToday(29)] },
+] as const;
+const TIME_PRESETS = [
+  { id: "morning", label: "Morning", range: ["06:00", "11:59"] },
+  { id: "afternoon", label: "Afternoon", range: ["12:00", "17:59"] },
+  { id: "evening", label: "Evening", range: ["18:00", "23:59"] },
+] as const;
+function WhenFilterPanel({ value, onChange }: { value: WhenFilter; onChange: (v: WhenFilter) => void }) {
+  const chip = (on: boolean) => cn("h-7 rounded border px-2 font-mono text-[10px] uppercase tracking-wide transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground");
+  const input = "h-8 w-full min-w-0 rounded border border-input bg-secondary/60 px-2 font-mono text-[11px] outline-none focus:border-ring";
+  const set = (patch: Partial<WhenFilter>) => onChange({ ...value, ...patch });
+  const timeOn = (r: readonly string[]) => value.timeFrom === r[0] && value.timeTo === r[1];
+  const active = value.from || value.to || value.timeFrom || value.timeTo;
+  return <div className="mb-4 space-y-3 border-b border-border pb-4">
+    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><span>When · Singapore time</span>{active && <button onClick={() => onChange(EMPTY_WHEN)} className="hover:text-foreground">Clear</button>}</div>
+    <div className="flex flex-wrap gap-1.5">{DATE_PRESETS.map((p) => <button key={p.id} className={chip(value.preset === p.id)} onClick={() => { const [from = "", to = ""] = p.range(); set(value.preset === p.id ? { from: "", to: "", preset: "" } : { from, to, preset: p.id }); }}>{p.label}</button>)}</div>
+    <div className="grid grid-cols-2 gap-2"><label className="space-y-1"><span className="font-mono text-[10px] text-muted-foreground">From date</span><input type="date" aria-label="From date" value={value.from} onChange={(e) => set({ from: e.target.value, preset: "" })} className={input} /></label><label className="space-y-1"><span className="font-mono text-[10px] text-muted-foreground">To date</span><input type="date" aria-label="To date" value={value.to} onChange={(e) => set({ to: e.target.value, preset: "" })} className={input} /></label></div>
+    <div className="flex flex-wrap gap-1.5">{TIME_PRESETS.map((p) => <button key={p.id} className={chip(timeOn(p.range))} onClick={() => set(timeOn(p.range) ? { timeFrom: "", timeTo: "" } : { timeFrom: p.range[0], timeTo: p.range[1] })}>{p.label}</button>)}</div>
+    <div className="grid grid-cols-2 gap-2"><label className="space-y-1"><span className="font-mono text-[10px] text-muted-foreground">Starts after</span><input type="time" aria-label="Starts after" value={value.timeFrom} onChange={(e) => set({ timeFrom: e.target.value })} className={input} /></label><label className="space-y-1"><span className="font-mono text-[10px] text-muted-foreground">Starts before</span><input type="time" aria-label="Starts before" value={value.timeTo} onChange={(e) => set({ timeTo: e.target.value })} className={input} /></label></div>
+  </div>;
 }

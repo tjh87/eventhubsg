@@ -39,6 +39,7 @@ export const Route = createFileRoute("/api/public/calendar/feed.ics")({
           let q = supabase
             .from("events")
             .select("id,title,summary,why_go,start_time,end_time,city,venue_name,address,source_url,category,updated_at")
+            .eq("city", "Singapore")
             .gte("start_time", new Date(Date.now() - 7 * 86400_000).toISOString())
             .order("start_time")
             .limit(1000);
