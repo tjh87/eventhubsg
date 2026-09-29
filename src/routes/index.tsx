@@ -335,7 +335,7 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
     <Section title="Host"><div className="grid grid-cols-3 gap-px overflow-hidden rounded border border-border bg-border font-mono"><Metric label="Host" value={e.host_name ?? "—"} wide /><Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} /><Metric label="Events" value={e.host_event_count?.toString() ?? "—"} /><Metric label="Going" value={e.rsvp_count.toString()} /></div></Section>
     <Section title="Venue"><div className="flex items-start gap-2 text-[13px]"><MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><div>{e.venue_name ?? "TBA"}</div><div className="text-muted-foreground">{[e.address, e.city].filter(Boolean).join(", ")}</div></div></div><a href={`https://www.google.com/maps/search/?api=1&query=${mapQ}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground">Open in maps <ArrowUpRight className="size-3" /></a></Section>
     <Section title="Listed on"><SourceStamp e={e} /></Section>
-    {e.tags?.length ? <Section title="Tags"><div className="flex flex-wrap gap-1">{e.tags.map((tag) => <span key={tag} className="rounded-sm bg-secondary px-1.5 py-px font-mono text-[11px] text-muted-foreground">#{tag}</span>)}</div></Section> : null}
+    {e.tags?.length ? <Section title="Tags"><div className="flex flex-wrap gap-1.5">{e.tags.map((tag) => <TagPill key={tag} tag={tag} />)}</div></Section> : null}
   </motion.div>;
 }
 
