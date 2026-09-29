@@ -230,16 +230,30 @@ function IconBtn({ children, label, onClick }: { children: React.ReactNode; labe
 
 function EventCard({ e, active, onClick, mobile }: { e: EventRow; active: boolean; onClick: () => void; mobile?: boolean }) {
   const d = fmtDate(e.start_time);
-  const hoverMotion = mobile ? {} : { whileHover: { y: -2 } };
-  return <motion.button id={`ev-${e.id}`} onClick={onClick} {...hoverMotion} transition={{ type: "spring", stiffness: 350, damping: 28 }} className={cn("group w-full text-left transition-colors", mobile ? "border-l-2 border-transparent bg-background px-4 py-4 active:bg-secondary" : "flex gap-3 rounded border bg-card p-3", active && !mobile ? "border-primary/60 ring-1 ring-primary/30" : !mobile && "border-border hover:border-foreground/20", active && mobile && "border-l-primary bg-secondary/40")}>
-    {mobile ? <><div className="mb-2 flex items-start justify-between gap-3"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div><span className="shrink-0 font-mono text-[10px] text-muted-foreground">{d.date.toUpperCase()} · {d.time}</span></div><div className="text-[15px] font-semibold leading-snug">{e.title}</div><p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">{e.summary}</p><div className="mt-3 flex items-center justify-between gap-3"><SourceStamp e={e} /><RsvpSignal n={e.rsvp_count} /></div></> : <><div className="w-12 shrink-0 border-r border-border pr-3 font-mono"><div className="text-[10px] uppercase text-muted-foreground">{d.day}</div><div className="text-[13px] font-medium leading-tight">{d.date}</div><div className="mt-1 text-[10px] text-muted-foreground">{d.time}</div></div><div className="min-w-0 flex-1"><div className="mb-1 flex flex-wrap items-center gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div><div className="truncate text-[14px] font-medium">{e.title}</div><div className="mt-0.5 line-clamp-1 text-[12px] text-muted-foreground">{e.summary}</div><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><SourceStamp e={e} /><RsvpSignal n={e.rsvp_count} /></div></div></>}
-  </motion.button>;
+  const hoverMotion = mobile ? {} : { whileHover: { y: -1 } };
+  const openLink = (event: React.MouseEvent<HTMLAnchorElement>) => event.stopPropagation();
+  return <motion.article id={`ev-${e.id}`} onClick={onClick} {...hoverMotion} transition={{ type: "spring", stiffness: 350, damping: 28 }} className={cn("group grid w-full cursor-pointer grid-cols-[64px_minmax(0,1fr)] gap-3 text-left transition-colors", mobile ? "border-l-2 border-transparent bg-background px-3 py-3 active:bg-secondary" : "rounded border bg-card p-2.5", active && !mobile ? "border-primary/60 ring-1 ring-primary/30" : !mobile && "border-border hover:border-foreground/20", active && mobile && "border-l-primary bg-secondary/40")}>
+    <EventThumbnail e={e} />
+    <div className="min-w-0">
+      <div className="mb-1 flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-1"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div><span className="shrink-0 font-mono text-[9px] text-muted-foreground">{d.date.toUpperCase()} · {d.time}</span></div>
+      <div className={cn("font-semibold leading-snug", mobile ? "line-clamp-2 text-[13px]" : "truncate text-[13px]")}>{e.title}</div>
+      <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{e.summary}</p>
+      <div className="mt-2 flex items-center justify-between gap-2"><SourceStamp e={e} compact /><div className="flex shrink-0 items-center gap-2"><RsvpSignal n={e.rsvp_count} /><a href={e.source_url} target="_blank" rel="noreferrer" onClick={openLink} aria-label={`Open ${e.title} on ${SOURCE_LABEL[e.primary_source]}`} className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-primary hover:underline">Event <ArrowUpRight className="size-3" /></a></div></div>
+    </div>
+  </motion.article>;
+}
+
+function EventThumbnail({ e }: { e: EventRow }) {
+  return <div className={cn("relative aspect-square w-full shrink-0 overflow-hidden rounded border border-border bg-secondary", !e.image_url && "bg-gridlines")}>
+    {e.image_url ? <img src={e.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><span className={cn("size-2 rounded-full", CAT_DOT[e.category])} /><span className="absolute bottom-1.5 font-mono text-[8px] text-muted-foreground">{e.category.toUpperCase()}</span></div>}
+  </div>;
 }
 
 function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
   const d = fmtDate(e.start_time); const end = e.end_time ? fmtDate(e.end_time).time : null;
   const mapQ = encodeURIComponent([e.venue_name, e.address, e.city].filter(Boolean).join(", "));
   return <motion.div initial={mobile ? false : { opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} className={cn(mobile ? "px-4 pb-28 pt-5" : "p-5")}>
+    {e.image_url && <img src={e.image_url} alt="" referrerPolicy="no-referrer" className="mb-4 aspect-[16/7] w-full rounded object-cover" />}
     <div className="mb-3 flex flex-wrap gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div>
     <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>{e.title}</h2>
     <p className="mt-2 font-mono text-[11px] text-muted-foreground">{d.day} {d.date} · {d.time}{end ? `–${end}` : ""} · {e.ticket_price ?? "—"}</p>
