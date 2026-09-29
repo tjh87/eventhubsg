@@ -23,8 +23,8 @@ export const Route = createFileRoute("/api/public/calendar/feed.ics")({
           "Cache-Control": "no-cache, no-store, must-revalidate",
         };
         try {
-          const key = process.env.SUPABASE_PUBLISHABLE_KEY!;
-          const supabase = createClient(process.env.SUPABASE_URL!, key, {
+          const key = process.env['SUPABASE_PUBLISHABLE_KEY']!;
+          const supabase = createClient(process.env['SUPABASE_URL']!, key, {
             auth: { persistSession: false, autoRefreshToken: false },
             global: {
               // Publishable keys are opaque, not JWTs: send as apikey only.

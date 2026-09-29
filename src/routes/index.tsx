@@ -294,9 +294,9 @@ function SyncDrawer({ selected }: { selected: Set<string> }) {
   const cats = [...selected].filter((s) => s.startsWith("cat:"));
   const cities = [...selected].filter((s) => s.startsWith("city:"));
   const srcs = [...selected].filter((s) => s.startsWith("src:"));
-  if (cats.length === 1) params.set("category", cats[0].slice(4));
-  if (cities.length === 1) params.set("city", cities[0].slice(5));
-  if (srcs.length === 1) params.set("source", srcs[0].slice(4));
+  if (cats.length === 1) params.set("category", cats[0]!.slice(4));
+  if (cities.length === 1) params.set("city", cities[0]!.slice(5));
+  if (srcs.length === 1) params.set("source", srcs[0]!.slice(4));
   const qs = params.toString() ? `?${params}` : "";
   const path = `${origin}/api/public/calendar/feed.ics${qs}`;
   return (
