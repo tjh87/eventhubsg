@@ -28,6 +28,7 @@ export type Database = {
           host_followers: number | null
           host_name: string | null
           id: string
+          image_url: string | null
           is_approval_required: boolean
           normalized_title: string
           primary_source: string
@@ -55,6 +56,7 @@ export type Database = {
           host_followers?: number | null
           host_name?: string | null
           id?: string
+          image_url?: string | null
           is_approval_required?: boolean
           normalized_title: string
           primary_source: string
@@ -82,6 +84,7 @@ export type Database = {
           host_followers?: number | null
           host_name?: string | null
           id?: string
+          image_url?: string | null
           is_approval_required?: boolean
           normalized_title?: string
           primary_source?: string
