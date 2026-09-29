@@ -3,7 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
-import { ApprovalPill, CategoryPill, SourceStamp } from "@/components/EventBits";
+import { ApprovalPill, CategoryPill, SourceStamp, TagPill } from "@/components/EventBits";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
