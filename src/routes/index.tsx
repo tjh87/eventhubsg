@@ -31,7 +31,7 @@ export const Route = createFileRoute("/")({
 
 const CAT_DOT = { AI: "bg-cat-ai", Tech: "bg-cat-tech", Finance: "bg-cat-finance" } as const;
 type Theme = "carbon" | "paper" | "cobalt";
-type MobileView = "feed" | "filters" | "calendar" | "detail";
+type MobileView = "feed" | "filters" | "calendar" | "status" | "detail";
 type WorkspaceView = "list" | "grid" | "calendar";
 const THEMES: { id: Theme; label: string; swatch: string }[] = [
   { id: "carbon", label: "Carbon", swatch: "bg-theme-carbon" },
@@ -133,7 +133,12 @@ function Workspace() {
               <MobilePanel key="calendar" title="Events by date" onBack={() => setMobileView("feed")}>
                 <DateCalendar events={filtered} selectedDate={selectedDate} onSelectDate={setSelectedDate} onSelectEvent={pickEvent} mobile />
                 <SyncDrawer selected={selected} standalone />
-                <div className="mt-4 overflow-hidden rounded border border-border"><Telemetry /></div>
+              </MobilePanel>
+            )}
+            {mobileView === "status" && (
+              <MobilePanel key="status" title="Scrape dashboard" onBack={() => setMobileView("feed")}>
+                <div className="overflow-hidden rounded border border-border"><Telemetry /></div>
+                <p className="mt-3 font-mono text-[10px] leading-relaxed text-muted-foreground">Refreshes every 30s. New events are pulled from all three sources automatically every 6 hours.</p>
               </MobilePanel>
             )}
             {mobileView === "detail" && active && (
