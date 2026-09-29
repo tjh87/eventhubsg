@@ -5,7 +5,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Search, Sun, Moon, CalendarDays, CalendarPlus, Copy, Check, MapPin, ArrowUpRight, LayoutList, LayoutGrid,
-  Activity, Keyboard, SlidersHorizontal, Radio, ChevronLeft, Palette, X, Bell, BellRing,
+  Activity, Keyboard, SlidersHorizontal, Radio, ChevronLeft, Palette, X, Bell, BellRing, Ticket,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
