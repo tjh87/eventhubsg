@@ -19,3 +19,4 @@
 - ingestion_runs is service-role only; the UI reads sanitized status via getScrapeStatus — raw error text stays private.
 - App is Singapore-only: queries, feed and ingestion are pinned to city = Singapore.
 - Attendance is private user data behind Google sign-in; confirmations use RLS and personal calendar feeds use unguessable per-user tokens — keeps saved plans synced without exposing them publicly.
+- Ticket inventory is accepted only when a source explicitly publishes sold, remaining, or capacity figures; never infer sales from generic RSVP counts — keeps availability truthful.
