@@ -32,7 +32,7 @@ function target(platform: Platform, city: string) {
     case "meetup":
       return {
         url: `https://www.meetup.com/find/?keywords=technology&location=${encodeURIComponent(city)}&source=EVENTS`,
-        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city} or explicitly online. Ignore past events and events in any other city. Preserve the displayed ${currentYear()} date and timezone exactly. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city}. Include an online event only when its organizer or event text explicitly identifies it with ${city}. Ignore past events and events or groups based in any other city. Preserve the displayed ${currentYear()} date and timezone exactly. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
       };
   }
 }
@@ -86,9 +86,14 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
     .filter((r) => {
       const timestamp = Date.parse(normalizeUpcomingDate(r?.start_time) ?? "");
       const url = String(r?.source_url ?? "");
+      const location = `${String(r?.location ?? "")} ${String(r?.address ?? "")}`;
+      const meetupContext = `${location} ${String(r?.host_name ?? "")} ${String(r?.title ?? "")}`;
+      const isUnqualifiedOnlineMeetup = platform === "meetup"
+        && /\bonline\b/i.test(location)
+        && !/\bsan francisco\b|\bsf\b/i.test(meetupContext);
       let host = "";
       try { host = new URL(url).hostname; } catch { return false; }
-      return r?.title && Number.isFinite(timestamp) && timestamp >= earliest && allowedHost.test(host);
+      return r?.title && Number.isFinite(timestamp) && timestamp >= earliest && allowedHost.test(host) && !isUnqualifiedOnlineMeetup;
     })
     .map((r) => ({
       title: String(r.title),
