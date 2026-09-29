@@ -9,6 +9,10 @@ function currentDate() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function currentYear() {
+  return new Date().getUTCFullYear();
+}
+
 function slug(city: string) {
   return city.toLowerCase().replace(/\s+/g, "-");
 }
@@ -18,17 +22,17 @@ function target(platform: Platform, city: string) {
     case "luma":
       return {
         url: `https://lu.ma/${slug(city)}`,
-        goal: `Today is ${currentDate()}. Extract up to 30 upcoming public AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated social events. Preserve the displayed 2026 date and timezone exactly. For each return ${FIELDS}.`,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming public AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated social events. Preserve the displayed ${currentYear()} date and timezone exactly. For each return ${FIELDS}.`,
       };
     case "eventbrite":
       return {
         url: `https://www.eventbrite.com/d/${slug(city)}/science-and-tech--events/`,
-        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated listings. Preserve the displayed 2026 date and timezone exactly. For each return ${FIELDS}.`,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated listings. Preserve the displayed ${currentYear()} date and timezone exactly. For each return ${FIELDS}.`,
       };
     case "meetup":
       return {
         url: `https://www.meetup.com/find/?keywords=technology&location=${encodeURIComponent(city)}&source=EVENTS`,
-        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city} or explicitly online. Ignore past events and events in any other city. Preserve the displayed 2026 date and timezone exactly. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
+        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city} or explicitly online. Ignore past events and events in any other city. Preserve the displayed ${currentYear()} date and timezone exactly. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
       };
   }
 }
@@ -63,6 +67,11 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       : [];
   type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; image_url?: unknown; price_tier?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
   const earliest = Date.now() - 12 * 60 * 60_000;
+  const allowedHost = {
+    luma: /(^|\.)luma\.com$/i,
+    eventbrite: /(^|\.)eventbrite\.com$/i,
+    meetup: /(^|\.)meetup\.com$/i,
+  }[platform];
   const normalizeUpcomingDate = (value: unknown) => {
     const date = new Date(String(value ?? ""));
     if (!Number.isFinite(date.getTime())) return undefined;
@@ -77,7 +86,9 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
     .filter((r) => {
       const timestamp = Date.parse(normalizeUpcomingDate(r?.start_time) ?? "");
       const url = String(r?.source_url ?? "");
-      return r?.title && Number.isFinite(timestamp) && timestamp >= earliest && /^https:\/\//i.test(url);
+      let host = "";
+      try { host = new URL(url).hostname; } catch { return false; }
+      return r?.title && Number.isFinite(timestamp) && timestamp >= earliest && allowedHost.test(host);
     })
     .map((r) => ({
       title: String(r.title),
@@ -217,14 +228,14 @@ export async function runIngestion(opts: { platforms: Platform[]; city: string }
       await supabaseAdmin
         .from("ingestion_runs")
         .update({ status: "ok", found: raw.length, kept, merged, finished_at: new Date().toISOString() })
-        .eq("id", runId!);
+        .eq("id", runId ?? "");
       summary[platform] = { found: raw.length, kept, merged };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       await supabaseAdmin
         .from("ingestion_runs")
         .update({ status: "error", error: msg.slice(0, 500), finished_at: new Date().toISOString() })
-        .eq("id", runId!);
+        .eq("id", runId ?? "");
       summary[platform] = { error: msg };
       // Stop the whole run on AI credit / access problems instead of burning more calls.
       if (err instanceof GatewayError && [401, 402, 403].includes(err.status)) break;
