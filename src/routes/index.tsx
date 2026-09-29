@@ -290,16 +290,6 @@ function DateCalendar({ events, selectedDate, onSelectDate, onSelectEvent, mobil
       {!upcomingOnly && pastGroups.length > 0 && upcomingGroups.length > 0 && <span className="flex shrink-0 items-center border-l border-border pl-2 font-mono text-[9px] uppercase tracking-widest text-primary">Upcoming</span>}
       {upcomingGroups.map(dayChip)}
     </div>
-        const date = new Date(`${key}T12:00:00`);
-        const activeDay = key === activeDate;
-        return <button key={key} onClick={() => onSelectDate(key)} aria-pressed={activeDay} className={cn("grid min-w-16 shrink-0 gap-0.5 rounded border px-2 py-2 text-center transition-colors", activeDay ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-foreground/30")}>
-          <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { weekday: "short" })}</span>
-          <span className="text-xl font-semibold leading-none">{date.getDate()}</span>
-          <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { month: "short" })}</span>
-          <span className="mt-1 font-mono text-[9px]">{items.length} {items.length === 1 ? "event" : "events"}</span>
-        </button>;
-      })}
-    </div>
     {activeDate && <div className="mb-3 flex items-end justify-between border-b border-border pb-2"><div><p className="font-mono text-[9px] uppercase text-muted-foreground">Selected day</p><h2 className="text-base font-semibold">{new Date(`${activeDate}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h2></div><span className="font-mono text-[10px] text-muted-foreground">{dayEvents.length} listed</span></div>}
     <div className={cn(mobile ? "divide-y divide-border" : "space-y-2")}>{dayEvents.map((event) => <EventCard key={event.id} e={event} active={false} onClick={() => onSelectEvent(event.id)} mobile={mobile === true} />)}</div>
   </section>;
