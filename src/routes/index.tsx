@@ -188,11 +188,12 @@ function Workspace() {
               <Shortcuts />
             </Panel>
             <Handle />
-            <Panel defaultSize={48} minSize={30} className="bg-gridlines">
-              <div className="flex h-9 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
+            <Panel defaultSize={48} minSize={30} className="flex flex-col bg-gridlines">
+              <QuickFilters selected={selected} onToggle={toggle} onClearCats={clearCats} desktop />
+              <div className="flex h-9 shrink-0 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
                  <span>{filtered.length} events · {view === "calendar" ? "grouped by date" : "soonest first"}</span><span>j/k move · o RSVP</span>
               </div>
-               <div className="h-[calc(100%-2.25rem)] overflow-y-auto p-3">{view === "calendar" ? <DateCalendar events={filtered} selectedDate={selectedDate} onSelectDate={setSelectedDate} onSelectEvent={pickEvent} /> : <EventFeed events={filtered} active={active} isLoading={isLoading} view={view} onSelect={pickEvent} />}</div>
+               <div className="min-h-0 flex-1 overflow-y-auto p-3">{view === "calendar" ? <DateCalendar events={filtered} selectedDate={selectedDate} onSelectDate={setSelectedDate} onSelectEvent={pickEvent} /> : <EventFeed events={filtered} active={active} isLoading={isLoading} view={view} onSelect={pickEvent} />}</div>
             </Panel>
             <Handle />
             <Panel defaultSize={32} minSize={24} className="overflow-y-auto bg-background">
