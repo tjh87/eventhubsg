@@ -104,7 +104,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       address: r.address ? String(r.address) : undefined,
       city,
       source_platform: platform,
-      source_url: String(r.source_url),
+      source_url: canonicalUrl(String(r.source_url)),
       image_url: r.image_url && /^https:\/\//i.test(String(r.image_url)) ? String(r.image_url) : undefined,
       price_tier: r.price_tier ? String(r.price_tier) : undefined,
       is_approval_required: Boolean(r.is_approval_required),
@@ -134,6 +134,17 @@ function bigrams(s: string) {
   }
   return m;
 }
+
+/** Strip tracking params/fragments so the same page never yields two rows. */
+export function canonicalUrl(raw: string) {
+  try {
+    const u = new URL(raw);
+    u.hash = ""; u.search = "";
+    u.hostname = u.hostname.toLowerCase().replace(/^lu\.ma$/, "luma.com").replace(/^(www\.)?eventbrite\.[a-z.]+$/, "www.eventbrite.com");
+    return u.toString().replace(/\/$/, "");
+  } catch { return raw; }
+}
+const sgDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
 
 export function similarity(a: string, b: string) {
   if (a === b) return 1;
@@ -186,6 +197,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           const dup = existing.find(
             (x) =>
               x.source_url === e.source_url ||
+              (x.normalized_title === norm && sgDay(x.start_time) === sgDay(e.start_time)) ||
               (Math.abs(Date.parse(x.start_time) - t) <= WINDOW && similarity(x.normalized_title, norm) > 0.82),
           );
           if (dup && dup.source_url !== e.source_url) {
