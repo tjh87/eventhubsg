@@ -1,13 +1,13 @@
-# Ticket availability and Paper default
+# Availability, Paper theme, and platform filters
 
 ## Build
-- Add optional tickets sold and tickets remaining fields to event records, keeping unknown availability blank rather than inventing a number.
-- Extend the Singapore scraper to extract those counts when Luma, Eventbrite, or Meetup publishes them.
-- Show a compact availability badge on every listing and the same status on both detail views.
-- Make Paper the initial theme for new visitors while preserving an existing visitor’s saved theme choice.
+- Add optional tickets sold and tickets remaining fields; show availability only when a source publishes it.
+- Extend Singapore scraping and ingestion to retain these counts without inventing unavailable values.
+- Make Paper the initial theme for new visitors while preserving saved theme choices.
+- Add combinable Luma, Eventbrite, and Meetup quick filters, with All clearing platform selection.
+- Show each event’s source platform clearly on every listing, including merged-source listings.
 
 ## Technical details
-- Add nullable integer columns with non-negative checks; existing public-read and service-write access remains unchanged.
-- Include both fields in scraping normalization and ingestion upserts.
-- Use one shared availability label so cards and detail pages stay consistent.
-- Verify the app build and the mobile and desktop listings.
+- Add nullable, non-negative integer columns with the existing public-read and service-write security model.
+- Use shared display helpers for consistent availability and source labels across cards and detail views.
+- Verify the build and both phone and desktop layouts.

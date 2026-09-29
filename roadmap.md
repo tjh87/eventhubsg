@@ -1,0 +1,5 @@
+- [ ] Add nullable tickets sold and remaining fields through storage, ingestion, and event displays.
+- [ ] Make Paper the default theme while preserving saved visitor choices.
+- [ ] Add combinable Luma, Eventbrite, and Meetup quick filters.
+- [ ] Make source platform tags visible on every event listing.
+- [ ] Verify build and mobile/desktop presentation.
