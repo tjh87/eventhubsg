@@ -56,6 +56,13 @@
   --color-cat-tech: var(--cat-tech);
   --color-cat-finance: var(--cat-finance);
   --color-warn: var(--warn);
+  --color-pill-1: var(--pill-1);
+  --color-pill-2: var(--pill-2);
+  --color-pill-3: var(--pill-3);
+  --color-pill-4: var(--pill-4);
+  --color-pill-5: var(--pill-5);
+  --color-pill-6: var(--pill-6);
+
   --color-src-luma: var(--src-luma);
   --color-src-eventbrite: var(--src-eventbrite);
   --color-src-meetup: var(--src-meetup);
@@ -96,9 +103,16 @@
   --input: oklch(0.9 0.004 100);
   --ring: oklch(0.55 0.17 135);
   --grid: oklch(0.2 0.01 120 / 5%);
-  --cat-ai: oklch(0.58 0.17 290);
-  --cat-tech: oklch(0.58 0.14 230);
-  --cat-finance: oklch(0.62 0.15 70);
+  --cat-ai: oklch(0.56 0.24 295);
+  --cat-tech: oklch(0.58 0.19 235);
+  --cat-finance: oklch(0.66 0.18 60);
+  --pill-1: oklch(0.58 0.22 350);
+  --pill-2: oklch(0.6 0.17 200);
+  --pill-3: oklch(0.6 0.19 145);
+  --pill-4: oklch(0.62 0.2 45);
+  --pill-5: oklch(0.55 0.24 295);
+  --pill-6: oklch(0.6 0.2 255);
+
   --warn: oklch(0.7 0.16 75);
   --src-luma: oklch(0.6 0.18 330);
   --src-eventbrite: oklch(0.62 0.19 40);
@@ -137,6 +151,12 @@
   --input: oklch(0.87 0.012 260);
   --ring: oklch(0.48 0.19 268);
   --grid: oklch(0.25 0.02 265 / 5%);
+  --pill-1: oklch(0.58 0.22 350);
+  --pill-2: oklch(0.6 0.17 200);
+  --pill-3: oklch(0.6 0.19 145);
+  --pill-4: oklch(0.62 0.2 45);
+  --pill-5: oklch(0.55 0.24 295);
+  --pill-6: oklch(0.6 0.2 255);
 }
 
 .dark, [data-theme="carbon"] {
@@ -160,9 +180,16 @@
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.88 0.2 128);
   --grid: oklch(1 0 0 / 3.5%);
-  --cat-ai: oklch(0.75 0.15 290);
-  --cat-tech: oklch(0.76 0.12 230);
-  --cat-finance: oklch(0.82 0.14 80);
+  --cat-ai: oklch(0.76 0.2 300);
+  --cat-tech: oklch(0.8 0.16 220);
+  --cat-finance: oklch(0.85 0.17 80);
+  --pill-1: oklch(0.78 0.18 350);
+  --pill-2: oklch(0.82 0.14 195);
+  --pill-3: oklch(0.84 0.19 145);
+  --pill-4: oklch(0.8 0.17 50);
+  --pill-5: oklch(0.76 0.2 295);
+  --pill-6: oklch(0.78 0.16 250);
+
   --warn: oklch(0.82 0.15 78);
   --src-luma: oklch(0.75 0.16 330);
   --src-eventbrite: oklch(0.75 0.17 45);
@@ -197,6 +224,11 @@
 
   body {
     background-color: var(--color-background);
+    background-image:
+      radial-gradient(60rem 30rem at 0% -10%, color-mix(in oklch, var(--cat-ai) 14%, transparent), transparent 70%),
+      radial-gradient(50rem 30rem at 100% 0%, color-mix(in oklch, var(--cat-tech) 12%, transparent), transparent 70%),
+      radial-gradient(50rem 30rem at 50% 110%, color-mix(in oklch, var(--cat-finance) 10%, transparent), transparent 70%);
+    background-attachment: fixed;
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;

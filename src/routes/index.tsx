@@ -5,7 +5,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Search, Sun, Moon, CalendarDays, CalendarPlus, Copy, Check, MapPin, ArrowUpRight, LayoutList, LayoutGrid,
-  Activity, Keyboard, SlidersHorizontal, Radio, ChevronLeft, Palette, X,
+  Activity, Keyboard, SlidersHorizontal, Radio, ChevronLeft, Palette, X, Bell, BellRing,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -13,7 +13,8 @@ import { getScrapeStatus } from "@/lib/status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
-import { ApprovalPill, CategoryPill, RsvpSignal, SourceStamp, SRC_DOT, fmtDate } from "@/components/EventBits";
+import { ApprovalPill, CategoryPill, RsvpSignal, SourceStamp, SRC_DOT, fmtDate, TagPill, CAT_CLASS, CAT_SOLID } from "@/components/EventBits";
+import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -40,7 +41,7 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
 ];
 
 function Workspace() {
-  const { data: events = [], isLoading } = useQuery(eventsQuery);
+  const { data: events = [], isLoading } = useQuery({ ...eventsQuery, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState<WhenFilter>(EMPTY_WHEN);
@@ -51,6 +52,7 @@ function Workspace() {
   const [mobileView, setMobileView] = useState<MobileView>("feed");
   const searchRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
+  const alerts = useNewEventAlerts(events, (id) => { setActiveId(id); if (isMobile) setMobileView("detail"); });
 
   useEffect(() => {
     const saved = window.localStorage.getItem("highsignal-theme") as Theme | null;
@@ -90,6 +92,7 @@ function Workspace() {
   }, [events, selected, query, when]);
 
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0] ?? null;
+  const clearCats = () => setSelected((current) => new Set([...current].filter((id) => !id.startsWith("cat:"))));
   const toggle = (id: string) => setSelected((current) => { const next = new Set(current); next.has(id) ? next.delete(id) : next.add(id); return next; });
   const pickEvent = (id: string) => { setActiveId(id); if (isMobile) setMobileView("detail"); };
 
@@ -111,12 +114,12 @@ function Workspace() {
   if (isMobile) {
     return (
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-        <MobileHeader query={query} setQuery={setQuery} searchRef={searchRef} theme={theme} setTheme={setTheme} />
+        <MobileHeader query={query} setQuery={setQuery} searchRef={searchRef} theme={theme} setTheme={setTheme} alerts={alerts} />
         <main className="min-h-0 flex-1 overflow-y-auto pb-20">
           <AnimatePresence mode="wait" initial={false}>
             {mobileView === "feed" && (
               <div key="feed">
-                <QuickFilters selected={selected} onToggle={toggle} onOpen={() => setMobileView("filters")} />
+                <QuickFilters selected={selected} onToggle={toggle} onOpen={() => setMobileView("filters")} onClearCats={clearCats} />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span><span>Soonest first</span>
                 </div>
@@ -172,6 +175,7 @@ function Workspace() {
             <IconBtn label="Grid view" onClick={() => setView("grid")}><LayoutGrid className={cn("size-4", view === "grid" && "text-primary")} /></IconBtn>
             <IconBtn label="Calendar view" onClick={() => setView("calendar")}><CalendarDays className={cn("size-4", view === "calendar" && "text-primary")} /></IconBtn>
           </div>
+          <AlertBell alerts={alerts} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
         </div>
       </header>
@@ -184,11 +188,12 @@ function Workspace() {
               <Shortcuts />
             </Panel>
             <Handle />
-            <Panel defaultSize={48} minSize={30} className="bg-gridlines">
-              <div className="flex h-9 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
+            <Panel defaultSize={48} minSize={30} className="flex flex-col bg-gridlines">
+              <QuickFilters selected={selected} onToggle={toggle} onClearCats={clearCats} desktop />
+              <div className="flex h-9 shrink-0 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
                  <span>{filtered.length} events · {view === "calendar" ? "grouped by date" : "soonest first"}</span><span>j/k move · o RSVP</span>
               </div>
-               <div className="h-[calc(100%-2.25rem)] overflow-y-auto p-3">{view === "calendar" ? <DateCalendar events={filtered} selectedDate={selectedDate} onSelectDate={setSelectedDate} onSelectEvent={pickEvent} /> : <EventFeed events={filtered} active={active} isLoading={isLoading} view={view} onSelect={pickEvent} />}</div>
+               <div className="min-h-0 flex-1 overflow-y-auto p-3">{view === "calendar" ? <DateCalendar events={filtered} selectedDate={selectedDate} onSelectDate={setSelectedDate} onSelectEvent={pickEvent} /> : <EventFeed events={filtered} active={active} isLoading={isLoading} view={view} onSelect={pickEvent} />}</div>
             </Panel>
             <Handle />
             <Panel defaultSize={32} minSize={24} className="overflow-y-auto bg-background">
@@ -203,11 +208,15 @@ function Workspace() {
   );
 }
 
-function MobileHeader({ query, setQuery, searchRef, theme, setTheme }: { query: string; setQuery: (value: string) => void; searchRef: React.RefObject<HTMLInputElement | null>; theme: Theme; setTheme: (theme: Theme) => void }) {
+function AlertBell({ alerts }: { alerts: { enabled: boolean; toggle: () => void } }) {
+  return <button onClick={alerts.toggle} aria-label={alerts.enabled ? "Turn off new event alerts" : "Notify me about new events"} title={alerts.enabled ? "Alerts on" : "Notify me about new events"} className={cn("grid size-8 place-items-center rounded border transition-colors", alerts.enabled ? "border-primary/50 bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>{alerts.enabled ? <BellRing className="size-4" /> : <Bell className="size-4" />}</button>;
+}
+
+function MobileHeader({ query, setQuery, searchRef, theme, setTheme, alerts }: { query: string; setQuery: (value: string) => void; searchRef: React.RefObject<HTMLInputElement | null>; theme: Theme; setTheme: (theme: Theme) => void; alerts: { enabled: boolean; toggle: () => void } }) {
   return <header className="shrink-0 border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
     <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
       <div className="flex min-w-0 items-center gap-2"><span className="grid size-7 shrink-0 place-items-center rounded bg-primary font-mono text-[10px] font-bold text-primary-foreground">HS</span><span className="truncate text-sm font-semibold">HighSignal</span><span className="font-mono text-[10px] text-muted-foreground">LIVE</span></div>
-      <ThemeMenu theme={theme} setTheme={setTheme} />
+      <div className="flex items-center gap-1.5"><AlertBell alerts={alerts} /><ThemeMenu theme={theme} setTheme={setTheme} /></div>
     </div>
     <SearchField query={query} setQuery={setQuery} searchRef={searchRef} mobile />
   </header>;
@@ -222,8 +231,16 @@ function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme)
   return <div className="relative"><IconBtn label="Choose theme" onClick={() => setOpen((value) => !value)}><Palette className="size-4" /></IconBtn>{open && <div className="absolute right-0 top-9 z-50 w-36 overflow-hidden rounded border border-border bg-popover p-1 shadow-xl">{THEMES.map((item) => <button key={item.id} onClick={() => { setTheme(item.id); setOpen(false); }} className={cn("flex w-full items-center gap-2 rounded px-2 py-2 text-left text-xs hover:bg-secondary", theme === item.id && "bg-accent text-accent-foreground")}><span className={cn("size-3 rounded-full border border-border", item.swatch)} />{item.label}{theme === item.id && <Check className="ml-auto size-3" />}</button>)}</div>}</div>;
 }
 
-function QuickFilters({ selected, onToggle, onOpen }: { selected: Set<string>; onToggle: (id: string) => void; onOpen: () => void }) {
-  return <div className="flex gap-2 overflow-x-auto border-b border-border px-4 py-3 [scrollbar-width:none]">{(["AI", "Tech", "Finance"] as const).map((cat) => <button key={cat} onClick={() => onToggle(`cat:${cat}`)} className={cn("shrink-0 rounded border px-3 py-1.5 font-mono text-[11px] transition-colors", selected.has(`cat:${cat}`) ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground")}>{cat}</button>)}<button onClick={onOpen} className="flex shrink-0 items-center gap-1.5 rounded border border-border bg-card px-3 py-1.5 font-mono text-[11px] text-muted-foreground"><SlidersHorizontal className="size-3" />More{selected.size > 0 && <span className="text-primary">{selected.size}</span>}</button></div>;
+function QuickFilters({ selected, onToggle, onOpen, onClearCats, desktop }: { selected: Set<string>; onToggle: (id: string) => void; onOpen?: () => void; onClearCats: () => void; desktop?: boolean }) {
+  const cats = (["AI", "Tech", "Finance"] as const);
+  const none = !cats.some((c) => selected.has(`cat:${c}`));
+  const base = "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-semibold transition-all active:scale-95";
+  return <div className={cn("flex items-center gap-2 overflow-x-auto border-b border-border [scrollbar-width:none]", desktop ? "px-3 py-2" : "px-4 py-3")}>
+    <button onClick={onClearCats} className={cn(base, none ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground")}>All</button>
+    {cats.map((cat) => { const on = selected.has(`cat:${cat}`); return <button key={cat} aria-pressed={on} onClick={() => onToggle(`cat:${cat}`)} className={cn(base, on ? CAT_SOLID[cat] : CAT_CLASS[cat])}>{on ? <Check className="size-3" /> : <span className={cn("size-1.5 rounded-full", CAT_DOT[cat])} />}{cat}</button>; })}
+    {!desktop && onOpen && <button onClick={onOpen} className={cn(base, "border-border bg-card text-muted-foreground")}><SlidersHorizontal className="size-3" />More{selected.size > 0 && <span className="text-primary">{selected.size}</span>}</button>}
+    <span className="ml-auto hidden shrink-0 font-mono text-[10px] text-muted-foreground sm:inline">Tap several to combine</span>
+  </div>;
 }
 
 function MobileNav({ active, onChange, filterCount }: { active: MobileView; onChange: (view: MobileView) => void; filterCount: number }) {
@@ -308,6 +325,7 @@ function EventCard({ e, active, onClick, mobile }: { e: EventRow; active: boolea
       <div className="mb-1 flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-1"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div><span className="shrink-0 font-mono text-[9px] text-muted-foreground">{d.date.toUpperCase()} · {d.time}</span></div>
       <div className={cn("font-semibold leading-snug", mobile ? "line-clamp-2 text-[13px]" : "truncate text-[13px]")}>{e.title}</div>
       <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{e.summary}</p>
+      {e.tags?.length ? <div className="mt-1.5 flex flex-wrap gap-1">{e.tags.slice(0, 3).map((t) => <TagPill key={t} tag={t} size="xs" />)}</div> : null}
       <div className="mt-2 flex items-center justify-between gap-2"><SourceStamp e={e} compact /><div className="flex shrink-0 items-center gap-2"><RsvpSignal n={e.rsvp_count} />{Object.keys(e.additional_links ?? {}).length > 0 && <span title="Duplicate listings on other sites were merged into this one" className="rounded-sm bg-warn/15 px-1 font-mono text-[9px] uppercase text-warn">Merged ×{Object.keys(e.additional_links).length + 1}</span>}<Link to="/events/$id" params={{ id: e.id }} onClick={(ev) => ev.stopPropagation()} className="font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground hover:underline">Details</Link><a href={e.source_url} target="_blank" rel="noreferrer" onClick={openLink} aria-label={`Open ${e.title} on ${SOURCE_LABEL[e.primary_source]}`} className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-primary hover:underline">Event <ArrowUpRight className="size-3" /></a></div></div>
     </div>
   </motion.article>;
@@ -335,7 +353,7 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
     <Section title="Host"><div className="grid grid-cols-3 gap-px overflow-hidden rounded border border-border bg-border font-mono"><Metric label="Host" value={e.host_name ?? "—"} wide /><Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} /><Metric label="Events" value={e.host_event_count?.toString() ?? "—"} /><Metric label="Going" value={e.rsvp_count.toString()} /></div></Section>
     <Section title="Venue"><div className="flex items-start gap-2 text-[13px]"><MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><div>{e.venue_name ?? "TBA"}</div><div className="text-muted-foreground">{[e.address, e.city].filter(Boolean).join(", ")}</div></div></div><a href={`https://www.google.com/maps/search/?api=1&query=${mapQ}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground">Open in maps <ArrowUpRight className="size-3" /></a></Section>
     <Section title="Listed on"><SourceStamp e={e} /></Section>
-    {e.tags?.length ? <Section title="Tags"><div className="flex flex-wrap gap-1">{e.tags.map((tag) => <span key={tag} className="rounded-sm bg-secondary px-1.5 py-px font-mono text-[11px] text-muted-foreground">#{tag}</span>)}</div></Section> : null}
+    {e.tags?.length ? <Section title="Tags"><div className="flex flex-wrap gap-1.5">{e.tags.map((tag) => <TagPill key={tag} tag={tag} />)}</div></Section> : null}
   </motion.div>;
 }
 

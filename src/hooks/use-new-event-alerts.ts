@@ -1,0 +1,50 @@
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import type { EventRow } from "@/lib/events";
+
+const SEEN_KEY = "highsignal-seen-events";
+const ALERTS_KEY = "highsignal-alerts";
+
+/** Tracks event IDs seen on this device and alerts (toast + browser notification) when new ones arrive. */
+export function useNewEventAlerts(events: EventRow[], onOpen: (id: string) => void) {
+  const [enabled, setEnabled] = useState(false);
+  const [newIds, setNewIds] = useState<Set<string>>(new Set());
+  const openRef = useRef(onOpen);
+  openRef.current = onOpen;
+
+  useEffect(() => {
+    setEnabled(window.localStorage.getItem(ALERTS_KEY) === "on");
+  }, []);
+
+  useEffect(() => {
+    if (!events.length) return;
+    const raw = window.localStorage.getItem(SEEN_KEY);
+    const ids = events.map((e) => e.id);
+    if (raw === null) { window.localStorage.setItem(SEEN_KEY, JSON.stringify(ids)); return; }
+    const seen = new Set<string>(JSON.parse(raw) as string[]);
+    const fresh = events.filter((e) => !seen.has(e.id));
+    if (!fresh.length) return;
+    window.localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, ...fresh.map((e) => e.id)].slice(-2000)));
+    setNewIds((cur) => new Set([...cur, ...fresh.map((e) => e.id)]));
+    const first = fresh[0]!;
+    const title = fresh.length === 1 ? "New Singapore event" : `${fresh.length} new Singapore events`;
+    toast(title, { description: first.title, action: { label: "View", onClick: () => openRef.current(first.id) }, duration: 10000 });
+    if (window.localStorage.getItem(ALERTS_KEY) === "on" && "Notification" in window && Notification.permission === "granted") {
+      const n = new Notification(title, { body: fresh.slice(0, 3).map((e) => e.title).join("\n"), tag: "highsignal-new" });
+      n.onclick = () => { window.focus(); openRef.current(first.id); };
+    }
+  }, [events]);
+
+  const toggle = async () => {
+    if (enabled) { window.localStorage.setItem(ALERTS_KEY, "off"); setEnabled(false); toast("Alerts turned off"); return; }
+    if (!("Notification" in window)) { toast("This browser can't show notifications", { description: "You'll still see a pop-up in the app." }); }
+    else if (Notification.permission !== "granted") {
+      const res = await Notification.requestPermission();
+      if (res !== "granted") { toast("Notifications blocked", { description: "Allow notifications for this site in your browser settings." }); return; }
+    }
+    window.localStorage.setItem(ALERTS_KEY, "on"); setEnabled(true);
+    toast("Alerts on", { description: "You'll be notified when a new Singapore event is added." });
+  };
+
+  return { enabled, toggle, newIds };
+}

@@ -3,10 +3,39 @@ import { cn } from "@/lib/utils";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 
 export const CAT_CLASS = {
-  AI: "text-cat-ai border-cat-ai/30 bg-cat-ai/10",
-  Tech: "text-cat-tech border-cat-tech/30 bg-cat-tech/10",
-  Finance: "text-cat-finance border-cat-finance/30 bg-cat-finance/10",
+  AI: "text-cat-ai border-cat-ai/40 bg-cat-ai/15",
+  Tech: "text-cat-tech border-cat-tech/40 bg-cat-tech/15",
+  Finance: "text-cat-finance border-cat-finance/40 bg-cat-finance/15",
 } as const;
+
+export const CAT_SOLID = {
+  AI: "border-cat-ai bg-cat-ai text-background",
+  Tech: "border-cat-tech bg-cat-tech text-background",
+  Finance: "border-cat-finance bg-cat-finance text-background",
+} as const;
+
+const TAG_CLASSES = [
+  "text-pill-1 border-pill-1/40 bg-pill-1/15",
+  "text-pill-2 border-pill-2/40 bg-pill-2/15",
+  "text-pill-3 border-pill-3/40 bg-pill-3/15",
+  "text-pill-4 border-pill-4/40 bg-pill-4/15",
+  "text-pill-5 border-pill-5/40 bg-pill-5/15",
+  "text-pill-6 border-pill-6/40 bg-pill-6/15",
+] as const;
+
+export function tagClass(tag: string) {
+  let h = 0;
+  for (const ch of tag.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return TAG_CLASSES[h % TAG_CLASSES.length];
+}
+
+export function TagPill({ tag, size = "sm" }: { tag: string; size?: "xs" | "sm" }) {
+  return (
+    <span className={cn("inline-flex items-center rounded-full border font-medium", size === "xs" ? "px-2 py-px text-[10px]" : "px-2.5 py-0.5 text-[11px]", tagClass(tag))}>
+      #{tag}
+    </span>
+  );
+}
 
 export const SRC_DOT = {
   luma: "bg-src-luma",
@@ -16,7 +45,7 @@ export const SRC_DOT = {
 
 export function CategoryPill({ c }: { c: EventRow["category"] }) {
   return (
-    <span className={cn("rounded-sm border px-1.5 py-px font-mono text-[10px] uppercase tracking-wider", CAT_CLASS[c])}>
+    <span className={cn("rounded-full border px-2 py-px font-mono text-[10px] font-semibold uppercase tracking-wider", CAT_CLASS[c])}>
       {c}
     </span>
   );
