@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Search, Sun, Moon, CalendarPlus, Copy, Check, MapPin, ArrowUpRight, LayoutList, LayoutGrid,
+  Search, Sun, Moon, CalendarDays, CalendarPlus, Copy, Check, MapPin, ArrowUpRight, LayoutList, LayoutGrid,
   Activity, Keyboard, SlidersHorizontal, Radio, ChevronLeft, Palette, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,7 @@ export const Route = createFileRoute("/")({
 const CAT_DOT = { AI: "bg-cat-ai", Tech: "bg-cat-tech", Finance: "bg-cat-finance" } as const;
 type Theme = "carbon" | "paper" | "cobalt";
 type MobileView = "feed" | "filters" | "calendar" | "detail";
+type WorkspaceView = "list" | "grid" | "calendar";
 const THEMES: { id: Theme; label: string; swatch: string }[] = [
   { id: "carbon", label: "Carbon", swatch: "bg-theme-carbon" },
   { id: "paper", label: "Paper", swatch: "bg-theme-paper" },
@@ -41,7 +42,8 @@ function Workspace() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [view, setView] = useState<"list" | "grid">("list");
+  const [view, setView] = useState<WorkspaceView>("list");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [theme, setTheme] = useState<Theme>("carbon");
   const [mobileView, setMobileView] = useState<MobileView>("feed");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -121,7 +123,8 @@ function Workspace() {
               </MobilePanel>
             )}
             {mobileView === "calendar" && (
-              <MobilePanel key="calendar" title="Calendar sync" onBack={() => setMobileView("feed")}>
+              <MobilePanel key="calendar" title="Events by date" onBack={() => setMobileView("feed")}>
+                <DateCalendar events={filtered} selectedDate={selectedDate} onSelectDate={setSelectedDate} onSelectEvent={pickEvent} mobile />
                 <SyncDrawer selected={selected} standalone />
               </MobilePanel>
             )}
@@ -151,7 +154,11 @@ function Workspace() {
         </div>
         <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
         <div className="flex justify-end gap-1">
-          <IconBtn label="Toggle view (g)" onClick={() => setView((current) => current === "list" ? "grid" : "list")}>{view === "list" ? <LayoutGrid className="size-4" /> : <LayoutList className="size-4" />}</IconBtn>
+          <div className="flex items-center rounded border border-border bg-secondary/40 p-0.5">
+            <IconBtn label="List view" onClick={() => setView("list")}><LayoutList className={cn("size-4", view === "list" && "text-primary")} /></IconBtn>
+            <IconBtn label="Grid view" onClick={() => setView("grid")}><LayoutGrid className={cn("size-4", view === "grid" && "text-primary")} /></IconBtn>
+            <IconBtn label="Calendar view" onClick={() => setView("calendar")}><CalendarDays className={cn("size-4", view === "calendar" && "text-primary")} /></IconBtn>
+          </div>
           <ThemeMenu theme={theme} setTheme={setTheme} />
         </div>
       </header>
@@ -166,9 +173,9 @@ function Workspace() {
             <Handle />
             <Panel defaultSize={48} minSize={30} className="bg-gridlines">
               <div className="flex h-9 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
-                <span>{filtered.length} events · soonest first</span><span>j/k move · o RSVP</span>
+                 <span>{filtered.length} events · {view === "calendar" ? "grouped by date" : "soonest first"}</span><span>j/k move · o RSVP</span>
               </div>
-              <div className="h-[calc(100%-2.25rem)] overflow-y-auto p-3"><EventFeed events={filtered} active={active} isLoading={isLoading} view={view} onSelect={pickEvent} /></div>
+               <div className="h-[calc(100%-2.25rem)] overflow-y-auto p-3">{view === "calendar" ? <DateCalendar events={filtered} selectedDate={selectedDate} onSelectDate={setSelectedDate} onSelectEvent={pickEvent} /> : <EventFeed events={filtered} active={active} isLoading={isLoading} view={view} onSelect={pickEvent} />}</div>
             </Panel>
             <Handle />
             <Panel defaultSize={32} minSize={24} className="overflow-y-auto bg-background">
@@ -223,6 +230,41 @@ function EventFeed({ events, active, isLoading, view, onSelect, mobile }: { even
   if (isLoading) return <div className={cn("space-y-2", mobile && "p-4")}>{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded border border-border bg-card" />)}</div>;
   if (!events.length) return <div className="grid h-64 place-items-center px-6 text-center font-mono text-xs text-muted-foreground">No events match these filters.</div>;
   return <div className={cn(view === "grid" ? "grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-2" : mobile ? "divide-y divide-border" : "space-y-2")}>{events.map((event) => <EventCard key={event.id} e={event} active={active?.id === event.id} onClick={() => onSelect(event.id)} mobile={mobile === true} />)}</div>;
+}
+
+function eventDateKey(value: string) {
+  const date = new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function DateCalendar({ events, selectedDate, onSelectDate, onSelectEvent, mobile }: { events: EventRow[]; selectedDate: string | null; onSelectDate: (date: string) => void; onSelectEvent: (id: string) => void; mobile?: boolean }) {
+  const groups = useMemo(() => {
+    const grouped = new Map<string, EventRow[]>();
+    events.forEach((event) => {
+      const key = eventDateKey(event.start_time);
+      grouped.set(key, [...(grouped.get(key) ?? []), event]);
+    });
+    return [...grouped.entries()];
+  }, [events]);
+  const activeDate = selectedDate && groups.some(([key]) => key === selectedDate) ? selectedDate : groups[0]?.[0] ?? null;
+  const dayEvents = groups.find(([key]) => key === activeDate)?.[1] ?? [];
+  if (!groups.length) return <div className="grid h-64 place-items-center text-center font-mono text-xs text-muted-foreground">No event dates match these filters.</div>;
+  return <section aria-label="Event calendar" className={cn("min-w-0", mobile && "-mx-1")}>
+    <div className="mb-4 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
+      {groups.map(([key, items]) => {
+        const date = new Date(`${key}T12:00:00`);
+        const activeDay = key === activeDate;
+        return <button key={key} onClick={() => onSelectDate(key)} aria-pressed={activeDay} className={cn("grid min-w-16 shrink-0 gap-0.5 rounded border px-2 py-2 text-center transition-colors", activeDay ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-foreground/30")}>
+          <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { weekday: "short" })}</span>
+          <span className="text-xl font-semibold leading-none">{date.getDate()}</span>
+          <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { month: "short" })}</span>
+          <span className="mt-1 font-mono text-[9px]">{items.length} {items.length === 1 ? "event" : "events"}</span>
+        </button>;
+      })}
+    </div>
+    {activeDate && <div className="mb-3 flex items-end justify-between border-b border-border pb-2"><div><p className="font-mono text-[9px] uppercase text-muted-foreground">Selected day</p><h2 className="text-base font-semibold">{new Date(`${activeDate}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h2></div><span className="font-mono text-[10px] text-muted-foreground">{dayEvents.length} listed</span></div>}
+    <div className={cn(mobile ? "divide-y divide-border" : "space-y-2")}>{dayEvents.map((event) => <EventCard key={event.id} e={event} active={false} onClick={() => onSelectEvent(event.id)} mobile={mobile === true} />)}</div>
+  </section>;
 }
 
 function Handle() { return <PanelResizeHandle className="w-px bg-border transition-colors hover:bg-primary data-[resize-handle-state=drag]:bg-primary" />; }
