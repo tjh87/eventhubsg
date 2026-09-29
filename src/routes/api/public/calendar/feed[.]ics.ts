@@ -23,11 +23,19 @@ export const Route = createFileRoute("/api/public/calendar/feed.ics")({
           "Cache-Control": "no-cache, no-store, must-revalidate",
         };
         try {
-          const supabase = createClient(
-            process.env.SUPABASE_URL!,
-            process.env.SUPABASE_PUBLISHABLE_KEY!,
-            { auth: { persistSession: false, autoRefreshToken: false } },
-          );
+          const key = process.env.SUPABASE_PUBLISHABLE_KEY!;
+          const supabase = createClient(process.env.SUPABASE_URL!, key, {
+            auth: { persistSession: false, autoRefreshToken: false },
+            global: {
+              // Publishable keys are opaque, not JWTs: send as apikey only.
+              fetch: (input, init) => {
+                const h = new Headers(init?.headers);
+                h.delete("Authorization");
+                h.set("apikey", key);
+                return fetch(input, { ...init, headers: h });
+              },
+            },
+          });
           let q = supabase
             .from("events")
             .select("id,title,summary,why_go,start_time,end_time,city,venue_name,address,source_url,category,updated_at")
