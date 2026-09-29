@@ -10,33 +10,58 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiPublicCalendarFeedDoticsRouteImport } from './routes/api/public/calendar/feed[.]ics'
+import { Route as ApiPublicHooksIngestRouteImport } from './routes/api/public/hooks/ingest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCalendarFeedDoticsRoute =
+  ApiPublicCalendarFeedDoticsRouteImport.update({
+    id: '/api/public/calendar/feed.ics',
+    path: '/api/public/calendar/feed.ics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksIngestRoute = ApiPublicHooksIngestRouteImport.update({
+  id: '/api/public/hooks/ingest',
+  path: '/api/public/hooks/ingest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
+  '/api/public/hooks/ingest': typeof ApiPublicHooksIngestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
+  '/api/public/hooks/ingest': typeof ApiPublicHooksIngestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
+  '/api/public/hooks/ingest': typeof ApiPublicHooksIngestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/api/public/calendar/feed.ics' | '/api/public/hooks/ingest'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/api/public/calendar/feed.ics' | '/api/public/hooks/ingest'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/public/calendar/feed.ics'
+    | '/api/public/hooks/ingest'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiPublicCalendarFeedDoticsRoute: typeof ApiPublicCalendarFeedDoticsRoute
+  ApiPublicHooksIngestRoute: typeof ApiPublicHooksIngestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +73,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/calendar/feed.ics': {
+      id: '/api/public/calendar/feed.ics'
+      path: '/api/public/calendar/feed.ics'
+      fullPath: '/api/public/calendar/feed.ics'
+      preLoaderRoute: typeof ApiPublicCalendarFeedDoticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/ingest': {
+      id: '/api/public/hooks/ingest'
+      path: '/api/public/hooks/ingest'
+      fullPath: '/api/public/hooks/ingest'
+      preLoaderRoute: typeof ApiPublicHooksIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiPublicCalendarFeedDoticsRoute: ApiPublicCalendarFeedDoticsRoute,
+  ApiPublicHooksIngestRoute: ApiPublicHooksIngestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
