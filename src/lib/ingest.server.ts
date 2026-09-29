@@ -40,8 +40,8 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
   if (t.profile) {
     const profileId = process.env['TINYFISH_LUMA_PROFILE_ID'];
     if (profileId) {
-      body.use_profile = true;
-      body.profile_id = profileId;
+      body['use_profile'] = true;
+      body['profile_id'] = profileId;
     }
   }
   const res = await fetch("https://agent.tinyfish.ai/v1/automation/run", {
@@ -63,7 +63,8 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
     const first = Object.values(result).find(Array.isArray);
     result = first ?? [];
   }
-  return ((result as Record<string, unknown>[]) ?? [])
+  type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; price_tier?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
+  return ((result as Scraped[]) ?? [])
     .filter((r) => r && r.title && r.source_url && r.start_time && !isNaN(Date.parse(String(r.start_time))))
     .map((r) => ({
       title: String(r.title),
