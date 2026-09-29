@@ -3,7 +3,7 @@ import { classifyBatch, GatewayError, type RawEvent } from "./classify.server";
 type Platform = "luma" | "eventbrite" | "meetup";
 
 const FIELDS =
-  "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number), tickets_sold (number, only when explicitly shown), tickets_remaining (number, only when explicitly shown), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number)";
+  "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number, only when explicitly shown), ticket_capacity (number, only when explicitly shown), tickets_sold (number, only when explicitly shown as sold/registered), tickets_remaining (number, only when explicitly shown as remaining/available), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number). Never estimate or invent ticket counts";
 
 function currentDate() {
   return new Date().toISOString().slice(0, 10);
@@ -76,6 +76,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
     source_url?: unknown;
     image_url?: unknown;
     price_tier?: unknown;
+    ticket_capacity?: unknown;
     tickets_sold?: unknown;
     tickets_remaining?: unknown;
     is_approval_required?: unknown;
@@ -129,7 +130,14 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
         !isUnqualifiedOnlineMeetup
       );
     })
-    .map((r) => ({
+    .map((r) => {
+      const sold = optionalCount(r.tickets_sold);
+      const explicitRemaining = optionalCount(r.tickets_remaining);
+      const capacity = optionalCount(r.ticket_capacity);
+      const remaining = explicitRemaining ?? (capacity !== undefined && sold !== undefined
+        ? Math.max(0, capacity - sold)
+        : undefined);
+      return {
       title: String(r.title),
       description: r.description ? String(r.description) : undefined,
       start_time: normalizeUpcomingDate(r.start_time) ?? new Date().toISOString(),
@@ -142,14 +150,15 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       image_url:
         r.image_url && /^https:\/\//i.test(String(r.image_url)) ? String(r.image_url) : undefined,
       price_tier: r.price_tier ? String(r.price_tier) : undefined,
-      tickets_sold: optionalCount(r.tickets_sold),
-      tickets_remaining: optionalCount(r.tickets_remaining),
+      tickets_sold: sold,
+      tickets_remaining: remaining,
       is_approval_required: Boolean(r.is_approval_required),
       rsvp_count: Number(r.rsvp_count) || 0,
       host_name: r.host_name ? String(r.host_name) : undefined,
       host_followers: optionalCount(r.host_followers),
       host_event_count: optionalCount(r.host_event_count),
-    }));
+      };
+    });
 }
 
 // ---- Dedup ----

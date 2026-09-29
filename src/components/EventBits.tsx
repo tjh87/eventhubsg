@@ -129,6 +129,7 @@ export function TicketAvailability({ e, compact = false }: { e: EventRow; compac
       : `${sold?.toLocaleString()} sold`;
   return (
     <span
+      title="Current source-reported availability from the latest scrape"
       className={cn(
         "inline-flex items-center gap-1 rounded-full border font-mono font-semibold tabular-nums",
         compact ? "px-1.5 py-px text-[9px]" : "px-2.5 py-1 text-[11px]",
@@ -138,7 +139,7 @@ export function TicketAvailability({ e, compact = false }: { e: EventRow; compac
       )}
     >
       <TicketCheck className={compact ? "size-2.5" : "size-3"} />
-      {label}
+      {label} <span className="font-normal opacity-70">· source</span>
     </span>
   );
 }
