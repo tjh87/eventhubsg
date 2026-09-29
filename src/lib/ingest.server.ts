@@ -13,59 +13,58 @@ function target(platform: Platform, city: string) {
   switch (platform) {
     case "luma":
       return {
-        url: "https://lu.ma/discover",
-        goal: `Logged-in session. Open the discover feed and the user's subscribed calendars. Scroll fully and extract upcoming tech, AI and finance events in ${city}. Open each event page for details. For each return ${FIELDS}. Return a JSON array.`,
-        profile: true,
+        url: `https://lu.ma/${slug(city)}`,
+        goal: `Extract up to 30 upcoming public AI, software engineering, startup, venture capital, fintech, and crypto events in ${city}. Ignore past events and unrelated social events. For each return ${FIELDS}.`,
       };
     case "eventbrite":
       return {
         url: `https://www.eventbrite.com/d/${slug(city)}/science-and-tech--events/`,
-        goal: `Dismiss any cookie or bot challenge, scroll the search results to load all events, then extract each event. For each return ${FIELDS}. Return a JSON array.`,
-        profile: false,
+        goal: `Extract up to 30 upcoming AI, software engineering, startup, venture capital, fintech, and crypto events in ${city}. Ignore past events and unrelated listings. For each return ${FIELDS}.`,
       };
     case "meetup":
       return {
         url: `https://www.meetup.com/find/?keywords=technology&location=${encodeURIComponent(city)}&source=EVENTS`,
-        goal: `Scroll to load all results and extract upcoming AI, tech and fintech meetups. host_name is the group name, host_followers is group member count. For each return ${FIELDS}. Return a JSON array.`,
-        profile: false,
+        goal: `Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups in ${city}. host_name is the group name and host_followers is its member count. Ignore past events. For each return ${FIELDS}.`,
       };
   }
 }
 
 async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
-  const key = process.env['TINYFISH_API_KEY'];
-  if (!key) throw new Error("TinyFish API key is not configured");
+  const connectionKey = process.env['FIRECRAWL_API_KEY'];
+  const lovableKey = process.env['LOVABLE_API_KEY'];
+  if (!connectionKey || !lovableKey) throw new Error("Firecrawl is not configured");
   const t = target(platform, city);
-  const body: Record<string, unknown> = { url: t.url, goal: t.goal };
-  if (t.profile) {
-    const profileId = process.env['TINYFISH_LUMA_PROFILE_ID'];
-    if (profileId) {
-      body['use_profile'] = true;
-      body['profile_id'] = profileId;
-    }
-  }
-  const res = await fetch("https://agent.tinyfish.ai/v1/automation/run", {
+  const res = await fetch("https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
     method: "POST",
-    headers: { "X-API-Key": key, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    headers: {
+      Authorization: `Bearer ${lovableKey}`,
+      "X-Connection-Api-Key": connectionKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      url: t.url,
+      formats: [{ type: "json", prompt: t.goal }],
+      onlyMainContent: true,
+      waitFor: 3000,
+      location: { country: "US", languages: ["en"] },
+    }),
   });
-  if (!res.ok) throw new Error(`TinyFish ${platform} ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = (await res.json()) as { result?: unknown; resultJson?: unknown };
-  let result = data.result ?? data.resultJson;
-  if (typeof result === "string") {
-    try {
-      result = JSON.parse(result);
-    } catch {
-      result = [];
-    }
-  }
-  if (result && !Array.isArray(result) && typeof result === "object") {
-    const first = Object.values(result).find(Array.isArray);
-    result = first ?? [];
-  }
+  if (!res.ok) throw new Error(`Firecrawl ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const response = (await res.json()) as { data?: { json?: unknown }; json?: unknown };
+  const json = response.data?.json ?? response.json;
+  const result = Array.isArray(json)
+    ? json
+    : json && typeof json === "object"
+      ? Object.values(json).find(Array.isArray) ?? []
+      : [];
   type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; image_url?: unknown; price_tier?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
+  const earliest = Date.now() - 12 * 60 * 60_000;
   return ((result as Scraped[]) ?? [])
-    .filter((r) => r && r.title && r.source_url && r.start_time && !isNaN(Date.parse(String(r.start_time))))
+    .filter((r) => {
+      const timestamp = Date.parse(String(r?.start_time ?? ""));
+      const url = String(r?.source_url ?? "");
+      return r?.title && Number.isFinite(timestamp) && timestamp >= earliest && /^https:\/\//i.test(url);
+    })
     .map((r) => ({
       title: String(r.title),
       description: r.description ? String(r.description) : undefined,
