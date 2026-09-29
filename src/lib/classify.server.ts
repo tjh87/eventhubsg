@@ -4,20 +4,20 @@ import { createLovableAiGatewayRunIdFetch } from "./ai/run-id.server";
 
 export type RawEvent = {
   title: string;
-  description?: string;
+  description?: string | undefined;
   start_time: string;
-  end_time?: string;
-  location?: string;
-  address?: string;
+  end_time?: string | undefined;
+  location?: string | undefined;
+  address?: string | undefined;
   city: string;
   source_platform: "luma" | "eventbrite" | "meetup";
   source_url: string;
-  price_tier?: string;
-  is_approval_required?: boolean;
-  rsvp_count?: number;
-  host_name?: string;
-  host_followers?: number;
-  host_event_count?: number;
+  price_tier?: string | undefined;
+  is_approval_required?: boolean | undefined;
+  rsvp_count?: number | undefined;
+  host_name?: string | undefined;
+  host_followers?: number | undefined;
+  host_event_count?: number | undefined;
 };
 
 export type Classified = {
