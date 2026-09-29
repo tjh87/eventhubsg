@@ -630,96 +630,99 @@ function QuickFilters({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 overflow-x-auto border-b border-border [scrollbar-width:none]",
+        "border-b border-border",
         desktop ? "px-3 py-2" : "px-4 py-3",
       )}
     >
-      <button
-        onClick={onClearCats}
-        className={cn(
-          base,
-          none
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-border bg-card text-muted-foreground",
-        )}
-      >
-        All
-      </button>
-      {cats.map((cat) => {
-        const on = selected.has(`cat:${cat}`);
-        return (
-          <button
-            key={cat}
-            aria-pressed={on}
-            onClick={() => onToggle(`cat:${cat}`)}
-            className={cn(base, on ? CAT_SOLID[cat] : CAT_CLASS[cat])}
-          >
-            {on ? (
-              <Check className="size-3" />
-            ) : (
-              <span className={cn("size-1.5 rounded-full", CAT_DOT[cat])} />
-            )}
-            {cat}
-          </button>
-        );
-      })}
-      <span className="h-5 w-px shrink-0 bg-border" />
-      <button
-        onClick={() => onConfirmedOnly(!confirmedOnly)}
-        aria-pressed={confirmedOnly}
-        className={cn(
-          base,
-          confirmedOnly
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-border bg-card text-muted-foreground",
-        )}
-      >
-        <BookmarkCheck className="size-3" /> Confirmed
-      </button>
-      <span className="h-5 w-px shrink-0 bg-border" />
-      <button
-        onClick={onClearSources}
-        className={cn(
-          base,
-          allSources
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-border bg-card text-muted-foreground",
-        )}
-      >
-        All platforms
-      </button>
-      {sources.map((source) => {
-        const on = selected.has(`src:${source}`);
-        return (
-          <button
-            key={source}
-            aria-pressed={on}
-            onClick={() => onToggle(`src:${source}`)}
-            className={cn(
-              base,
-              on
-                ? "border-primary bg-primary/15 text-primary"
-                : "border-border bg-card text-muted-foreground",
-            )}
-          >
-            <span className={cn("size-1.5 rounded-full", SRC_DOT[source])} />
-            {SOURCE_LABEL[source]}
-            {on && <Check className="size-3" />}
-          </button>
-        );
-      })}
-      {!desktop && onOpen && (
+      <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none]">
         <button
-          onClick={onOpen}
-          className={cn(base, "border-border bg-card text-muted-foreground")}
+          onClick={onClearCats}
+          className={cn(
+            base,
+            none
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-card text-muted-foreground",
+          )}
         >
-          <SlidersHorizontal className="size-3" />
-          More{selected.size > 0 && <span className="text-primary">{selected.size}</span>}
+          All
         </button>
-      )}
-      <span className="ml-auto hidden shrink-0 font-mono text-[10px] text-muted-foreground sm:inline">
-        Tap several to combine
-      </span>
+        {cats.map((cat) => {
+          const on = selected.has(`cat:${cat}`);
+          return (
+            <button
+              key={cat}
+              aria-pressed={on}
+              onClick={() => onToggle(`cat:${cat}`)}
+              className={cn(base, on ? CAT_SOLID[cat] : CAT_CLASS[cat])}
+            >
+              {on ? (
+                <Check className="size-3" />
+              ) : (
+                <span className={cn("size-1.5 rounded-full", CAT_DOT[cat])} />
+              )}
+              {cat}
+            </button>
+          );
+        })}
+        <span className="h-5 w-px shrink-0 bg-border" />
+        <button
+          onClick={() => onConfirmedOnly(!confirmedOnly)}
+          aria-pressed={confirmedOnly}
+          className={cn(
+            base,
+            confirmedOnly
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-card text-muted-foreground",
+          )}
+        >
+          <BookmarkCheck className="size-3" /> Confirmed
+        </button>
+        {!desktop && onOpen && (
+          <button
+            onClick={onOpen}
+            className={cn(base, "border-border bg-card text-muted-foreground")}
+          >
+            <SlidersHorizontal className="size-3" />
+            More{selected.size > 0 && <span className="text-primary">{selected.size}</span>}
+          </button>
+        )}
+        <span className="ml-auto hidden shrink-0 font-mono text-[10px] text-muted-foreground sm:inline">
+          Tap several to combine
+        </span>
+      </div>
+      <div className="mt-2 flex items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+        <button
+          onClick={onClearSources}
+          className={cn(
+            base,
+            allSources
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-card text-muted-foreground",
+          )}
+        >
+          All platforms
+        </button>
+        {sources.map((source) => {
+          const on = selected.has(`src:${source}`);
+          return (
+            <button
+              key={source}
+              aria-pressed={on}
+              onClick={() => onToggle(`src:${source}`)}
+              className={cn(
+                base,
+                on
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border bg-card text-muted-foreground",
+              )}
+            >
+              <span className={cn("size-1.5 rounded-full", SRC_DOT[source])} />
+              {SOURCE_LABEL[source]}
+              {on && <Check className="size-3" />}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
