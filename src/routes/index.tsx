@@ -51,6 +51,8 @@ import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
 
+type AttendanceState = ReturnType<typeof useAttendance>;
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -330,7 +332,7 @@ function Workspace() {
                     Event brief
                   </span>
                 </div>
-                <Inspector e={active} mobile />
+                <Inspector e={active} mobile attendance={attendance} />
               </div>
             )}
           </AnimatePresence>
@@ -464,6 +466,29 @@ function AlertBell({ alerts }: { alerts: { enabled: boolean; toggle: () => void 
     >
       {alerts.enabled ? <BellRing className="size-4" /> : <Bell className="size-4" />}
     </button>
+  );
+}
+
+function AccountControl({ attendance, compact }: { attendance: AttendanceState; compact?: boolean }) {
+  if (!attendance.authReady) return <span className="size-8" />;
+  if (!attendance.signedIn) {
+    return compact ? (
+      <IconBtn label="Sign in with Google" onClick={() => void attendance.signIn()}>
+        <LogIn className="size-4" />
+      </IconBtn>
+    ) : (
+      <Button variant="outline" size="sm" onClick={() => void attendance.signIn()}>
+        <LogIn className="size-3.5" /> Sign in
+      </Button>
+    );
+  }
+  return (
+    <span
+      title="Signed in — confirmations sync across devices"
+      className="inline-flex h-8 items-center gap-1.5 rounded border border-primary/40 bg-primary/10 px-2 font-mono text-[10px] text-primary"
+    >
+      <BookmarkCheck className="size-3.5" /> {compact ? attendance.confirmedIds.size : `${attendance.confirmedIds.size} confirmed`}
+    </span>
   );
 }
 
@@ -1332,6 +1357,62 @@ function SyncDrawer({ selected, standalone }: { selected: Set<string>; standalon
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </button>
       </div>
+    </div>
+  );
+}
+
+function PersonalCalendar({ attendance, standalone }: { attendance: AttendanceState; standalone?: boolean }) {
+  const getToken = useServerFn(getMyCalendarToken);
+  const [url, setUrl] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const reveal = async () => {
+    if (!attendance.signedIn) {
+      await attendance.signIn();
+      return;
+    }
+    setLoading(true);
+    try {
+      const token = await getToken();
+      setUrl(`${window.location.origin}/api/public/calendar/confirmed.ics?token=${token}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <div className={cn("rounded border border-primary/30 bg-primary/5 p-4", !standalone && "mt-3")}>
+      <div className="mb-2 flex items-center gap-2 text-[13px] font-medium">
+        <BookmarkCheck className="size-4 text-primary" /> My confirmed events
+      </div>
+      <p className="mb-3 text-[12px] leading-relaxed text-muted-foreground">
+        Only events you mark as attending appear in this private calendar.
+      </p>
+      {url ? (
+        <>
+          <div className="mb-2 overflow-hidden text-ellipsis whitespace-nowrap rounded bg-secondary px-2 py-2 font-mono text-[10px] text-muted-foreground">
+            {url}
+          </div>
+          <div className="flex gap-2">
+            <Button asChild className="flex-1"><a href={url.replace(/^https?:/, "webcal:")}>Subscribe</a></Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Copy private calendar link"
+              onClick={() => {
+                void navigator.clipboard.writeText(url);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+            >
+              {copied ? <Check /> : <Copy />}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <Button variant="outline" className="w-full" disabled={loading} onClick={() => void reveal()}>
+          {attendance.signedIn ? (loading ? "Preparing…" : "Get private calendar link") : "Sign in with Google"}
+        </Button>
+      )}
     </div>
   );
 }

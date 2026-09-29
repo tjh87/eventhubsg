@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
 import { generateIcs, type IcsEvent } from "@/lib/ics.server";
 
 const EMPTY = generateIcs([], "HighSignal · My Confirmed Events");

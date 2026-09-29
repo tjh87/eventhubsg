@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
+import { ArrowUpRight, BookmarkCheck, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { ApprovalPill, CategoryPill, SourceStamp, TagPill, TicketAvailability } from "@/components/EventBits";
+import { useAttendance } from "@/hooks/use-attendance";
+import { Button } from "@/components/ui/button";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
@@ -33,6 +35,7 @@ const sg = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocal
 function EventPage() {
   const { id } = Route.useParams();
   const { data: e, isLoading, error } = useQuery(eventQuery(id));
+  const attendance = useAttendance();
 
   return <div className="min-h-screen bg-background text-foreground">
     <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur">
@@ -40,11 +43,11 @@ function EventPage() {
     </header>
     {isLoading ? <p className="p-6 font-mono text-xs text-muted-foreground">Loading…</p>
       : error || !e ? <div className="p-6"><p className="font-semibold">Event not found</p><Link to="/" className="mt-2 inline-block font-mono text-xs text-primary">Back to listings</Link></div>
-      : <Detail e={e} />}
+      : <Detail e={e} attendance={attendance} />}
   </div>;
 }
 
-function Detail({ e }: { e: EventRow }) {
+function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof useAttendance> }) {
   const mapQ = encodeURIComponent([e.venue_name, e.address, "Singapore"].filter(Boolean).join(", "));
   const date = sg(e.start_time, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const time = `${sg(e.start_time, { hour: "numeric", minute: "2-digit" })}${e.end_time ? ` – ${sg(e.end_time, { hour: "numeric", minute: "2-digit" })}` : ""}`;
@@ -71,6 +74,14 @@ function Detail({ e }: { e: EventRow }) {
         {e.tags?.length ? <Block title="Tags"><div className="flex flex-wrap gap-1.5">{e.tags.map((t) => <TagPill key={t} tag={t} />)}</div></Block> : null}
       </div>
       <aside className="space-y-4 md:sticky md:top-16 md:self-start">
+        <Button
+          variant={attendance.confirmedIds.has(e.id) ? "default" : "outline"}
+          onClick={() => attendance.toggle(e.id)}
+          className="h-11 w-full"
+        >
+          <BookmarkCheck className="size-4" />
+          {attendance.confirmedIds.has(e.id) ? "Confirmed — I’m attending" : "Mark as attending"}
+        </Button>
         <a href={e.source_url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90">RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" /></a>
         <a href={e.source_url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/10"><Ticket className="size-4" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</a>
         <TicketAvailability e={e} />
