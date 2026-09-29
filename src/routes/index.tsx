@@ -231,8 +231,9 @@ function MobileNav({ active, onChange, filterCount }: { active: MobileView; onCh
     { id: "feed", label: "Discover", icon: <Radio className="size-5" /> },
     { id: "filters", label: "Filters", icon: <SlidersHorizontal className="size-5" /> },
     { id: "calendar", label: "Calendar", icon: <CalendarPlus className="size-5" /> },
+    { id: "status", label: "Status", icon: <Activity className="size-5" /> },
   ];
-  return <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-3 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">{items.map((item) => <button key={item.id} onClick={() => onChange(item.id)} className={cn("relative flex flex-col items-center justify-center gap-1 font-mono text-[10px]", active === item.id ? "text-primary" : "text-muted-foreground")}>{item.icon}{item.label}{item.id === "filters" && filterCount > 0 && <span className="absolute left-[55%] top-2 grid size-4 place-items-center rounded-full bg-primary text-[9px] text-primary-foreground">{filterCount}</span>}</button>)}</nav>;
+  return <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-4 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">{items.map((item) => <button key={item.id} onClick={() => onChange(item.id)} className={cn("relative flex flex-col items-center justify-center gap-1 font-mono text-[10px]", active === item.id ? "text-primary" : "text-muted-foreground")}>{item.icon}{item.label}{item.id === "filters" && filterCount > 0 && <span className="absolute left-[55%] top-2 grid size-4 place-items-center rounded-full bg-primary text-[9px] text-primary-foreground">{filterCount}</span>}</button>)}</nav>;
 }
 
 function MobilePanel({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
