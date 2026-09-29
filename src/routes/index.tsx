@@ -252,20 +252,44 @@ function eventDateKey(value: string) {
 }
 
 function DateCalendar({ events, selectedDate, onSelectDate, onSelectEvent, mobile }: { events: EventRow[]; selectedDate: string | null; onSelectDate: (date: string) => void; onSelectEvent: (id: string) => void; mobile?: boolean }) {
+  const [upcomingOnly, setUpcomingOnly] = useState(true);
+  const today = sgToday();
   const groups = useMemo(() => {
     const grouped = new Map<string, EventRow[]>();
     events.forEach((event) => {
       const key = eventDateKey(event.start_time);
       grouped.set(key, [...(grouped.get(key) ?? []), event]);
     });
-    return [...grouped.entries()];
+    return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [events]);
-  const activeDate = selectedDate && groups.some(([key]) => key === selectedDate) ? selectedDate : groups[0]?.[0] ?? null;
-  const dayEvents = groups.find(([key]) => key === activeDate)?.[1] ?? [];
+  const pastGroups = groups.filter(([key]) => key < today);
+  const upcomingGroups = groups.filter(([key]) => key >= today);
+  const visible = upcomingOnly ? upcomingGroups : groups;
+  const activeDate = selectedDate && visible.some(([key]) => key === selectedDate) ? selectedDate : visible[0]?.[0] ?? null;
+  const dayEvents = visible.find(([key]) => key === activeDate)?.[1] ?? [];
   if (!groups.length) return <div className="grid h-64 place-items-center text-center font-mono text-xs text-muted-foreground">No event dates match these filters.</div>;
+  const dayChip = ([key, items]: [string, EventRow[]]) => {
+    const date = new Date(`${key}T12:00:00`);
+    const activeDay = key === activeDate;
+    const past = key < today;
+    return <button key={key} onClick={() => onSelectDate(key)} aria-pressed={activeDay} className={cn("grid min-w-16 shrink-0 gap-0.5 rounded border px-2 py-2 text-center transition-colors", activeDay ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-foreground/30", past && !activeDay && "opacity-50")}>
+      <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { weekday: "short" })}</span>
+      <span className="text-xl font-semibold leading-none">{date.getDate()}</span>
+      <span className="font-mono text-[9px] uppercase opacity-75">{date.toLocaleDateString(undefined, { month: "short" })}</span>
+      <span className="mt-1 font-mono text-[9px]">{items.length} {items.length === 1 ? "event" : "events"}</span>
+    </button>;
+  };
   return <section aria-label="Event calendar" className={cn("min-w-0", mobile && "-mx-1")}>
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{upcomingGroups.length} upcoming · {pastGroups.length} past</span>
+      <button onClick={() => setUpcomingOnly((v) => !v)} aria-pressed={upcomingOnly} className={cn("flex h-7 shrink-0 items-center gap-1.5 rounded border px-2 font-mono text-[10px] uppercase tracking-wide transition-colors", upcomingOnly ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground")}>Upcoming only</button>
+    </div>
     <div className="mb-4 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
-      {groups.map(([key, items]) => {
+      {!upcomingOnly && pastGroups.length > 0 && <span className="flex shrink-0 items-center font-mono text-[9px] uppercase tracking-widest text-muted-foreground">Past</span>}
+      {!upcomingOnly && pastGroups.map(dayChip)}
+      {!upcomingOnly && pastGroups.length > 0 && upcomingGroups.length > 0 && <span className="flex shrink-0 items-center border-l border-border pl-2 font-mono text-[9px] uppercase tracking-widest text-primary">Upcoming</span>}
+      {upcomingGroups.map(dayChip)}
+    </div>
         const date = new Date(`${key}T12:00:00`);
         const activeDay = key === activeDate;
         return <button key={key} onClick={() => onSelectDate(key)} aria-pressed={activeDay} className={cn("grid min-w-16 shrink-0 gap-0.5 rounded border px-2 py-2 text-center transition-colors", activeDay ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-foreground/30")}>
