@@ -1,4 +1,4 @@
-import { Lock, Flame, ExternalLink } from "lucide-react";
+import { Lock, Flame, ExternalLink, TicketCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 
@@ -89,10 +89,25 @@ export function SourceStamp({ e, compact = false }: { e: EventRow; compact?: boo
           className="group inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-px font-mono text-[10px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
         >
           <span className={cn("size-1.5 rounded-full", SRC_DOT[s])} />
-          {compact ? SOURCE_LABEL[s].slice(0, 2) : SOURCE_LABEL[s]}
+          {SOURCE_LABEL[s]}
           <ExternalLink className="size-2.5 opacity-0 transition-opacity group-hover:opacity-100" />
         </a>
       ))}
+    </span>
+  );
+}
+
+export function TicketAvailability({ e, compact = false }: { e: EventRow; compact?: boolean }) {
+  const remaining = e.tickets_remaining;
+  const sold = e.tickets_sold;
+  if (remaining === null && sold === null) return null;
+  const soldOut = remaining === 0;
+  const label = remaining !== null
+    ? soldOut ? "Sold out" : `${remaining.toLocaleString()} left`
+    : `${sold?.toLocaleString()} sold`;
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-full border font-mono font-semibold tabular-nums", compact ? "px-1.5 py-px text-[9px]" : "px-2.5 py-1 text-[11px]", soldOut ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-success/40 bg-success/10 text-success")}>
+      <TicketCheck className={compact ? "size-2.5" : "size-3"} />{label}
     </span>
   );
 }

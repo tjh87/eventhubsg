@@ -13,6 +13,7 @@
 - Calendar feed is /api/public/calendar/feed.ics, built by src/lib/ics.server.ts and always returns a valid calendar (falls back to last good/empty) — subscribed calendars must never break.
 
 - The interface uses separate mobile and desktop workspace compositions, with theme state applied via `data-theme`; this prevents resizable desktop panes from degrading the phone experience.
+- Paper is the default theme for first-time visitors; preserve any explicit theme saved on their device.
 
 - Ingestion runs every 6h via pg_cron → /api/public/hooks/ingest, authenticated by a private scheduler_config token (or LOVABLE_CRON_SECRET); scrapes as SG — keeps listings fresh without exposing spend.
 - ingestion_runs is service-role only; the UI reads sanitized status via getScrapeStatus — raw error text stays private.
