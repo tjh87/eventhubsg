@@ -90,7 +90,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       const meetupContext = `${location} ${String(r?.host_name ?? "")} ${String(r?.title ?? "")}`;
       const isUnqualifiedOnlineMeetup = platform === "meetup"
         && /\bonline\b/i.test(location)
-        && !/\bsan francisco\b|\bsf\b/i.test(meetupContext);
+        && !/\bsingapore\b|\bsg\b/i.test(meetupContext);
       let host = "";
       try { host = new URL(url).hostname; } catch { return false; }
       return r?.title && Number.isFinite(timestamp) && timestamp >= earliest && allowedHost.test(host) && !isUnqualifiedOnlineMeetup;
@@ -149,7 +149,9 @@ const WINDOW = 90 * 60_000;
 
 type Existing = { id: string; normalized_title: string; start_time: string; additional_links: Record<string, string>; source_url: string };
 
-export async function runIngestion(opts: { platforms: Platform[]; city: string }) {
+export async function runIngestion(input: { platforms: Platform[]; city?: string }) {
+  // App is Singapore-only: ignore any other requested city.
+  const opts = { ...input, city: "Singapore" };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const summary: Record<string, unknown> = {};
 

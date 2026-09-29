@@ -45,6 +45,7 @@ export const eventsQuery = queryOptions({
     const { data, error } = await supabase
       .from("events")
       .select("*")
+      .eq("city", "Singapore")
       .gte("start_time", new Date(Date.now() - 86400_000).toISOString())
       .order("start_time")
       .limit(500);

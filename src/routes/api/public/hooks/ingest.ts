@@ -4,7 +4,7 @@ import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { runIngestion } from "@/lib/ingest.server";
 
 const Body = z.object({
-  city: z.string().min(1).max(80).default("San Francisco"),
+  city: z.literal("Singapore").default("Singapore"),
   platforms: z.array(z.enum(["luma", "eventbrite", "meetup"])).default(["luma", "eventbrite", "meetup"]),
 });
 
