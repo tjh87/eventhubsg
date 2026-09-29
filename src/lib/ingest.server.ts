@@ -147,6 +147,7 @@ export async function runIngestion(opts: { platforms: Platform[]; city: string }
         for (const c of classes) {
           if (c.category === "Irrelevant" || c.confidence < 0.5) continue;
           const e = batch[c.index];
+          if (!e) continue;
           const norm = normalizeTitle(c.normalized_title || e.title);
           const t = Date.parse(e.start_time);
           const dup = existing.find(
