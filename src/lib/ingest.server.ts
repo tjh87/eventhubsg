@@ -3,7 +3,7 @@ import { classifyBatch, GatewayError, type RawEvent } from "./classify.server";
 type Platform = "luma" | "eventbrite" | "meetup";
 
 const FIELDS =
-  "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), rsvp_count (number), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number)";
+  "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number)";
 
 function slug(city: string) {
   return city.toLowerCase().replace(/\s+/g, "-");
@@ -63,7 +63,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
     const first = Object.values(result).find(Array.isArray);
     result = first ?? [];
   }
-  type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; price_tier?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
+  type Scraped = { title?: unknown; description?: unknown; start_time?: unknown; end_time?: unknown; location?: unknown; address?: unknown; source_url?: unknown; image_url?: unknown; price_tier?: unknown; is_approval_required?: unknown; rsvp_count?: unknown; host_name?: unknown; host_followers?: unknown; host_event_count?: unknown };
   return ((result as Scraped[]) ?? [])
     .filter((r) => r && r.title && r.source_url && r.start_time && !isNaN(Date.parse(String(r.start_time))))
     .map((r) => ({
@@ -76,6 +76,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       city,
       source_platform: platform,
       source_url: String(r.source_url),
+      image_url: r.image_url && /^https:\/\//i.test(String(r.image_url)) ? String(r.image_url) : undefined,
       price_tier: r.price_tier ? String(r.price_tier) : undefined,
       is_approval_required: Boolean(r.is_approval_required),
       rsvp_count: Number(r.rsvp_count) || 0,
@@ -184,6 +185,7 @@ export async function runIngestion(opts: { platforms: Platform[]; city: string }
             host_event_count: e.host_event_count ?? null,
             primary_source: platform,
             source_url: e.source_url,
+            image_url: e.image_url ?? null,
             is_approval_required: e.is_approval_required ?? false,
             ticket_price: e.price_tier ?? null,
             rsvp_count: e.rsvp_count ?? 0,

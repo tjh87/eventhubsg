@@ -19,6 +19,7 @@ export type EventRow = {
   host_event_count: number | null;
   primary_source: "luma" | "eventbrite" | "meetup";
   source_url: string;
+  image_url: string | null;
   additional_links: Record<string, string>;
   is_approval_required: boolean;
   ticket_price: string | null;
