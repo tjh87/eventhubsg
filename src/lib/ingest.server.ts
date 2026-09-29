@@ -166,6 +166,12 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const summary: Record<string, unknown> = {};
 
+  // Single-flight: skip if another run started in the last 20 minutes and is still running.
+  const { data: busy } = await supabaseAdmin
+    .from("ingestion_runs").select("id").eq("status", "running")
+    .gte("started_at", new Date(Date.now() - 20 * 60_000).toISOString()).limit(1);
+  if (busy?.length) return { skipped: "another run in progress" };
+
   for (const platform of opts.platforms) {
     const { data: run } = await supabaseAdmin
       .from("ingestion_runs")

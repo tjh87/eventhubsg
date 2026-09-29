@@ -8,8 +8,10 @@ import {
   Activity, Keyboard, SlidersHorizontal, Radio, ChevronLeft, Palette, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useServerFn } from "@tanstack/react-start";
+import { getScrapeStatus } from "@/lib/status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { eventsQuery, runsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
+import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
 import { ApprovalPill, CategoryPill, RsvpSignal, SourceStamp, SRC_DOT, fmtDate } from "@/components/EventBits";
 
@@ -331,9 +333,25 @@ function SyncDrawer({ selected, standalone }: { selected: Set<string>; standalon
 function Shortcuts() { const keys = [["j / k", "Next / previous"], ["/", "Search"], ["o", "Open RSVP"], ["g", "Grid / list"]]; return <div className="mt-5 space-y-1.5 px-1 font-mono text-[10px] text-muted-foreground"><div className="mb-2 flex items-center gap-1 uppercase"><Keyboard className="size-3" /> Keys</div>{keys.map(([key, value]) => <div key={key} className="flex justify-between"><kbd className="rounded border border-border px-1">{key}</kbd><span>{value}</span></div>)}</div>; }
 
 function Telemetry() {
-  const { data: runs = [] } = useQuery({ ...runsQuery, refetchInterval: 30_000 });
-  const latest = (["luma", "eventbrite", "meetup"] as const).map((platform) => ({ platform, run: runs.find((item) => item.platform === platform) }));
-  return <div className="flex h-full flex-col font-mono text-[11px]"><div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground"><Activity className="size-3" /> Ingestion telemetry</div><div className="grid flex-1 grid-cols-3 gap-px overflow-y-auto bg-border">{latest.map(({ platform, run }) => <div key={platform} className="bg-background p-3"><div className="flex items-center gap-1.5"><span className={cn("size-1.5 rounded-full", SRC_DOT[platform])} /><span>{SOURCE_LABEL[platform]}</span><span className={cn("ml-auto rounded-sm px-1 text-[9px] uppercase", !run ? "text-muted-foreground" : run.status === "ok" ? "bg-primary/15 text-primary" : run.status === "error" ? "bg-destructive/15 text-destructive" : "bg-warn/15 text-warn")}>{run?.status ?? "idle"}</span></div>{run ? <div className="mt-2 space-y-0.5 text-muted-foreground"><div>last sync {new Date(run.started_at).toLocaleString()}</div><div className="text-foreground">{run.found} found · {run.kept} kept · {run.merged} merged</div>{run.error && <div className="line-clamp-2 text-destructive">{run.error}</div>}</div> : <div className="mt-2 text-muted-foreground">No runs yet. Showing sample events.</div>}</div>)}</div></div>;
+  const fetchStatus = useServerFn(getScrapeStatus);
+  const { data: rows = [], dataUpdatedAt } = useQuery({ queryKey: ["scrape-status"], queryFn: () => fetchStatus(), refetchInterval: 30_000 });
+  const ago = (iso: string | null) => { if (!iso) return "never"; const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+  const total = rows.reduce((n, r) => n + r.events, 0);
+  const last = rows.map((r) => r.started_at).filter(Boolean).sort().at(-1) ?? null;
+  return <div className="flex h-full flex-col font-mono text-[11px]">
+    <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground"><Activity className="size-3" /> Scrape status<span className="ml-auto">last scrape {ago(last)} · {total} upcoming · auto every 6h</span></div>
+    <div className="grid flex-1 grid-cols-1 gap-px overflow-y-auto bg-border sm:grid-cols-3">{rows.map((r) => <div key={r.platform} className="bg-background p-3">
+      <div className="flex items-center gap-1.5"><span className={cn("size-1.5 rounded-full", SRC_DOT[r.platform])} /><span>{SOURCE_LABEL[r.platform]}</span><span className={cn("ml-auto rounded-sm px-1 text-[9px] uppercase", r.status === "ok" ? "bg-primary/15 text-primary" : r.status === "error" ? "bg-destructive/15 text-destructive" : r.status === "running" ? "bg-warn/15 text-warn" : "text-muted-foreground")}>{r.status}</span></div>
+      <div className="mt-2 space-y-0.5 text-muted-foreground">
+        <div>last run {ago(r.started_at)}{r.started_at ? ` · ${new Date(r.started_at).toLocaleString("en-SG", { timeZone: "Asia/Singapore", dateStyle: "medium", timeStyle: "short" })}` : ""}</div>
+        <div className="text-foreground">{r.events} upcoming listed · {r.found} found / {r.kept} kept / {r.merged} merged</div>
+        {r.status === "error" && <div>last success {ago(r.last_success)}</div>}
+        {r.error && <div className="line-clamp-2 text-destructive">{r.error}</div>}
+        {r.status === "ok" && r.found === 0 && <div className="text-warn">No listings returned last run</div>}
+      </div>
+    </div>)}</div>
+    {dataUpdatedAt ? null : null}
+  </div>;
 }
 
 type WhenFilter = { from: string; to: string; timeFrom: string; timeTo: string; preset: string };
