@@ -15,7 +15,7 @@ export const getMyAttendance = createServerFn({ method: "GET" })
 
 export const setMyAttendance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) =>
+  .validator((input) =>
     z.object({ eventId: z.string().uuid(), confirmed: z.boolean() }).parse(input),
   )
   .handler(async ({ context, data }) => {
