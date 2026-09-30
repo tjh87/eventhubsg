@@ -35,7 +35,7 @@ export function useAttendance() {
   });
   const lumaUrls = new Set((lumaQuery.data ?? []).map((r) => r.source_url));
   const isLumaRegistered = (e: { source_url: string; additional_links?: Record<string, string> | null }) =>
-    lumaUrls.has(e.source_url) || Boolean(e.additional_links?.luma && lumaUrls.has(e.additional_links.luma));
+    lumaUrls.has(e.source_url) || Boolean(e.additional_links?.["luma"] && lumaUrls.has(e.additional_links["luma"]));
   const mutation = useMutation({
     mutationFn: (input: { eventId: string; confirmed: boolean }) => updateAttendance({ data: input }),
     onMutate: async ({ eventId, confirmed }) => {
