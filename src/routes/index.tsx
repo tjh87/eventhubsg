@@ -880,7 +880,22 @@ function DateCalendar({
     return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [events]);
   const pastGroups = groups.filter(([key]) => key < today);
-  const upcomingGroups = groups.filter(([key]) => key >= today);
+  // Fill every day from today through the last event, so the strip always
+  // starts at today even when some days have no events.
+  const upcomingGroups = useMemo(() => {
+    const byDay = new Map(groups.filter(([key]) => key >= today));
+    const last = groups[groups.length - 1]?.[0];
+    if (!last || last < today) return [] as [string, EventRow[]][];
+    const days: [string, EventRow[]][] = [];
+    const cursor = new Date(`${today}T12:00:00`);
+    const end = new Date(`${last}T12:00:00`);
+    while (cursor <= end) {
+      const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+      days.push([key, byDay.get(key) ?? []]);
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return days;
+  }, [groups, today]);
   const visible = upcomingOnly ? upcomingGroups : groups;
   const activeDate =
     selectedDate && visible.some(([key]) => key === selectedDate)
