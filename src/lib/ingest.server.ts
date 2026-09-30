@@ -291,17 +291,19 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
     .limit(1);
   if (busy?.length) return { skipped: "another run in progress" };
 
-  for (const platform of opts.platforms) {
-    const { data: run } = await supabaseAdmin
-      .from("ingestion_runs")
-      .insert({ platform, city: opts.city })
-      .select("id")
-      .single();
-    const runId = run?.id;
-    try {
-      const raw = (await scrape(platform, opts.city)).slice(0, 60);
-      let kept = 0;
-      let merged = 0;
+  // Run platforms in parallel (3 concurrent scrapes, within the 6-connection budget).
+  const results = await Promise.all(
+    opts.platforms.map(async (platform) => {
+      const { data: run } = await supabaseAdmin
+        .from("ingestion_runs")
+        .insert({ platform, city: opts.city })
+        .select("id")
+        .single();
+      const runId = run?.id;
+      try {
+        const raw = (await scrape(platform, opts.city)).slice(0, 60);
+        let kept = 0;
+        let merged = 0;
 
       const from = new Date(Date.now() - 86400_000).toISOString();
       const { data: existingRows } = await supabaseAdmin
