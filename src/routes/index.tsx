@@ -838,6 +838,7 @@ function EventFeed({
           onClick={() => onSelect(event.id)}
           mobile={mobile === true}
           confirmed={attendance.confirmedIds.has(event.id)}
+          lumaRegistered={attendance.isLumaRegistered(event)}
           onConfirm={() => attendance.toggle(event.id)}
         />
       ))}
@@ -997,6 +998,7 @@ function DateCalendar({
             onClick={() => onSelectEvent(event.id)}
             mobile={mobile === true}
             confirmed={attendance.confirmedIds.has(event.id)}
+            lumaRegistered={attendance.isLumaRegistered(event)}
             onConfirm={() => attendance.toggle(event.id)}
           />
         ))}
@@ -1037,6 +1039,7 @@ function EventCard({
   onClick,
   mobile,
   confirmed,
+  lumaRegistered = false,
   onConfirm,
 }: {
   e: EventRow;
@@ -1044,9 +1047,11 @@ function EventCard({
   onClick: () => void;
   mobile?: boolean;
   confirmed: boolean;
+  lumaRegistered?: boolean;
   onConfirm: () => void;
 }) {
   const d = fmtDate(e.start_time);
+  const [expanded, setExpanded] = useState(false);
   const hoverMotion = mobile ? {} : { whileHover: { y: -1 } };
   const openLink = (event: React.MouseEvent<HTMLAnchorElement>) => event.stopPropagation();
   return (
@@ -1084,6 +1089,11 @@ function EventCard({
             {confirmed && (
               <span className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-primary">
                 <BookmarkCheck className="size-3" /> Confirmed
+              </span>
+            )}
+            {lumaRegistered && (
+              <span title="You're registered for this on Luma" className="inline-flex items-center rounded-sm bg-accent px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-accent-foreground">
+                Registered on Luma
               </span>
             )}
           </div>
@@ -1158,8 +1168,42 @@ function EventCard({
               <Ticket className="size-3" />
               Tickets
             </a>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-label={expanded ? "Hide details" : "Show details"}
+              onClick={(ev) => { ev.stopPropagation(); setExpanded((v) => !v); }}
+              className="inline-flex items-center gap-0.5 font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              {expanded ? "Less" : "More"}
+              <ChevronDown className={cn("size-3 transition-transform", expanded && "rotate-180")} />
+            </button>
           </div>
         </div>
+        {expanded && (
+          <div
+            onClick={(ev) => ev.stopPropagation()}
+            className="mt-2 cursor-default space-y-1.5 rounded border border-border bg-secondary/40 p-2 text-[11px]"
+          >
+            <div><span className="font-mono text-[9px] uppercase text-muted-foreground">When </span>
+              {d.date} · {d.time}{e.end_time ? ` – ${fmtDate(e.end_time).time}` : ""} (SGT)</div>
+            <div><span className="font-mono text-[9px] uppercase text-muted-foreground">Venue </span>
+              {[e.venue_name, e.address].filter(Boolean).join(", ") || "Not listed"}</div>
+            <p className="line-clamp-6 whitespace-pre-line text-muted-foreground">
+              {e.description || e.summary || "No description provided."}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <a href={e.source_url} target="_blank" rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-sm bg-primary px-2 py-1 font-mono text-[10px] font-semibold text-primary-foreground">
+                <Ticket className="size-3" /> Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}
+              </a>
+              <TicketAvailability e={e} />
+              <Link to="/events/$id" params={{ id: e.id }} className="font-mono text-[10px] text-primary hover:underline">
+                Full details page
+              </Link>
+            </div>
+          </div>
+        )}
       </div>
     </motion.article>
   );
