@@ -391,21 +391,21 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           finished_at: new Date().toISOString(),
         })
         .eq("id", runId ?? "");
-      summary[platform] = { found: raw.length, kept, merged };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      await supabaseAdmin
-        .from("ingestion_runs")
-        .update({
-          status: "error",
-          error: msg.slice(0, 500),
-          finished_at: new Date().toISOString(),
-        })
-        .eq("id", runId ?? "");
-      summary[platform] = { error: msg };
-      // Stop the whole run on AI credit / access problems instead of burning more calls.
-      if (err instanceof GatewayError && [401, 402, 403].includes(err.status)) break;
-    }
-  }
+        return [platform, { found: raw.length, kept, merged }] as const;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        await supabaseAdmin
+          .from("ingestion_runs")
+          .update({
+            status: "error",
+            error: msg.slice(0, 500),
+            finished_at: new Date().toISOString(),
+          })
+          .eq("id", runId ?? "");
+        return [platform, { error: msg }] as const;
+      }
+    }),
+  );
+  for (const [platform, result] of results) summary[platform] = result;
   return summary;
 }
