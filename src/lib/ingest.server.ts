@@ -1,4 +1,4 @@
-import { classifyBatch, GatewayError, type RawEvent } from "./classify.server";
+import { classifyBatch, type RawEvent } from "./classify.server";
 
 type Platform = "luma" | "eventbrite" | "meetup";
 
