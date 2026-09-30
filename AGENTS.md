@@ -15,8 +15,9 @@
 - The interface uses separate mobile and desktop workspace compositions, with theme state applied via `data-theme`; this prevents resizable desktop panes from degrading the phone experience.
 - Paper is the default theme for first-time visitors; preserve any explicit theme saved on their device.
 
-- Ingestion via pg_cron: Luma every 3h, Eventbrite+Meetup every 12h (01:30/13:30 UTC, offset from Luma) → /api/public/hooks/ingest, authenticated by a private scheduler_config token (or LOVABLE_CRON_SECRET); scrapes as SG — keeps listings fresh without exposing spend.
+- Ingestion via pg_cron: Luma every 5h, Eventbrite+Meetup every 12h (01:30/13:30 UTC, offset from Luma) → /api/public/hooks/ingest, authenticated by a private scheduler_config token (or LOVABLE_CRON_SECRET); scrapes as SG — keeps listings fresh without exposing spend.
 - ingestion_runs is service-role only; the UI reads sanitized status via getScrapeStatus — raw error text stays private.
 - App is Singapore-only: queries, feed and ingestion are pinned to city = Singapore.
 - Attendance is private user data behind Google sign-in; confirmations use RLS and personal calendar feeds use unguessable per-user tokens — keeps saved plans synced without exposing them publicly.
 - Ticket inventory is accepted only when a source explicitly publishes sold, remaining, or capacity figures; never infer sales from generic RSVP counts — keeps availability truthful.
+- The owner's Luma registrations sync from the private LUMA_ICS_URL into service-role-only luma_registrations and are shown only to signed-in users via getMyLumaRegistrations — Luma's calendar link marks every event TENTATIVE, so the only status we can show is "Registered".
