@@ -896,7 +896,7 @@ function DateCalendar({
     }
     return days;
   }, [groups, today]);
-  const visible = upcomingOnly ? upcomingGroups : groups;
+  const visible = upcomingOnly && upcomingGroups.length ? upcomingGroups : groups;
   const activeDate =
     selectedDate && visible.some(([key]) => key === selectedDate)
       ? selectedDate
