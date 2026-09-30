@@ -1320,13 +1320,6 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
         <Ticket className="size-4" />
         Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}
       </a>
-      <Link
-        to="/events/$id"
-        params={{ id: e.id }}
-        className="mt-2 flex h-9 items-center justify-center rounded border border-border font-mono text-[11px] uppercase text-muted-foreground hover:text-foreground"
-      >
-        Open full event page
-      </Link>
       <Section title="Why go">
         <ul className="space-y-2">
           {e.why_go.map((reason, i) => (
