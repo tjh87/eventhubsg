@@ -149,6 +149,15 @@ async function fetchLumaIcs(city: string): Promise<RawEvent[]> {
       is_approval_required: false,
     });
   }
+  // Private record of the owner's Luma registrations (service-role only table).
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const now = new Date().toISOString();
+  if (out.length) {
+    await supabaseAdmin
+      .from("luma_registrations")
+      .upsert(out.map((e) => ({ source_url: e.source_url, status: "registered", synced_at: now })));
+    await supabaseAdmin.from("luma_registrations").delete().lt("synced_at", now);
+  }
   return out;
 }
 
