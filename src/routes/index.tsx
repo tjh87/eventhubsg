@@ -1140,14 +1140,13 @@ function EventCard({
                 Merged ×{Object.keys(e.additional_links).length + 1}
               </span>
             )}
-            <Link
-              to="/events/$id"
-              params={{ id: e.id }}
-              onClick={(ev) => ev.stopPropagation()}
+            <button
+              type="button"
+              onClick={(ev) => { ev.stopPropagation(); setExpanded(true); }}
               className="font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground hover:underline"
             >
               Details
-            </Link>
+            </button>
             <a
               href={e.source_url}
               target="_blank"
@@ -1186,11 +1185,32 @@ function EventCard({
             onClick={(ev) => ev.stopPropagation()}
             className="mt-2 cursor-default space-y-1.5 rounded border border-border bg-secondary/40 p-2 text-[11px]"
           >
+            {e.image_url && (
+              <img src={e.image_url} alt="" loading="lazy" referrerPolicy="no-referrer"
+                onError={(ev) => { ev.currentTarget.hidden = true; }}
+                className="aspect-[16/7] w-full rounded object-cover" />
+            )}
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">When </span>
               {d.date} · {d.time}{e.end_time ? ` – ${fmtDate(e.end_time).time}` : ""} (SGT)</div>
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">Venue </span>
-              {[e.venue_name, e.address].filter(Boolean).join(", ") || "Not listed"}</div>
-            <p className="line-clamp-6 whitespace-pre-line text-muted-foreground">
+              {[e.venue_name, e.address].filter(Boolean).join(", ") || "Not listed"}
+              {(e.venue_name || e.address) && (
+                <a className="ml-1 text-primary hover:underline" target="_blank" rel="noreferrer"
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.venue_name, e.address, "Singapore"].filter(Boolean).join(", "))}`}>Map</a>
+              )}</div>
+            {e.host_name && (
+              <div><span className="font-mono text-[9px] uppercase text-muted-foreground">Host </span>
+                {e.host_name}
+                {e.host_followers ? ` · ${e.host_followers.toLocaleString()} followers` : ""}
+                {e.host_event_count ? ` · ${e.host_event_count} events` : ""}</div>
+            )}
+            {e.why_go?.length > 0 && (
+              <div>
+                <span className="font-mono text-[9px] uppercase text-muted-foreground">Why go</span>
+                <ul className="ml-4 list-disc">{e.why_go.map((w) => <li key={w}>{w}</li>)}</ul>
+              </div>
+            )}
+            <p className="whitespace-pre-line text-muted-foreground">
               {e.description || e.summary || "No description provided."}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -1199,9 +1219,6 @@ function EventCard({
                 <Ticket className="size-3" /> Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}
               </a>
               <TicketAvailability e={e} />
-              <Link to="/events/$id" params={{ id: e.id }} className="font-mono text-[10px] text-primary hover:underline">
-                Full details page
-              </Link>
             </div>
           </div>
         )}
