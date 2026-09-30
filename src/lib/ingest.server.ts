@@ -1,4 +1,4 @@
-import { classifyBatch, GatewayError, type RawEvent } from "./classify.server";
+import { classifyBatch, type RawEvent } from "./classify.server";
 
 type Platform = "luma" | "eventbrite" | "meetup";
 
@@ -291,17 +291,19 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
     .limit(1);
   if (busy?.length) return { skipped: "another run in progress" };
 
-  for (const platform of opts.platforms) {
-    const { data: run } = await supabaseAdmin
-      .from("ingestion_runs")
-      .insert({ platform, city: opts.city })
-      .select("id")
-      .single();
-    const runId = run?.id;
-    try {
-      const raw = (await scrape(platform, opts.city)).slice(0, 60);
-      let kept = 0;
-      let merged = 0;
+  // Run platforms in parallel (3 concurrent scrapes, within the 6-connection budget).
+  const results = await Promise.all(
+    opts.platforms.map(async (platform) => {
+      const { data: run } = await supabaseAdmin
+        .from("ingestion_runs")
+        .insert({ platform, city: opts.city })
+        .select("id")
+        .single();
+      const runId = run?.id;
+      try {
+        const raw = (await scrape(platform, opts.city)).slice(0, 60);
+        let kept = 0;
+        let merged = 0;
 
       const from = new Date(Date.now() - 86400_000).toISOString();
       const { data: existingRows } = await supabaseAdmin
@@ -389,21 +391,21 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           finished_at: new Date().toISOString(),
         })
         .eq("id", runId ?? "");
-      summary[platform] = { found: raw.length, kept, merged };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      await supabaseAdmin
-        .from("ingestion_runs")
-        .update({
-          status: "error",
-          error: msg.slice(0, 500),
-          finished_at: new Date().toISOString(),
-        })
-        .eq("id", runId ?? "");
-      summary[platform] = { error: msg };
-      // Stop the whole run on AI credit / access problems instead of burning more calls.
-      if (err instanceof GatewayError && [401, 402, 403].includes(err.status)) break;
-    }
-  }
+        return [platform, { found: raw.length, kept, merged }] as const;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        await supabaseAdmin
+          .from("ingestion_runs")
+          .update({
+            status: "error",
+            error: msg.slice(0, 500),
+            finished_at: new Date().toISOString(),
+          })
+          .eq("id", runId ?? "");
+        return [platform, { error: msg }] as const;
+      }
+    }),
+  );
+  for (const [platform, result] of results) summary[platform] = result;
   return summary;
 }
