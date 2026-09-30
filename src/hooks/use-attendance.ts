@@ -75,4 +75,4 @@ export function useAttendance() {
 }
 // This hook's hook list changes shape across edits; force a full page reload on hot updates
 // instead of patching live components (which crashes with "Should have a queue").
-if (import.meta.hot) import.meta.hot.decline();
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());
