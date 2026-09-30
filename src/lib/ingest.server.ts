@@ -37,7 +37,52 @@ function target(platform: Platform, city: string) {
   }
 }
 
-async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
+async function scrapeTinyFish(platform: Platform, city: string): Promise<RawEvent[]> {
+  const apiKey = process.env["TINYFISH_API_KEY"];
+  if (!apiKey) throw new Error("TinyFish is not configured");
+  const t = target(platform, city);
+  const res = await fetch("https://agent.tinyfish.ai/v1/automation/run-sse", {
+    method: "POST",
+    headers: {
+      "X-API-Key": apiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      url: t.url,
+      goal: `${t.goal} Respond with ONLY a JSON array of event objects.`,
+      browser_profile: "stealth",
+    }),
+  });
+  if (!res.ok)
+    throw new Error(`TinyFish ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const text = await res.text();
+  // SSE stream: take the resultJson/result from the last COMPLETE event.
+  let result: unknown;
+  for (const line of text.split("\n")) {
+    if (!line.startsWith("data:")) continue;
+    try {
+      const evt = JSON.parse(line.slice(5).trim()) as {
+        type?: string;
+        status?: string;
+        resultJson?: unknown;
+        result?: unknown;
+      };
+      if (evt.type === "COMPLETE" || evt.status === "COMPLETED") {
+        result = evt.resultJson ?? evt.result ?? result;
+      }
+    } catch {
+      // ignore non-JSON stream lines
+    }
+  }
+  if (result === undefined) throw new Error(`TinyFish ${platform}: no result in stream`);
+  if (typeof result === "string") {
+    const match = result.match(/\[[\s\S]*\]/);
+    result = match ? JSON.parse(match[0]) : [];
+  }
+  return normalizeScraped(result, platform, city);
+}
+
+async function scrapeFirecrawl(platform: Platform, city: string): Promise<RawEvent[]> {
   const connectionKey = process.env["FIRECRAWL_API_KEY"];
   const lovableKey = process.env["LOVABLE_API_KEY"];
   if (!connectionKey || !lovableKey) throw new Error("Firecrawl is not configured");
@@ -60,7 +105,19 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
   if (!res.ok)
     throw new Error(`Firecrawl ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const response = (await res.json()) as { data?: { json?: unknown }; json?: unknown };
-  const json = response.data?.json ?? response.json;
+  return normalizeScraped(response.data?.json ?? response.json, platform, city);
+}
+
+async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
+  try {
+    return await scrapeTinyFish(platform, city);
+  } catch (err) {
+    console.error(`TinyFish ${platform} failed, falling back to Firecrawl:`, err);
+    return scrapeFirecrawl(platform, city);
+  }
+}
+
+function normalizeScraped(json: unknown, platform: Platform, city: string): RawEvent[] {
   const result = Array.isArray(json)
     ? json
     : json && typeof json === "object"
