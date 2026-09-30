@@ -43,6 +43,8 @@ async function scrapeTinyFish(platform: Platform, city: string): Promise<RawEven
   const t = target(platform, city);
   const res = await fetch("https://agent.tinyfish.ai/v1/automation/run-sse", {
     method: "POST",
+    // Cap slow agent runs so a hung scrape falls back to Firecrawl instead of blocking.
+    signal: AbortSignal.timeout(12 * 60_000),
     headers: {
       "X-API-Key": apiKey,
       "Content-Type": "application/json",
@@ -148,6 +150,15 @@ async function fetchLumaIcs(city: string): Promise<RawEvent[]> {
       rsvp_count: 0,
       is_approval_required: false,
     });
+  }
+  // Private record of the owner's Luma registrations (service-role only table).
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const now = new Date().toISOString();
+  if (out.length) {
+    await supabaseAdmin
+      .from("luma_registrations")
+      .upsert(out.map((e) => ({ source_url: e.source_url, status: "registered", synced_at: now })));
+    await supabaseAdmin.from("luma_registrations").delete().lt("synced_at", now);
   }
   return out;
 }

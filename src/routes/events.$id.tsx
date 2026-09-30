@@ -85,6 +85,11 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
         <a href={e.source_url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90">RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" /></a>
         <a href={e.source_url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/10"><Ticket className="size-4" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</a>
         <TicketAvailability e={e} />
+        {attendance.isLumaRegistered(e) && (
+          <p className="rounded bg-accent px-2 py-1.5 text-center font-mono text-[11px] font-semibold uppercase text-accent-foreground">
+            You're registered for this on Luma
+          </p>
+        )}
         <div className="space-y-3 rounded border border-border bg-card p-4 text-sm">
           <Row icon={<CalendarDays className="size-4" />}>{date}</Row>
           <Row icon={<Clock className="size-4" />}>{time} <span className="text-muted-foreground">SGT</span></Row>

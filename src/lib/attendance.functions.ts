@@ -63,3 +63,12 @@ export const getMyCalendarToken = createServerFn({ method: "POST" })
     }
     return created.data.token;
   });
+// The app owner's Luma registrations (synced from their private Luma calendar link).
+export const getMyLumaRegistrations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("luma_registrations").select("source_url,status");
+    if (error) throw error;
+    return (data ?? []) as { source_url: string; status: string }[];
+  });

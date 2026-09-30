@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyAttendance, setMyAttendance } from "@/lib/attendance.functions";
+import { getMyAttendance, getMyLumaRegistrations, setMyAttendance } from "@/lib/attendance.functions";
 
 export function useAttendance() {
   const queryClient = useQueryClient();
@@ -26,6 +26,16 @@ export function useAttendance() {
     enabled: signedIn,
   });
   const confirmedIds = new Set(query.data ?? []);
+  const fetchLuma = useServerFn(getMyLumaRegistrations);
+  const lumaQuery = useQuery({
+    queryKey: ["my-luma-registrations"],
+    queryFn: () => fetchLuma(),
+    enabled: signedIn,
+    staleTime: 5 * 60_000,
+  });
+  const lumaUrls = new Set((lumaQuery.data ?? []).map((r) => r.source_url));
+  const isLumaRegistered = (e: { source_url: string; additional_links?: Record<string, string> | null }) =>
+    lumaUrls.has(e.source_url) || Boolean(e.additional_links?.["luma"] && lumaUrls.has(e.additional_links["luma"]));
   const mutation = useMutation({
     mutationFn: (input: { eventId: string; confirmed: boolean }) => updateAttendance({ data: input }),
     onMutate: async ({ eventId, confirmed }) => {
@@ -61,5 +71,5 @@ export function useAttendance() {
     mutation.mutate({ eventId, confirmed: !confirmedIds.has(eventId) });
   }, [confirmedIds, mutation, signIn, signedIn]);
 
-  return { authReady, signedIn, confirmedIds, toggle, signIn, isPending: mutation.isPending };
+  return { authReady, signedIn, confirmedIds, isLumaRegistered, toggle, signIn, isPending: mutation.isPending };
 }

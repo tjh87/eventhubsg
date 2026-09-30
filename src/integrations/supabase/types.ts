@@ -205,6 +205,24 @@ export type Database = {
         }
         Relationships: []
       }
+      luma_registrations: {
+        Row: {
+          source_url: string
+          status: string
+          synced_at: string
+        }
+        Insert: {
+          source_url: string
+          status?: string
+          synced_at?: string
+        }
+        Update: {
+          source_url?: string
+          status?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
       scheduler_config: {
         Row: {
           id: number
