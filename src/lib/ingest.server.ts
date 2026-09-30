@@ -163,6 +163,83 @@ async function fetchLumaIcs(city: string): Promise<RawEvent[]> {
   return out;
 }
 
+// Luma's public Singapore discover list (all public events, not just ones you registered for).
+async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
+  const out: RawEvent[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 5; page++) {
+    const u = new URL("https://api.lu.ma/discover/get-paginated-events");
+    u.searchParams.set("discover_place_api_id", "discplace-mUbtdfNjfWaLQ72");
+    u.searchParams.set("pagination_limit", "50");
+    if (cursor) u.searchParams.set("pagination_cursor", cursor);
+    const res = await fetch(u, { signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`Luma discover ${res.status}`);
+    const d = (await res.json()) as { entries?: any[]; has_more?: boolean; next_cursor?: string };
+    for (const x of d.entries ?? []) {
+      const ev = x.event ?? {};
+      if (!ev.url || !ev.start_at || ev.location_type === "online") continue;
+      const geo = ev.geo_address_info ?? {};
+      const ti = x.ticket_info ?? {};
+      out.push({
+        title: String(ev.name ?? ""),
+        description: typeof x.calendar?.description_short === "string" ? x.calendar.description_short : undefined,
+        start_time: ev.start_at,
+        end_time: ev.end_at ?? undefined,
+        location: geo.address ?? undefined,
+        address: geo.full_address ?? undefined,
+        city,
+        source_platform: "luma",
+        source_url: canonicalUrl(`https://luma.com/${ev.url}`),
+        image_url: ev.cover_url ?? x.cover_image ?? undefined,
+        host_name: x.hosts?.[0]?.name ?? x.calendar?.name ?? undefined,
+        rsvp_count: typeof x.guest_count === "number" ? x.guest_count : 0,
+        tickets_remaining: typeof ti.spots_remaining === "number" ? ti.spots_remaining : undefined,
+        price_tier: ti.is_free ? "Free" : ti.price?.cents ? `$${(ti.price.cents / 100).toFixed(0)}` : undefined,
+        is_approval_required: !!ti.require_approval,
+      } as RawEvent);
+    }
+    if (!d.has_more || !d.next_cursor) break;
+    cursor = d.next_cursor;
+  }
+  return out;
+}
+
+// Fill in missing cover pictures from the event's own page.
+async function fetchCover(url: string): Promise<string | undefined> {
+  try {
+    const slug = url.match(/^https:\/\/(?:luma\.com|lu\.ma)\/([^/?#]+)/i)?.[1];
+    if (slug) {
+      const r = await fetch(`https://api.lu.ma/url?url=${slug}`, { signal: AbortSignal.timeout(10_000) });
+      if (r.ok) {
+        const d = (await r.json()) as { data?: { event?: { cover_url?: string } } };
+        if (d.data?.event?.cover_url) return d.data.event.cover_url;
+      }
+    }
+    const r = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!r.ok) return undefined;
+    const html = (await r.text()).slice(0, 300_000);
+    const m =
+      html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)/i) ??
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/i);
+    const img = m?.[1]?.replace(/&amp;/g, "&");
+    return img && /^https:\/\//i.test(img) ? img : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function fillCovers(events: RawEvent[]): Promise<RawEvent[]> {
+  const missing = events.filter((e) => !e.image_url);
+  for (let i = 0; i < missing.length; i += 6) {
+    await Promise.all(
+      missing.slice(i, i + 6).map(async (e) => {
+        e.image_url = await fetchCover(e.source_url);
+      }),
+    );
+  }
+  return events;
+}
+
 async function scrapePublic(platform: Platform, city: string): Promise<RawEvent[]> {
   try {
     return await scrapeTinyFish(platform, city);
@@ -173,13 +250,35 @@ async function scrapePublic(platform: Platform, city: string): Promise<RawEvent[
 }
 
 async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
-  if (platform !== "luma") return scrapePublic(platform, city);
-  const [pub, ics] = await Promise.allSettled([scrapePublic(platform, city), fetchLumaIcs(city)]);
+  if (platform !== "luma") return fillCovers(await scrapePublic(platform, city));
+  const [pub, ics] = await Promise.allSettled([fetchLumaDiscover(city), fetchLumaIcs(city)]);
   const a = pub.status === "fulfilled" ? pub.value : [];
   const b = ics.status === "fulfilled" ? ics.value : [];
+  if (pub.status === "rejected") console.error("Luma discover failed:", pub.reason);
   if (pub.status === "rejected" && ics.status === "rejected") throw pub.reason;
-  const seen = new Set(b.map((e) => e.source_url));
-  return [...b, ...a.filter((e) => !seen.has(e.source_url))];
+  const byUrl = new Map(a.map((e) => [e.source_url, e]));
+  // Prefer discover data (has pictures, counts); keep ICS-only registrations too.
+  const merged = [...a, ...b.filter((e) => !byUrl.has(e.source_url))];
+  return fillCovers(merged);
+}
+
+export async function backfillCovers(): Promise<number> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("events")
+    .select("id,source_url")
+    .is("image_url", null)
+    .gte("start_time", new Date(Date.now() - 86400_000).toISOString())
+    .limit(100);
+  let n = 0;
+  for (const row of data ?? []) {
+    const img = await fetchCover(row.source_url);
+    if (img) {
+      await supabaseAdmin.from("events").update({ image_url: img }).eq("id", row.id);
+      n++;
+    }
+  }
+  return n;
 }
 
 function normalizeScraped(json: unknown, platform: Platform, city: string): RawEvent[] {
