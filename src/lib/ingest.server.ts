@@ -108,13 +108,67 @@ async function scrapeFirecrawl(platform: Platform, city: string): Promise<RawEve
   return normalizeScraped(response.data?.json ?? response.json, platform, city);
 }
 
-async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
+// Personal Luma calendar (events from calendars the owner follows), via private ICS link.
+async function fetchLumaIcs(city: string): Promise<RawEvent[]> {
+  const url = process.env["LUMA_ICS_URL"];
+  if (!url) return [];
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Luma ICS ${res.status}`);
+  const text = (await res.text()).replace(/\r?\n[ \t]/g, "");
+  const unescape = (s: string) =>
+    s.replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\");
+  const toIso = (v?: string) => {
+    const m = v?.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/);
+    return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z` : undefined;
+  };
+  const earliest = Date.now() - 12 * 60 * 60_000;
+  const out: RawEvent[] = [];
+  for (const block of text.split("BEGIN:VEVENT").slice(1)) {
+    const get = (k: string) => block.match(new RegExp(`^${k}(?:;[^:\\n]*)?:(.*)$`, "m"))?.[1];
+    const start = toIso(get("DTSTART"));
+    const title = get("SUMMARY");
+    if (!start || !title || Date.parse(start) < earliest) continue;
+    const desc = unescape(get("DESCRIPTION") ?? "");
+    const link = desc.match(/https:\/\/(?:luma\.com|lu\.ma)\/[^\s?]+/i)?.[0];
+    if (!link) continue;
+    const location = unescape(get("LOCATION") ?? "");
+    const blob = `${location} ${desc}`;
+    if (/zoom\.us|google meet|\bonline\b/i.test(location) && !/singapore/i.test(blob)) continue;
+    const host = desc.match(/Hosted by (.+)$/m)?.[1];
+    out.push({
+      title: unescape(title),
+      description: desc.replace(/^Get up-to-date information at:.*\n+/i, "").slice(0, 2000),
+      start_time: start,
+      end_time: toIso(get("DTEND")),
+      location: location || undefined,
+      city,
+      source_platform: "luma",
+      source_url: canonicalUrl(link),
+      host_name: host,
+      rsvp_count: 0,
+      is_approval_required: false,
+    });
+  }
+  return out;
+}
+
+async function scrapePublic(platform: Platform, city: string): Promise<RawEvent[]> {
   try {
     return await scrapeTinyFish(platform, city);
   } catch (err) {
     console.error(`TinyFish ${platform} failed, falling back to Firecrawl:`, err);
     return scrapeFirecrawl(platform, city);
   }
+}
+
+async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
+  if (platform !== "luma") return scrapePublic(platform, city);
+  const [pub, ics] = await Promise.allSettled([scrapePublic(platform, city), fetchLumaIcs(city)]);
+  const a = pub.status === "fulfilled" ? pub.value : [];
+  const b = ics.status === "fulfilled" ? ics.value : [];
+  if (pub.status === "rejected" && ics.status === "rejected") throw pub.reason;
+  const seen = new Set(b.map((e) => e.source_url));
+  return [...b, ...a.filter((e) => !seen.has(e.source_url))];
 }
 
 function normalizeScraped(json: unknown, platform: Platform, city: string): RawEvent[] {
