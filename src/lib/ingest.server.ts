@@ -465,7 +465,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
         .single();
       const runId = run?.id;
       try {
-        const raw = (await scrape(platform, opts.city)).slice(0, 60);
+        const raw = (await scrape(platform, opts.city)).slice(0, platform === "luma" ? 150 : 60);
         let kept = 0;
         let merged = 0;
 
@@ -571,5 +571,6 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
     }),
   );
   for (const [platform, result] of results) summary[platform] = result;
+  await backfillCovers().catch((err) => console.error("cover backfill failed", err));
   return summary;
 }
