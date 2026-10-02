@@ -92,6 +92,9 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
             You're registered for this on Luma
           </p>
         )}
+        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e)) && (
+          <Countdown start={e.start_time} now={now} className="w-full justify-center py-2 text-[11px]" />
+        )}
         <div className="space-y-3 rounded border border-border bg-card p-4 text-sm">
           <Row icon={<CalendarDays className="size-4" />}>{date}</Row>
           <Row icon={<Clock className="size-4" />}>{time} <span className="text-muted-foreground">SGT</span></Row>
