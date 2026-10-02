@@ -48,6 +48,7 @@ import {
   TicketAvailability,
 } from "@/components/EventBits";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
+import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
@@ -89,7 +90,7 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
 function Workspace() {
   const { data: events = [], isLoading } = useQuery({
     ...eventsQuery,
-    refetchInterval: 5 * 60_000,
+    refetchInterval: 3 * 60_000,
     refetchOnWindowFocus: true,
   });
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -107,6 +108,14 @@ function Workspace() {
     if (isMobile) setMobileView("detail");
   });
   const attendance = useAttendance();
+  useEventReminders(
+    events,
+    (e) => attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e),
+    (id) => {
+      setActiveId(id);
+      if (isMobile) setMobileView("detail");
+    },
+  );
   const [confirmedOnly, setConfirmedOnly] = useState(false);
 
   useEffect(() => {
