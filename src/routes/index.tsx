@@ -1113,7 +1113,7 @@ function EventCard({
             )}
           </div>
           <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
-            {d.date.toUpperCase()} · {d.time}
+            {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · {d.time}
           </span>
         </div>
         <div
@@ -1205,7 +1205,7 @@ function EventCard({
                 className="aspect-[16/7] w-full rounded object-cover" />
             )}
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">When </span>
-              {d.date} · {d.time}{e.end_time ? ` – ${fmtDate(e.end_time).time}` : ""} (SGT)</div>
+              {d.fullDay} {d.date} · {d.time}{e.end_time ? ` – ${fmtDate(e.end_time).time}` : ""} (SGT)</div>
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">Venue </span>
               {[e.venue_name, e.address].filter(Boolean).join(", ") || "Not listed"}
               {(e.venue_name || e.address) && (
@@ -1298,7 +1298,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
         {e.title}
       </h2>
       <p className="mt-2 font-mono text-[11px] text-muted-foreground">
-        {d.day} {d.date} · {d.time}
+        {d.fullDay} {d.date} · {d.time}
         {end ? `–${end}` : ""} · {e.ticket_price ?? "—"}
       </p>
       <div className="mt-3">
