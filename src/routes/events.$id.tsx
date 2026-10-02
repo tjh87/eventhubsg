@@ -50,6 +50,7 @@ function EventPage() {
 
 function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof useAttendance> }) {
   const mapQ = encodeURIComponent([e.venue_name, e.address, "Singapore"].filter(Boolean).join(", "));
+  const now = useNow();
   const date = sg(e.start_time, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const time = `${sg(e.start_time, { hour: "numeric", minute: "2-digit" })}${e.end_time ? ` – ${sg(e.end_time, { hour: "numeric", minute: "2-digit" })}` : ""}`;
   return <main className="mx-auto max-w-5xl px-4 pb-16 pt-5 md:px-6">
