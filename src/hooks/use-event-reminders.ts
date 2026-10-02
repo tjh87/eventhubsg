@@ -67,8 +67,4 @@ export function useEventReminders(events: EventRow[], isMine: (e: EventRow) => b
     return () => window.clearInterval(t);
   }, []);
 
-  useEffect(() => {
-    // Re-check promptly when events or sign-ups change.
-    window.dispatchEvent(new Event("highsignal-reminder-check"));
-  }, [events]);
 }
