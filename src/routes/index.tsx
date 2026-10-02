@@ -47,6 +47,7 @@ import {
   CAT_SOLID,
   TicketAvailability,
 } from "@/components/EventBits";
+import { Countdown, useNow } from "@/components/Countdown";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
 import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
@@ -1061,6 +1062,7 @@ function EventCard({
   onConfirm: () => void;
 }) {
   const d = fmtDate(e.start_time);
+  const now = useNow();
   const [expanded, setExpanded] = useState(false);
   const hoverMotion = mobile ? {} : { whileHover: { y: -1 } };
   const openLink = (event: React.MouseEvent<HTMLAnchorElement>) => event.stopPropagation();
