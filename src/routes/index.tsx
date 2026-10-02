@@ -47,6 +47,7 @@ import {
   CAT_SOLID,
   TicketAvailability,
 } from "@/components/EventBits";
+import { Countdown, useNow } from "@/components/Countdown";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
 import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
@@ -1061,6 +1062,7 @@ function EventCard({
   onConfirm: () => void;
 }) {
   const d = fmtDate(e.start_time);
+  const now = useNow();
   const [expanded, setExpanded] = useState(false);
   const hoverMotion = mobile ? {} : { whileHover: { y: -1 } };
   const openLink = (event: React.MouseEvent<HTMLAnchorElement>) => event.stopPropagation();
@@ -1105,6 +1107,9 @@ function EventCard({
               <span title="You're registered for this on Luma" className="inline-flex items-center rounded-sm bg-accent px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-accent-foreground">
                 Registered on Luma
               </span>
+            )}
+            {(confirmed || lumaRegistered) && (
+              <Countdown start={e.start_time} now={now} />
             )}
           </div>
           <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
@@ -1263,6 +1268,7 @@ function EventThumbnail({ e }: { e: EventRow }) {
 
 function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; attendance: AttendanceState }) {
   const d = fmtDate(e.start_time);
+  const now = useNow();
   const end = e.end_time ? fmtDate(e.end_time).time : null;
   const mapQ = encodeURIComponent([e.venue_name, e.address, e.city].filter(Boolean).join(", "));
   return (
@@ -1297,6 +1303,11 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
       </p>
       <div className="mt-3">
         <TicketAvailability e={e} />
+        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e)) && (
+          <div className="mt-2">
+            <Countdown start={e.start_time} now={now} className="text-[11px]" />
+          </div>
+        )}
       </div>
       <Button
         variant={attendance.confirmedIds.has(e.id) ? "default" : "outline"}

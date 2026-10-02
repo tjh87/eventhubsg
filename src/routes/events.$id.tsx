@@ -6,6 +6,7 @@ import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { ApprovalPill, CategoryPill, SourceStamp, TagPill, TicketAvailability } from "@/components/EventBits";
 import { useAttendance } from "@/hooks/use-attendance";
 import { Button } from "@/components/ui/button";
+import { Countdown, useNow } from "@/components/Countdown";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
@@ -49,6 +50,7 @@ function EventPage() {
 
 function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof useAttendance> }) {
   const mapQ = encodeURIComponent([e.venue_name, e.address, "Singapore"].filter(Boolean).join(", "));
+  const now = useNow();
   const date = sg(e.start_time, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const time = `${sg(e.start_time, { hour: "numeric", minute: "2-digit" })}${e.end_time ? ` – ${sg(e.end_time, { hour: "numeric", minute: "2-digit" })}` : ""}`;
   return <main className="mx-auto max-w-5xl px-4 pb-16 pt-5 md:px-6">
@@ -89,6 +91,9 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
           <p className="rounded bg-accent px-2 py-1.5 text-center font-mono text-[11px] font-semibold uppercase text-accent-foreground">
             You're registered for this on Luma
           </p>
+        )}
+        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e)) && (
+          <Countdown start={e.start_time} now={now} className="w-full justify-center py-2 text-[11px]" />
         )}
         <div className="space-y-3 rounded border border-border bg-card p-4 text-sm">
           <Row icon={<CalendarDays className="size-4" />}>{date}</Row>
