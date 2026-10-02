@@ -1303,6 +1303,11 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
       </p>
       <div className="mt-3">
         <TicketAvailability e={e} />
+        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e)) && (
+          <div className="mt-2">
+            <Countdown start={e.start_time} now={now} className="text-[11px]" />
+          </div>
+        )}
       </div>
       <Button
         variant={attendance.confirmedIds.has(e.id) ? "default" : "outline"}
