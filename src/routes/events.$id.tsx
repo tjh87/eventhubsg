@@ -34,7 +34,7 @@ const sg = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocal
 
 function EventPage() {
   const { id } = Route.useParams();
-  const { data: e, isLoading, error } = useQuery(eventQuery(id));
+  const { data: e, isLoading, error } = useQuery({ ...eventQuery(id), refetchInterval: 3 * 60_000, refetchOnWindowFocus: true });
   const attendance = useAttendance();
 
   return <div className="min-h-screen bg-background text-foreground">
