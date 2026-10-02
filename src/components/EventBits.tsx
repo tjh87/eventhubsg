@@ -148,6 +148,7 @@ export function fmtDate(iso: string) {
   const d = new Date(iso);
   return {
     day: d.toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "short" }),
+    fullDay: d.toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "long" }),
     date: d.toLocaleDateString("en-SG", {
       timeZone: "Asia/Singapore",
       month: "short",
