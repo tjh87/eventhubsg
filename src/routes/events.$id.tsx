@@ -6,6 +6,7 @@ import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { ApprovalPill, CategoryPill, SourceStamp, TagPill, TicketAvailability } from "@/components/EventBits";
 import { useAttendance } from "@/hooks/use-attendance";
 import { Button } from "@/components/ui/button";
+import { Countdown, useNow } from "@/components/Countdown";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
