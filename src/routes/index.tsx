@@ -1108,6 +1108,9 @@ function EventCard({
                 Registered on Luma
               </span>
             )}
+            {(confirmed || lumaRegistered) && (
+              <Countdown start={e.start_time} now={now} />
+            )}
           </div>
           <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
             {d.date.toUpperCase()} · {d.time}
@@ -1265,6 +1268,7 @@ function EventThumbnail({ e }: { e: EventRow }) {
 
 function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; attendance: AttendanceState }) {
   const d = fmtDate(e.start_time);
+  const now = useNow();
   const end = e.end_time ? fmtDate(e.end_time).time : null;
   const mapQ = encodeURIComponent([e.venue_name, e.address, e.city].filter(Boolean).join(", "));
   return (
