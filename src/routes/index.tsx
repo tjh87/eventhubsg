@@ -1596,7 +1596,12 @@ function Telemetry() {
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground">
         <Activity className="size-3" /> Scrape status
         <span className="ml-auto">
-          last scrape {ago(last)} · {total} upcoming · auto every 6h
+          refreshed {ago(last)}
+          {(() => {
+            const next = nextRefreshMs(now);
+            return next !== null ? ` · next in ${fmtIn(next)}` : "";
+          })()}
+          {" · "}{total} upcoming
         </span>
       </div>
       <div className="grid flex-1 grid-cols-1 gap-px overflow-y-auto bg-border sm:grid-cols-3">
