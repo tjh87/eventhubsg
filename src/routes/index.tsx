@@ -272,7 +272,7 @@ function Workspace() {
                 />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span>
-                  <span>Soonest first</span>
+                  <LastScraped />
                 </div>
                 <EventFeed
                   events={filtered}
@@ -373,6 +373,7 @@ function Workspace() {
           </span>
           <span className="truncate text-[13px] font-semibold">HighSignal</span>
           <span className="font-mono text-[11px] text-muted-foreground">/ events</span>
+          <LastScraped />
         </div>
         <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
         <div className="flex justify-end gap-1">
@@ -1565,6 +1566,45 @@ function fmtIn(ms: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+function agoStr(now: number, iso: string | null) {
+  if (!iso) return "never";
+  const m = Math.round((now - Date.parse(iso)) / 60000);
+  return m < 1
+    ? "just now"
+    : m < 60
+      ? `${m}m ago`
+      : m < 1440
+        ? `${Math.round(m / 60)}h ago`
+        : `${Math.round(m / 1440)}d ago`;
+}
+
+function lastScrapeAt(rows: { started_at: string | null }[]) {
+  return rows
+    .map((r) => r.started_at)
+    .filter(Boolean)
+    .sort()
+    .at(-1) ?? null;
+}
+
+/** One-line scrape freshness shown at the top of the page (mobile + desktop). */
+function LastScraped() {
+  const fetchStatus = useServerFn(getScrapeStatus);
+  const { data: rows = [] } = useQuery({
+    queryKey: ["scrape-status"],
+    queryFn: () => fetchStatus(),
+    refetchInterval: 30_000,
+  });
+  const now = useNow(30_000);
+  const last = lastScrapeAt(rows);
+  const next = nextRefreshMs(now);
+  return (
+    <span className="shrink-0 truncate font-mono text-[11px] text-muted-foreground">
+      scraped {agoStr(now, last)}
+      {next !== null ? ` · next ${fmtIn(next)}` : ""}
+    </span>
+  );
+}
+
 function Telemetry() {
   const fetchStatus = useServerFn(getScrapeStatus);
   const { data: rows = [] } = useQuery({
@@ -1573,24 +1613,9 @@ function Telemetry() {
     refetchInterval: 30_000,
   });
   const now = useNow(30_000);
-  const ago = (iso: string | null) => {
-    if (!iso) return "never";
-    const m = Math.round((now - Date.parse(iso)) / 60000);
-    return m < 1
-      ? "just now"
-      : m < 60
-        ? `${m}m ago`
-        : m < 1440
-          ? `${Math.round(m / 60)}h ago`
-          : `${Math.round(m / 1440)}d ago`;
-  };
+  const ago = (iso: string | null) => agoStr(now, iso);
   const total = rows.reduce((n, r) => n + r.events, 0);
-  const last =
-    rows
-      .map((r) => r.started_at)
-      .filter(Boolean)
-      .sort()
-      .at(-1) ?? null;
+  const last = lastScrapeAt(rows);
   return (
     <div className="flex h-full flex-col font-mono text-[11px]">
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground">
