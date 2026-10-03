@@ -1539,6 +1539,32 @@ function Shortcuts() {
   );
 }
 
+/** Next scheduled scrape (UTC): Luma 07:00/19:00, Eventbrite+Meetup 01:30/13:30. */
+function nextRefreshMs(now: number) {
+  const slots: [number, number][] = [
+    [1, 30],
+    [7, 0],
+    [13, 30],
+    [19, 0],
+  ];
+  const d = new Date(now);
+  let best: number | null = null;
+  for (let day = 0; day <= 1; day++) {
+    for (const [h, m] of slots) {
+      const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + day, h, m);
+      if (t > now && (best === null || t < best)) best = t;
+    }
+  }
+  return best === null ? null : best - now;
+}
+
+function fmtIn(ms: number) {
+  const mins = Math.max(0, Math.round(ms / 60000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
 function Telemetry() {
   const fetchStatus = useServerFn(getScrapeStatus);
   const { data: rows = [] } = useQuery({
@@ -1546,9 +1572,10 @@ function Telemetry() {
     queryFn: () => fetchStatus(),
     refetchInterval: 30_000,
   });
+  const now = useNow(30_000);
   const ago = (iso: string | null) => {
     if (!iso) return "never";
-    const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    const m = Math.round((now - Date.parse(iso)) / 60000);
     return m < 1
       ? "just now"
       : m < 60
@@ -1569,7 +1596,12 @@ function Telemetry() {
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground">
         <Activity className="size-3" /> Scrape status
         <span className="ml-auto">
-          last scrape {ago(last)} · {total} upcoming · auto every 6h
+          refreshed {ago(last)}
+          {(() => {
+            const next = nextRefreshMs(now);
+            return next !== null ? ` · next in ${fmtIn(next)}` : "";
+          })()}
+          {" · "}{total} upcoming
         </span>
       </div>
       <div className="grid flex-1 grid-cols-1 gap-px overflow-y-auto bg-border sm:grid-cols-3">
