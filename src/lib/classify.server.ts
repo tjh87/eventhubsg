@@ -48,8 +48,42 @@ const RULES = `Classify each event into one of: "AI", "Tech", "Finance", "Irrele
 For each event return: index, category, confidence (0-1), normalized_title (clean, no sponsor prefixes like "[YC]" or "TechWeek:"), normalized_venue, summary (one sentence, max 25 words), why_go (exactly 3 short concrete takeaways, max 10 words each), tags (2-4 lowercase keywords).
 Respond with ONLY a JSON array, no prose.`;
 
+const KW: Record<"AI" | "Tech" | "Finance", RegExp> = {
+  AI: /\b(ai|a\.i\.|llms?|gpt|genai|generative|machine learning|ml|deep learning|agents?|agentic|robotics?|data science|neural|openai|anthropic|rag)\b/i,
+  Finance: /\b(fintech|finance|venture|vc|investors?|investing|angel|trading|crypto|web3|blockchain|defi|bitcoin|ethereum|payments?|banking|wealth)\b/i,
+  Tech: /\b(tech|software|developers?|devs?|engineering|engineers?|devops|cloud|startups?|founders?|product|design|ux|cyber|security|hackathon|coding|code|saas|api|open source|kubernetes|aws|python|javascript)\b/i,
+};
+
+/** Keyword fallback used when the AI service is unavailable (e.g. out of credits). */
+export function classifyHeuristic(events: RawEvent[]): Classified[] {
+  return events.map((e, index) => {
+    const text = `${e.title} ${(e.description ?? "").slice(0, 1500)}`;
+    const category = (["AI", "Finance", "Tech"] as const).find((c) => KW[c].test(text)) ?? "Irrelevant";
+    const tags = (["AI", "Finance", "Tech"] as const).filter((c) => KW[c].test(text)).map((c) => c.toLowerCase());
+    return {
+      index,
+      category,
+      confidence: category === "Irrelevant" ? 0.3 : 0.6,
+      normalized_title: e.title.trim(),
+      normalized_venue: e.location ?? "",
+      summary: (e.description ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
+      why_go: [],
+      tags: tags.length ? tags : ["event"],
+    };
+  });
+}
+
 export async function classifyBatch(events: RawEvent[]): Promise<Classified[]> {
   if (!events.length) return [];
+  try {
+    return await classifyBatchAI(events);
+  } catch (error) {
+    console.error("AI classify failed, using keyword fallback:", (error as Error).message);
+    return classifyHeuristic(events);
+  }
+}
+
+async function classifyBatchAI(events: RawEvent[]): Promise<Classified[]> {
   const apiKey = process.env['LOVABLE_API_KEY'];
   if (!apiKey) throw new GatewayError(401, "AI is not configured");
   const runIdFetch = createLovableAiGatewayRunIdFetch();
