@@ -1,5 +1,5 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { streamText } from "ai";
+import { generateText } from "ai";
 import { createLovableAiGatewayRunIdFetch } from "./ai/run-id.server";
 
 export type RawEvent = {
@@ -66,28 +66,18 @@ export async function classifyBatch(events: RawEvent[]): Promise<Classified[]> {
     host: e.host_name,
     venue: e.location,
   }));
-  let streamError: unknown;
-  const result = streamText({
-    model: provider.responses("openai/gpt-6-astra"),
-    system: RULES,
-    prompt: JSON.stringify(payload),
-    onError: ({ error }) => {
-      streamError = error;
-    },
-    providerOptions: {
-      openai: {
-        forceReasoning: true,
-        reasoningEffort: "low",
-        reasoningSummary: "auto",
-        store: false,
-        include: ["reasoning.encrypted_content"],
-      },
-    },
-  });
-  const text = await result.text;
-  if (streamError) {
-    const status = (streamError as { statusCode?: number }).statusCode ?? 500;
-    throw new GatewayError(status, (streamError as Error).message ?? "AI request failed");
+  let text: string;
+  try {
+    const result = await generateText({
+      model: provider.chat("google/gemini-2.5-flash"),
+      system: RULES,
+      prompt: JSON.stringify(payload),
+    });
+    text = result.text;
+  } catch (error) {
+    const status = (error as { statusCode?: number }).statusCode ?? 500;
+    const body = (error as { responseBody?: string }).responseBody ?? "";
+    throw new GatewayError(status, `AI ${status}: ${(error as Error).message} ${body}`.slice(0, 400));
   }
   const match = text.match(/\[[\s\S]*\]/);
   if (!match) return [];
