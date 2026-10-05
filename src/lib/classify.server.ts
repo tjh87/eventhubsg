@@ -107,7 +107,7 @@ async function classifyBatchAI(events: RawEvent[]): Promise<Classified[]> {
   let text: string;
   try {
     const result = await generateText({
-      model: provider.chat("google/gemini-2.5-flash"),
+      model: provider.chat(modelId),
       system: RULES,
       prompt: JSON.stringify(payload),
     });

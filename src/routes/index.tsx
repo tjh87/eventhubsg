@@ -1540,13 +1540,12 @@ function Shortcuts() {
   );
 }
 
-/** Next scheduled scrape (UTC): Luma 07:00/19:00, Eventbrite+Meetup 01:30/13:30. */
+/** Next scheduled scrape (UTC): Luma 07:00 daily, Eventbrite+Meetup 01:30/13:30. */
 function nextRefreshMs(now: number) {
   const slots: [number, number][] = [
     [1, 30],
     [7, 0],
     [13, 30],
-    [19, 0],
   ];
   const d = new Date(now);
   let best: number | null = null;
