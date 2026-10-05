@@ -96,7 +96,7 @@ async function classifyBatchAI(events: RawEvent[]): Promise<Classified[]> {
         headers: { "Lovable-API-Key": apiKey!, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
         fetch: createLovableAiGatewayRunIdFetch().fetch,
       });
-  const modelId = openaiKey ? "gpt-4o-mini" : "google/gemini-2.5-flash";
+  const modelId = openaiKey ? "gpt-5-mini" : "google/gemini-2.5-flash";
   const payload = events.map((e, index) => ({
     index,
     title: e.title,
