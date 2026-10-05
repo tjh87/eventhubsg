@@ -84,15 +84,19 @@ export async function classifyBatch(events: RawEvent[]): Promise<Classified[]> {
 }
 
 async function classifyBatchAI(events: RawEvent[]): Promise<Classified[]> {
+  const openaiKey = process.env['OPENAI_API_KEY'];
   const apiKey = process.env['LOVABLE_API_KEY'];
-  if (!apiKey) throw new GatewayError(401, "AI is not configured");
-  const runIdFetch = createLovableAiGatewayRunIdFetch();
-  const provider = createOpenAI({
-    baseURL: "https://ai.gateway.lovable.dev/v1",
-    apiKey,
-    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-    fetch: runIdFetch.fetch,
-  });
+  if (!openaiKey && !apiKey) throw new GatewayError(401, "AI is not configured");
+  // Prefer the user's own OpenAI key (bills to their OpenAI account); else Lovable AI.
+  const provider = openaiKey
+    ? createOpenAI({ apiKey: openaiKey })
+    : createOpenAI({
+        baseURL: "https://ai.gateway.lovable.dev/v1",
+        apiKey: apiKey!,
+        headers: { "Lovable-API-Key": apiKey!, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
+        fetch: createLovableAiGatewayRunIdFetch().fetch,
+      });
+  const modelId = openaiKey ? "gpt-4o-mini" : "google/gemini-2.5-flash";
   const payload = events.map((e, index) => ({
     index,
     title: e.title,
@@ -103,7 +107,7 @@ async function classifyBatchAI(events: RawEvent[]): Promise<Classified[]> {
   let text: string;
   try {
     const result = await generateText({
-      model: provider.chat("google/gemini-2.5-flash"),
+      model: provider.chat(modelId),
       system: RULES,
       prompt: JSON.stringify(payload),
     });
