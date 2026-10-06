@@ -1095,8 +1095,8 @@ function EventCard({
     >
       <EventThumbnail e={e} />
       <div className="min-w-0">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
             <CategoryPill c={e.category} />
             {e.is_approval_required && <ApprovalPill />}
             {confirmed && (
@@ -1113,8 +1113,8 @@ function EventCard({
               <Countdown start={e.start_time} now={now} />
             )}
           </div>
-          <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
-            {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · {d.time}
+          <span className="font-mono text-[9px] text-muted-foreground">
+            {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · {d.time} – {e.end_time ? fmtDate(e.end_time).time : "end TBA"} SGT
           </span>
         </div>
         <div
@@ -1126,6 +1126,10 @@ function EventCard({
           {e.title}
         </div>
         <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{e.summary}</p>
+        <div className="mt-1 flex min-w-0 items-start gap-1 text-[11px] text-muted-foreground">
+          <MapPin className="mt-0.5 size-3 shrink-0" />
+          <span className="min-w-0 break-words">{e.venue_name || e.address || "Venue TBA"}</span>
+        </div>
         {e.tags?.length ? (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {e.tags.slice(0, 3).map((t) => (
