@@ -1673,31 +1673,70 @@ function fmtTok(n: number) {
   return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
 }
 
-/** OpenAI calls used by the event sorter, last 14 days. */
+const AI_USAGE_OPEN_KEY = "highsignal-ai-usage-open";
+
+/** OpenAI calls used by the event sorter, last 14 days — one line, chart behind a toggle. */
 function AiUsagePanel() {
   const fetchUsage = useServerFn(getAiUsage);
   const { data } = useQuery({ queryKey: ["ai-usage"], queryFn: () => fetchUsage(), refetchInterval: 60_000 });
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    try {
+      setOpen(localStorage.getItem(AI_USAGE_OPEN_KEY) === "1");
+    } catch {
+      /* storage unavailable — stay collapsed */
+    }
+  }, []);
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try {
+      localStorage.setItem(AI_USAGE_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+  };
   const days = data?.days ?? [];
   const max = Math.max(1, ...days.map((d) => d.calls));
   const t = data?.totals ?? { calls: 0, input: 0, output: 0, cost: 0 };
   return (
-    <div className="shrink-0 border-t border-border p-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-        <span className="text-foreground">AI sorter usage · 14d</span>
-        <span>{t.calls} calls</span>
-        <span>{fmtTok(t.input)} in / {fmtTok(t.output)} out tokens</span>
-        <span className="text-foreground">≈ ${t.cost.toFixed(t.cost < 1 ? 3 : 2)}</span>
-        <span className="ml-auto">{data?.provider ?? "no AI calls tracked yet"}</span>
-      </div>
-      <div className="mt-2 flex h-14 items-end gap-1">
-        {days.map((d) => (
-          <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-0.5" title={`${d.day}: ${d.calls} calls, ${fmtTok(d.input + d.output)} tokens`}>
-            <div className="w-full rounded-sm bg-primary/70" style={{ height: `${(d.calls / max) * 100}%`, minHeight: d.calls ? 2 : 0 }} />
-            <span className="text-[8px] text-muted-foreground">{d.day.slice(8)}</span>
+    <div className="shrink-0 border-t border-border font-mono text-[10px]">
+      <button
+        onClick={toggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <span className="shrink-0 text-foreground">AI 14d</span>
+        <span className="shrink-0">{t.calls} calls</span>
+        <span className="hidden shrink-0 sm:inline">
+          {fmtTok(t.input)} in / {fmtTok(t.output)} out
+        </span>
+        <span className="shrink-0 text-foreground">≈ ${t.cost.toFixed(t.cost < 1 ? 3 : 2)}</span>
+        <span className="ml-auto min-w-0 truncate">{data?.provider ?? "no AI calls yet"}</span>
+        <ChevronDown className={cn("size-3 shrink-0 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <>
+          <div className="flex h-10 items-end gap-1 px-3 pb-1">
+            {days.map((d) => (
+              <div
+                key={d.day}
+                className="flex h-full flex-1 flex-col items-center justify-end gap-0.5"
+                title={`${d.day}: ${d.calls} calls, ${fmtTok(d.input + d.output)} tokens`}
+              >
+                <div
+                  className="w-full rounded-sm bg-primary/70"
+                  style={{ height: `${(d.calls / max) * 100}%`, minHeight: d.calls ? 2 : 0 }}
+                />
+                <span className="text-[8px] text-muted-foreground">{d.day.slice(8)}</span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="mt-1 text-[9px] text-muted-foreground">Cost estimated at gpt-5-mini list price; tracking started today.</div>
+          <div className="px-3 pb-1.5 text-[9px] text-muted-foreground">
+            Cost estimated at gpt-5-mini list price; tracking started today.
+          </div>
+        </>
+      )}
     </div>
   );
 }
