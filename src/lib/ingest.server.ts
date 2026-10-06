@@ -1,4 +1,4 @@
-import { classifyBatch, type RawEvent } from "./classify.server";
+import { classifyBatch, type AiUsage, type RawEvent } from "./classify.server";
 
 type Platform = "luma" | "eventbrite" | "meetup";
 
@@ -468,6 +468,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
         const raw = (await scrape(platform, opts.city)).slice(0, platform === "luma" ? 150 : 60);
         let kept = 0;
         let merged = 0;
+        const usage: AiUsage = { calls: 0, input: 0, output: 0, provider: null };
 
       const from = new Date(Date.now() - 86400_000).toISOString();
       const { data: existingRows } = await supabaseAdmin
@@ -478,7 +479,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
 
       for (let i = 0; i < raw.length; i += 20) {
         const batch = raw.slice(i, i + 20);
-        const classes = await classifyBatch(batch);
+        const classes = await classifyBatch(batch, usage);
         for (const c of classes) {
           if (c.category === "Irrelevant" || c.confidence < 0.5) continue;
           const e = batch[c.index];
@@ -552,6 +553,10 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           found: raw.length,
           kept,
           merged,
+          ai_calls: usage.calls,
+          ai_input_tokens: usage.input,
+          ai_output_tokens: usage.output,
+          ai_provider: usage.provider,
           finished_at: new Date().toISOString(),
         })
         .eq("id", runId ?? "");
