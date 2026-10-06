@@ -168,6 +168,10 @@ export type Database = {
       }
       ingestion_runs: {
         Row: {
+          ai_calls: number
+          ai_input_tokens: number
+          ai_output_tokens: number
+          ai_provider: string | null
           city: string | null
           error: string | null
           finished_at: string | null
@@ -180,6 +184,10 @@ export type Database = {
           status: string
         }
         Insert: {
+          ai_calls?: number
+          ai_input_tokens?: number
+          ai_output_tokens?: number
+          ai_provider?: string | null
           city?: string | null
           error?: string | null
           finished_at?: string | null
@@ -192,6 +200,10 @@ export type Database = {
           status?: string
         }
         Update: {
+          ai_calls?: number
+          ai_input_tokens?: number
+          ai_output_tokens?: number
+          ai_provider?: string | null
           city?: string | null
           error?: string | null
           finished_at?: string | null

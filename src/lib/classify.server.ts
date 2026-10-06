@@ -73,17 +73,19 @@ export function classifyHeuristic(events: RawEvent[]): Classified[] {
   });
 }
 
-export async function classifyBatch(events: RawEvent[]): Promise<Classified[]> {
+export type AiUsage = { calls: number; input: number; output: number; provider: string | null };
+
+export async function classifyBatch(events: RawEvent[], usage?: AiUsage): Promise<Classified[]> {
   if (!events.length) return [];
   try {
-    return await classifyBatchAI(events);
+    return await classifyBatchAI(events, usage);
   } catch (error) {
     console.error("AI classify failed, using keyword fallback:", (error as Error).message);
     return classifyHeuristic(events);
   }
 }
 
-async function classifyBatchAI(events: RawEvent[]): Promise<Classified[]> {
+async function classifyBatchAI(events: RawEvent[], usage?: AiUsage): Promise<Classified[]> {
   const openaiKey = process.env['OPENAI_API_KEY'];
   const apiKey = process.env['LOVABLE_API_KEY'];
   if (!openaiKey && !apiKey) throw new GatewayError(401, "AI is not configured");
@@ -112,6 +114,12 @@ async function classifyBatchAI(events: RawEvent[]): Promise<Classified[]> {
       prompt: JSON.stringify(payload),
     });
     text = result.text;
+    if (usage) {
+      usage.calls++;
+      usage.input += result.usage?.inputTokens ?? 0;
+      usage.output += result.usage?.outputTokens ?? 0;
+      usage.provider = openaiKey ? `openai/${modelId}` : modelId;
+    }
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode ?? 500;
     const body = (error as { responseBody?: string }).responseBody ?? "";

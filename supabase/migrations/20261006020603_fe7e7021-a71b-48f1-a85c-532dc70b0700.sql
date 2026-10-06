@@ -1,0 +1,1 @@
+ALTER TABLE public.ingestion_runs ADD COLUMN IF NOT EXISTS ai_calls integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS ai_input_tokens integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS ai_output_tokens integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS ai_provider text;
