@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
-import { getScrapeStatus } from "@/lib/status.functions";
+import { getAiUsage, getScrapeStatus } from "@/lib/status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
@@ -1540,13 +1540,9 @@ function Shortcuts() {
   );
 }
 
-/** Next scheduled scrape (UTC): Luma 07:00 daily, Eventbrite+Meetup 01:30/13:30. */
+/** Next scheduled scrape (UTC): all sources daily at 23:00 UTC (7am Singapore). */
 function nextRefreshMs(now: number) {
-  const slots: [number, number][] = [
-    [1, 30],
-    [7, 0],
-    [13, 30],
-  ];
+  const slots: [number, number][] = [[23, 0]];
   const d = new Date(now);
   let best: number | null = null;
   for (let day = 0; day <= 1; day++) {
@@ -1668,6 +1664,40 @@ function Telemetry() {
           </div>
         ))}
       </div>
+      <AiUsagePanel />
+    </div>
+  );
+}
+
+function fmtTok(n: number) {
+  return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
+}
+
+/** OpenAI calls used by the event sorter, last 14 days. */
+function AiUsagePanel() {
+  const fetchUsage = useServerFn(getAiUsage);
+  const { data } = useQuery({ queryKey: ["ai-usage"], queryFn: () => fetchUsage(), refetchInterval: 60_000 });
+  const days = data?.days ?? [];
+  const max = Math.max(1, ...days.map((d) => d.calls));
+  const t = data?.totals ?? { calls: 0, input: 0, output: 0, cost: 0 };
+  return (
+    <div className="shrink-0 border-t border-border p-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+        <span className="text-foreground">AI sorter usage · 14d</span>
+        <span>{t.calls} calls</span>
+        <span>{fmtTok(t.input)} in / {fmtTok(t.output)} out tokens</span>
+        <span className="text-foreground">≈ ${t.cost.toFixed(t.cost < 1 ? 3 : 2)}</span>
+        <span className="ml-auto">{data?.provider ?? "no AI calls tracked yet"}</span>
+      </div>
+      <div className="mt-2 flex h-14 items-end gap-1">
+        {days.map((d) => (
+          <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-0.5" title={`${d.day}: ${d.calls} calls, ${fmtTok(d.input + d.output)} tokens`}>
+            <div className="w-full rounded-sm bg-primary/70" style={{ height: `${(d.calls / max) * 100}%`, minHeight: d.calls ? 2 : 0 }} />
+            <span className="text-[8px] text-muted-foreground">{d.day.slice(8)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 text-[9px] text-muted-foreground">Cost estimated at gpt-5-mini list price; tracking started today.</div>
     </div>
   );
 }
