@@ -1,4 +1,4 @@
-import { Lock, Flame, ExternalLink, TicketCheck } from "lucide-react";
+import { Lock, Flame, ExternalLink, TicketCheck, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 
@@ -140,6 +140,18 @@ export function TicketAvailability({ e, compact = false }: { e: EventRow; compac
     >
       <TicketCheck className={compact ? "size-2.5" : "size-3"} />
       {label} <span className="font-normal opacity-70">· source</span>
+    </span>
+  );
+}
+
+/** Start → end time with a green arrow; shows "end TBA" when no end is published. */
+export function TimeRange({ start, end, className }: { start: string; end: string | null | undefined; className?: string }) {
+  const s = fmtDate(start).time;
+  return (
+    <span className={cn("inline-flex items-center gap-1", className)}>
+      {s}
+      <ArrowRight aria-label="to" className="size-3 shrink-0 text-go" strokeWidth={3} />
+      {end ? fmtDate(end).time : "end TBA"}
     </span>
   );
 }

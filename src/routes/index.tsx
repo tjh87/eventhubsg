@@ -867,6 +867,65 @@ function eventDateKey(value: string) {
   }).format(new Date(value));
 }
 
+/** Month-style grid of upcoming days, shaded by how many events fall on each day. */
+function BusyDaysHeatmap({
+  days,
+  activeDate,
+  onSelectDate,
+}: {
+  days: [string, EventRow[]][];
+  activeDate: string | null;
+  onSelectDate: (date: string) => void;
+}) {
+  if (!days.length) return null;
+  const max = Math.max(1, ...days.map(([, items]) => items.length));
+  const busiest = days.reduce((a, b) => (b[1].length > a[1].length ? b : a));
+  const lead = (new Date(`${days[0][0]}T12:00:00`).getDay() + 6) % 7; // Monday-first
+  const shade = (n: number) => {
+    if (!n) return "bg-muted/40 text-muted-foreground";
+    const r = n / max;
+    if (r > 0.75) return "bg-primary text-primary-foreground";
+    if (r > 0.5) return "bg-primary/70 text-primary-foreground";
+    if (r > 0.25) return "bg-primary/40 text-foreground";
+    return "bg-primary/20 text-foreground";
+  };
+  return (
+    <div className="mb-4 rounded border border-border bg-card p-2">
+      <div className="mb-2 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+        <span>Busiest days</span>
+        <span>
+          Peak: {new Date(`${busiest[0]}T12:00:00`).toLocaleDateString("en-SG", { weekday: "short", day: "numeric", month: "short" })} · {busiest[1].length}
+        </span>
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => (
+          <span key={w} className="text-center font-mono text-[9px] uppercase text-muted-foreground">{w}</span>
+        ))}
+        {Array.from({ length: lead }, (_, i) => <span key={`pad-${i}`} />)}
+        {days.map(([key, items]) => {
+          const date = new Date(`${key}T12:00:00`);
+          return (
+            <button
+              key={key}
+              onClick={() => onSelectDate(key)}
+              aria-pressed={key === activeDate}
+              title={`${date.toDateString()}: ${items.length} events`}
+              className={cn(
+                "flex h-9 flex-col items-center justify-center rounded-sm leading-none transition-transform hover:scale-105",
+                shade(items.length),
+                key === activeDate && "ring-2 ring-ring",
+              )}
+            >
+              <span className="text-[11px] font-semibold">{date.getDate()}</span>
+              <span className="font-mono text-[8px] opacity-80">{items.length || ""}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function DateCalendar({
   events,
   selectedDate,
@@ -970,6 +1029,7 @@ function DateCalendar({
           Upcoming only
         </button>
       </div>
+      <BusyDaysHeatmap days={upcomingGroups} activeDate={activeDate} onSelectDate={onSelectDate} />
       <div className="mb-4 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
         {!upcomingOnly && pastGroups.length > 0 && (
           <span className="flex shrink-0 items-center font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
@@ -1073,11 +1133,14 @@ function EventCard({
       role="button"
       tabIndex={0}
       aria-selected={active}
-      onClick={onClick}
+      aria-expanded={expanded}
+      onClick={() => { onClick(); setExpanded((v) => !v); }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           onClick();
+          setExpanded((v) => !v);
         }
       }}
       {...hoverMotion}
@@ -1113,8 +1176,8 @@ function EventCard({
               <Countdown start={e.start_time} now={now} />
             )}
           </div>
-          <span className="font-mono text-[9px] text-muted-foreground">
-            {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · {d.time} – {e.end_time ? fmtDate(e.end_time).time : "end TBA"} SGT
+          <span className="inline-flex items-center gap-1 font-mono text-[9px] text-muted-foreground">
+            {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · <TimeRange start={e.start_time} end={e.end_time} /> SGT
           </span>
         </div>
         <div
@@ -1201,8 +1264,8 @@ function EventCard({
         </div>
         {expanded && (
           <div
-            onClick={(ev) => ev.stopPropagation()}
-            className="mt-2 cursor-default space-y-1.5 rounded border border-border bg-secondary/40 p-2 text-[11px]"
+            onClick={(ev) => { if ((ev.target as HTMLElement).closest("a,button")) ev.stopPropagation(); }}
+            className="mt-2 space-y-1.5 rounded border border-border bg-secondary/40 p-2 text-[11px]"
           >
             {e.image_url && (
               <img src={e.image_url} alt="" loading="lazy" referrerPolicy="no-referrer"
@@ -1210,7 +1273,7 @@ function EventCard({
                 className="aspect-[16/7] w-full rounded object-cover" />
             )}
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">When </span>
-              {d.fullDay} {d.date} · {d.time}{e.end_time ? ` – ${fmtDate(e.end_time).time}` : ""} (SGT)</div>
+              {d.fullDay} {d.date} · <TimeRange start={e.start_time} end={e.end_time} /> (SGT)</div>
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">Venue </span>
               {[e.venue_name, e.address].filter(Boolean).join(", ") || "Not listed"}
               {(e.venue_name || e.address) && (
@@ -1302,9 +1365,8 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
       <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>
         {e.title}
       </h2>
-      <p className="mt-2 font-mono text-[11px] text-muted-foreground">
-        {d.fullDay} {d.date} · {d.time}
-        {end ? `–${end}` : ""} · {e.ticket_price ?? "—"}
+      <p className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">
+        {d.fullDay} {d.date} · <TimeRange start={e.start_time} end={e.end_time} /> · {e.ticket_price ?? "—"}
       </p>
       <div className="mt-3">
         <TicketAvailability e={e} />
