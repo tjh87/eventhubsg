@@ -46,6 +46,7 @@ import {
   CAT_CLASS,
   CAT_SOLID,
   TicketAvailability,
+  TimeRange,
 } from "@/components/EventBits";
 import { Countdown, useNow } from "@/components/Countdown";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
