@@ -3,7 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, BookmarkCheck, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
-import { ApprovalPill, CategoryPill, SourceStamp, TagPill, TicketAvailability } from "@/components/EventBits";
+import { ApprovalPill, CategoryPill, SourceStamp, TagPill, TicketAvailability, TimeRange } from "@/components/EventBits";
 import { useAttendance } from "@/hooks/use-attendance";
 import { Button } from "@/components/ui/button";
 import { Countdown, useNow } from "@/components/Countdown";
@@ -52,7 +52,6 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
   const mapQ = encodeURIComponent([e.venue_name, e.address, "Singapore"].filter(Boolean).join(", "));
   const now = useNow();
   const date = sg(e.start_time, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const time = `${sg(e.start_time, { hour: "numeric", minute: "2-digit" })}${e.end_time ? ` – ${sg(e.end_time, { hour: "numeric", minute: "2-digit" })}` : ""}`;
   return <main className="mx-auto max-w-5xl px-4 pb-16 pt-5 md:px-6">
     {e.image_url && <img src={e.image_url} alt={e.title} referrerPolicy="no-referrer" onError={(ev) => { ev.currentTarget.hidden = true; }} className="mb-5 aspect-[16/7] w-full rounded border border-border object-cover" />}
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px]">
@@ -97,7 +96,7 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
         )}
         <div className="space-y-3 rounded border border-border bg-card p-4 text-sm">
           <Row icon={<CalendarDays className="size-4" />}>{date}</Row>
-          <Row icon={<Clock className="size-4" />}>{time} <span className="text-muted-foreground">SGT</span></Row>
+          <Row icon={<Clock className="size-4" />}><TimeRange start={e.start_time} end={e.end_time} /> <span className="text-muted-foreground">SGT</span></Row>
           <Row icon={<Ticket className="size-4" />}>{e.ticket_price ?? "Price not listed"}</Row>
           <Row icon={<Users className="size-4" />}>{e.is_approval_required ? "Host approval required" : "Open registration"}</Row>
         </div>
