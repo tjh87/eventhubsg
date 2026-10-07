@@ -881,7 +881,7 @@ function BusyDaysHeatmap({
   if (!days.length) return null;
   const max = Math.max(1, ...days.map(([, items]) => items.length));
   const busiest = days.reduce((a, b) => (b[1].length > a[1].length ? b : a));
-  const lead = (new Date(`${days[0][0]}T12:00:00`).getDay() + 6) % 7; // Monday-first
+  const lead = (new Date(`${busiest && days[0]![0]}T12:00:00`).getDay() + 6) % 7; // Monday-first
   const shade = (n: number) => {
     if (!n) return "bg-muted/40 text-muted-foreground";
     const r = n / max;
