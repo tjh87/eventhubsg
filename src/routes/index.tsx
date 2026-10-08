@@ -1162,6 +1162,16 @@ function EventCard({
       <div className="min-w-0">
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <span
+              title={`Imported from ${SOURCE_LABEL[e.primary_source]}${Object.keys(e.additional_links ?? {}).length ? ` · also on ${Object.keys(e.additional_links).map((k) => SOURCE_LABEL[k as keyof typeof SOURCE_LABEL] ?? k).join(", ")}` : ""}`}
+              className="inline-flex items-center gap-1 rounded-sm border border-border bg-secondary px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-wider text-foreground"
+            >
+              <span className={cn("size-1.5 rounded-full", SRC_DOT[e.primary_source])} />
+              {SOURCE_LABEL[e.primary_source]}
+              {Object.keys(e.additional_links ?? {}).length > 0 && (
+                <span className="font-normal text-muted-foreground">+{Object.keys(e.additional_links).length}</span>
+              )}
+            </span>
             <CategoryPill c={e.category} />
             {e.is_approval_required && <ApprovalPill />}
             {confirmed && (
