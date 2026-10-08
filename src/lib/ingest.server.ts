@@ -44,7 +44,8 @@ async function scrapeTinyFish(platform: Platform, city: string): Promise<RawEven
   const res = await fetch("https://agent.tinyfish.ai/v1/automation/run-sse", {
     method: "POST",
     // Cap slow agent runs so a hung scrape falls back to Firecrawl instead of blocking.
-    signal: AbortSignal.timeout(12 * 60_000),
+    // Keep well under the host's request lifetime so the Firecrawl fallback still has time.
+    signal: AbortSignal.timeout(4 * 60_000),
     headers: {
       "X-API-Key": apiKey,
       "Content-Type": "application/json",
@@ -445,6 +446,13 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
   const opts = { ...input, city: "Singapore" };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const summary: Record<string, unknown> = {};
+
+  // Close out runs whose request was killed mid-scrape so they never stay "running" forever.
+  await supabaseAdmin
+    .from("ingestion_runs")
+    .update({ status: "error", error: "timed out", finished_at: new Date().toISOString() })
+    .eq("status", "running")
+    .lt("started_at", new Date(Date.now() - 20 * 60_000).toISOString());
 
   // Single-flight: skip if another run started in the last 20 minutes and is still running.
   const { data: busy } = await supabaseAdmin
