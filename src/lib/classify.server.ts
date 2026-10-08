@@ -73,15 +73,26 @@ export function classifyHeuristic(events: RawEvent[]): Classified[] {
   });
 }
 
-export type AiUsage = { calls: number; input: number; output: number; provider: string | null };
+export type AiUsage = {
+  calls: number;
+  input: number;
+  output: number;
+  provider: string | null;
+  /** Set when AI failed and the keyword fallback was used; surfaced on the import run. */
+  fallbackError?: string;
+};
 
-export async function classifyBatch(events: RawEvent[], usage?: AiUsage): Promise<Classified[]> {
-  if (!events.length) return [];
+export type ClassifyResult = { classes: Classified[]; heuristic: boolean };
+
+export async function classifyBatch(events: RawEvent[], usage?: AiUsage): Promise<ClassifyResult> {
+  if (!events.length) return { classes: [], heuristic: false };
   try {
-    return await classifyBatchAI(events, usage);
+    return { classes: await classifyBatchAI(events, usage), heuristic: false };
   } catch (error) {
-    console.error("AI classify failed, using keyword fallback:", (error as Error).message);
-    return classifyHeuristic(events);
+    const msg = (error as Error).message;
+    console.error("AI classify failed, using keyword fallback:", msg);
+    if (usage) usage.fallbackError = `AI sorting failed, used keyword fallback: ${msg}`.slice(0, 300);
+    return { classes: classifyHeuristic(events), heuristic: true };
   }
 }
 

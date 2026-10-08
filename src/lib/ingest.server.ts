@@ -487,7 +487,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
 
       for (let i = 0; i < raw.length; i += 20) {
         const batch = raw.slice(i, i + 20);
-        const classes = await classifyBatch(batch, usage);
+        const { classes, heuristic } = await classifyBatch(batch, usage);
         for (const c of classes) {
           if (c.category === "Irrelevant" || c.confidence < 0.5) continue;
           const e = batch[c.index];
@@ -511,14 +511,17 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             merged++;
             continue;
           }
-          const row = {
-            title: e.title,
+          const aiFields = {
             normalized_title: norm,
-            description: e.description ?? null,
             summary: c.summary,
             why_go: c.why_go,
             tags: c.tags,
             category: c.category,
+            confidence: c.confidence,
+          };
+          const baseRow = {
+            title: e.title,
+            description: e.description ?? null,
             start_time: e.start_time,
             end_time: e.end_time ?? null,
             city: e.city,
@@ -535,14 +538,17 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             tickets_sold: e.tickets_sold ?? null,
             tickets_remaining: e.tickets_remaining ?? null,
             rsvp_count: e.rsvp_count ?? 0,
-            confidence: c.confidence,
             updated_at: new Date().toISOString(),
           };
-          const { data: up } = await supabaseAdmin
-            .from("events")
-            .upsert(row, { onConflict: "source_url" })
-            .select("id")
-            .single();
+          // Keyword-fallback results must never overwrite an existing event's AI summary/why-go/category.
+          const { data: up } =
+            heuristic && dup
+              ? await supabaseAdmin.from("events").update(baseRow).eq("id", dup.id).select("id").single()
+              : await supabaseAdmin
+                  .from("events")
+                  .upsert({ ...baseRow, ...aiFields }, { onConflict: "source_url" })
+                  .select("id")
+                  .single();
           if (up)
             existing.push({
               id: up.id,
@@ -565,6 +571,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           ai_input_tokens: usage.input,
           ai_output_tokens: usage.output,
           ai_provider: usage.provider,
+          error: usage.fallbackError ?? null,
           finished_at: new Date().toISOString(),
         })
         .eq("id", runId ?? "");
