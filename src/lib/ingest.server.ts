@@ -37,10 +37,9 @@ function target(platform: Platform, city: string) {
   }
 }
 
-async function scrapeTinyFish(platform: Platform, city: string): Promise<RawEvent[]> {
+async function scrapeTinyFish(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
   const apiKey = process.env["TINYFISH_API_KEY"];
   if (!apiKey) throw new Error("TinyFish is not configured");
-  const t = target(platform, city);
   const res = await fetch("https://agent.tinyfish.ai/v1/automation/run-sse", {
     method: "POST",
     // Cap slow agent runs so a hung scrape falls back to Firecrawl instead of blocking.
@@ -85,11 +84,10 @@ async function scrapeTinyFish(platform: Platform, city: string): Promise<RawEven
   return normalizeScraped(result, platform, city);
 }
 
-async function scrapeFirecrawl(platform: Platform, city: string): Promise<RawEvent[]> {
+async function scrapeFirecrawl(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
   const connectionKey = process.env["FIRECRAWL_API_KEY"];
   const lovableKey = process.env["LOVABLE_API_KEY"];
   if (!connectionKey || !lovableKey) throw new Error("Firecrawl is not configured");
-  const t = target(platform, city);
   const res = await fetch("https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
     method: "POST",
     headers: {
@@ -241,16 +239,37 @@ async function fillCovers(events: RawEvent[]): Promise<RawEvent[]> {
   return events;
 }
 
-async function scrapePublic(platform: Platform, city: string): Promise<RawEvent[]> {
+async function scrapePublic(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
   try {
-    return await scrapeTinyFish(platform, city);
+    return await scrapeTinyFish(platform, city, t);
   } catch (err) {
     console.error(`TinyFish ${platform} failed, falling back to Firecrawl:`, err);
-    return scrapeFirecrawl(platform, city);
+    return scrapeFirecrawl(platform, city, t);
   }
 }
 
+// Eventbrite's single tech category page lists very few Singapore events, so search several pages in parallel.
+const EVENTBRITE_PAGES = [
+  "https://www.eventbrite.sg/d/singapore--singapore/science-and-tech--events/",
+  "https://www.eventbrite.sg/d/singapore--singapore/business--events/?q=startup",
+  "https://www.eventbrite.sg/d/singapore--singapore/ai/",
+  "https://www.eventbrite.sg/d/singapore--singapore/fintech/",
+];
+
+async function scrapeEventbrite(city: string): Promise<RawEvent[]> {
+  const base = target("eventbrite", city);
+  const results = await Promise.allSettled(
+    EVENTBRITE_PAGES.map((url) => scrapePublic("eventbrite", city, { ...base, url })),
+  );
+  const ok = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  if (!ok.length && results.every((r) => r.status === "rejected")) throw (results[0] as PromiseRejectedResult).reason;
+  const byUrl = new Map<string, RawEvent>();
+  for (const e of ok) if (!byUrl.has(e.source_url)) byUrl.set(e.source_url, e);
+  return [...byUrl.values()];
+}
+
 async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
+  if (platform === "eventbrite") return fillCovers(await scrapeEventbrite(city));
   if (platform !== "luma") return fillCovers(await scrapePublic(platform, city));
   const [pub, ics] = await Promise.allSettled([fetchLumaDiscover(city), fetchLumaIcs(city)]);
   const a = pub.status === "fulfilled" ? pub.value : [];
@@ -591,6 +610,68 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
     }),
   );
   for (const [platform, result] of results) summary[platform] = result;
+  await mergeDuplicates().catch((err) => console.error("duplicate merge failed", err));
   await backfillCovers().catch((err) => console.error("cover backfill failed", err));
   return summary;
+}
+
+const SOURCE_RANK: Record<string, number> = { luma: 0, meetup: 1, eventbrite: 2 };
+
+/**
+ * Sources import in parallel, so each can miss events another source just inserted.
+ * After every run, fold same-event rows into one (Luma preferred), keeping the other
+ * sources as additional links and moving any attendance over.
+ */
+export async function mergeDuplicates(): Promise<number> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("events")
+    .select("id,title,normalized_title,start_time,primary_source,source_url,additional_links,image_url,created_at")
+    .gte("start_time", new Date(Date.now() - 86400_000).toISOString())
+    .order("created_at");
+  const rows = (data ?? []).sort(
+    (a, b) => (SOURCE_RANK[a.primary_source] ?? 9) - (SOURCE_RANK[b.primary_source] ?? 9),
+  );
+  const keepers: typeof rows = [];
+  let removed = 0;
+  for (const r of rows) {
+    // Compare both raw titles and AI-cleaned titles: each source may be cleaned differently.
+    const names = (e: { title: string; normalized_title: string }) =>
+      [normalizeTitle(e.title), normalizeTitle(e.normalized_title || e.title)];
+    const mine = names(r);
+    const k = keepers.find((x) => {
+      const theirs = names(x);
+      const sameDay = sgDay(x.start_time) === sgDay(r.start_time);
+      const close = Math.abs(Date.parse(x.start_time) - Date.parse(r.start_time)) <= WINDOW;
+      return mine.some((a) =>
+        theirs.some((b) => (a === b && sameDay) || (close && similarity(a, b) > 0.82)),
+      );
+    });
+    if (!k) {
+      keepers.push(r);
+      continue;
+    }
+    const links: Record<string, string> = {
+      ...((k.additional_links as Record<string, string>) ?? {}),
+      ...((r.additional_links as Record<string, string>) ?? {}),
+    };
+    if (r.primary_source !== k.primary_source) links[r.primary_source] = r.source_url;
+    delete links[k.primary_source];
+    await supabaseAdmin
+      .from("events")
+      .update({ additional_links: links, image_url: k.image_url ?? r.image_url, updated_at: new Date().toISOString() })
+      .eq("id", k.id);
+    k.additional_links = links;
+    // Move attendance to the kept event; drop rows that would duplicate an existing one.
+    const { data: att } = await supabaseAdmin.from("event_attendance").select("id,user_id").eq("event_id", r.id);
+    for (const a of att ?? []) {
+      const { data: has } = await supabaseAdmin
+        .from("event_attendance").select("id").eq("event_id", k.id).eq("user_id", a.user_id).maybeSingle();
+      if (has) await supabaseAdmin.from("event_attendance").delete().eq("id", a.id);
+      else await supabaseAdmin.from("event_attendance").update({ event_id: k.id }).eq("id", a.id);
+    }
+    await supabaseAdmin.from("events").delete().eq("id", r.id);
+    removed++;
+  }
+  return removed;
 }
