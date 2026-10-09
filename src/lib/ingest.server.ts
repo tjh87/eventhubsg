@@ -635,12 +635,16 @@ export async function mergeDuplicates(): Promise<number> {
   const keepers: typeof rows = [];
   let removed = 0;
   for (const r of rows) {
-    const norm = normalizeTitle(r.normalized_title || r.title);
+    // Compare both raw titles and AI-cleaned titles: each source may be cleaned differently.
+    const names = (e: { title: string; normalized_title: string }) =>
+      [normalizeTitle(e.title), normalizeTitle(e.normalized_title || e.title)];
+    const mine = names(r);
     const k = keepers.find((x) => {
-      const xn = normalizeTitle(x.normalized_title || x.title);
-      return (
-        (xn === norm && sgDay(x.start_time) === sgDay(r.start_time)) ||
-        (Math.abs(Date.parse(x.start_time) - Date.parse(r.start_time)) <= WINDOW && similarity(xn, norm) > 0.82)
+      const theirs = names(x);
+      const sameDay = sgDay(x.start_time) === sgDay(r.start_time);
+      const close = Math.abs(Date.parse(x.start_time) - Date.parse(r.start_time)) <= WINDOW;
+      return mine.some((a) =>
+        theirs.some((b) => (a === b && sameDay) || (close && similarity(a, b) > 0.82)),
       );
     });
     if (!k) {
