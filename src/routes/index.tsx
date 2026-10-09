@@ -1115,6 +1115,7 @@ function EventCard({
   confirmed,
   lumaRegistered = false,
   onConfirm,
+  fresh,
 }: {
   e: EventRow;
   active: boolean;
@@ -1123,6 +1124,7 @@ function EventCard({
   confirmed: boolean;
   lumaRegistered?: boolean;
   onConfirm: () => void;
+  fresh?: "new" | "updated";
 }) {
   const d = fmtDate(e.start_time);
   const now = useNow();

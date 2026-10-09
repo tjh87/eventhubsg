@@ -27,6 +27,8 @@ export type EventRow = {
   tickets_remaining: number | null;
   rsvp_count: number;
   confidence: number | null;
+  created_at: string;
+  updated_at: string | null;
 };
 
 export const eventsQuery = queryOptions({
