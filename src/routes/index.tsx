@@ -859,6 +859,69 @@ function EventFeed({
   );
 }
 
+/** Events first seen or changed in the last 48h, shown in their own strip. */
+function freshKind(e: EventRow, cutoff: number): "new" | "updated" | null {
+  const created = Date.parse(e.created_at);
+  const updated = e.updated_at ? Date.parse(e.updated_at) : 0;
+  if (created >= cutoff) return "new";
+  if (updated >= cutoff && updated > created + 60_000) return "updated";
+  return null;
+}
+
+function NewUpdatedStrip({
+  events,
+  active,
+  onSelect,
+  mobile,
+  attendance,
+}: {
+  events: EventRow[];
+  active: EventRow | null;
+  onSelect: (id: string) => void;
+  mobile?: boolean;
+  attendance: AttendanceState;
+}) {
+  const cutoff = Date.now() - 48 * 3600_000;
+  const fresh = events
+    .map((e) => ({ e, kind: freshKind(e, cutoff) }))
+    .filter((x): x is { e: EventRow; kind: "new" | "updated" } => x.kind !== null)
+    .sort(
+      (a, b) =>
+        Date.parse(b.e.updated_at ?? b.e.created_at) -
+        Date.parse(a.e.updated_at ?? a.e.created_at),
+    )
+    .slice(0, 12);
+  if (!fresh.length) return null;
+  return (
+    <section
+      className={cn(
+        "border-b border-border",
+        mobile ? "bg-secondary/30 px-3 py-3" : "mb-3 rounded border border-border bg-secondary/20 p-2",
+      )}
+    >
+      <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <span>New &amp; updated · 48h</span>
+        <span>{fresh.length}</span>
+      </div>
+      <div className={cn(mobile ? "space-y-1" : "space-y-2")}>
+        {fresh.map(({ e, kind }) => (
+          <EventCard
+            key={`fresh-${e.id}`}
+            e={e}
+            active={active?.id === e.id}
+            onClick={() => onSelect(e.id)}
+            mobile={mobile === true}
+            confirmed={attendance.confirmedIds.has(e.id)}
+            lumaRegistered={attendance.isLumaRegistered(e)}
+            onConfirm={() => attendance.toggle(e.id)}
+            fresh={kind}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function eventDateKey(value: string) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Singapore",
@@ -1175,6 +1238,16 @@ function EventCard({
               )}
             </span>
             <CategoryPill c={e.category} />
+            {fresh && (
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-sm px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-wider",
+                  fresh === "new" ? "bg-go/20 text-go" : "bg-primary/15 text-primary",
+                )}
+              >
+                {fresh === "new" ? "New" : "Updated"}
+              </span>
+            )}
             {e.is_approval_required && <ApprovalPill />}
             {confirmed && (
               <span className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-primary">
