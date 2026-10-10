@@ -283,7 +283,7 @@ function Workspace() {
                   attendance={attendance}
                 />
                 <EventFeed
-                  events={filtered}
+                  events={withoutFresh(filtered)}
                   active={active}
                   isLoading={isLoading}
                   view="list"
@@ -458,7 +458,7 @@ function Workspace() {
                       attendance={attendance}
                     />
                     <EventFeed
-                      events={filtered}
+                      events={withoutFresh(filtered)}
                       active={active}
                       isLoading={isLoading}
                       view={view}
@@ -883,6 +883,25 @@ function freshKind(e: EventRow, cutoff: number): "new" | "updated" | null {
   return null;
 }
 
+function freshEvents(events: EventRow[]): { e: EventRow; kind: "new" | "updated" }[] {
+  const cutoff = Date.now() - 48 * 3600_000;
+  return events
+    .map((e) => ({ e, kind: freshKind(e, cutoff) }))
+    .filter((x): x is { e: EventRow; kind: "new" | "updated" } => x.kind !== null)
+    .sort(
+      (a, b) =>
+        Date.parse(b.e.updated_at ?? b.e.created_at) -
+        Date.parse(a.e.updated_at ?? a.e.created_at),
+    )
+    .slice(0, 12);
+}
+
+/** Feed list minus whatever the New & updated strip already shows. */
+function withoutFresh(events: EventRow[]): EventRow[] {
+  const ids = new Set(freshEvents(events).map((x) => x.e.id));
+  return events.filter((e) => !ids.has(e.id));
+}
+
 function NewUpdatedStrip({
   events,
   active,
@@ -896,16 +915,7 @@ function NewUpdatedStrip({
   mobile?: boolean;
   attendance: AttendanceState;
 }) {
-  const cutoff = Date.now() - 48 * 3600_000;
-  const fresh = events
-    .map((e) => ({ e, kind: freshKind(e, cutoff) }))
-    .filter((x): x is { e: EventRow; kind: "new" | "updated" } => x.kind !== null)
-    .sort(
-      (a, b) =>
-        Date.parse(b.e.updated_at ?? b.e.created_at) -
-        Date.parse(a.e.updated_at ?? a.e.created_at),
-    )
-    .slice(0, 12);
+  const fresh = freshEvents(events);
   if (!fresh.length) return null;
   return (
     <section
