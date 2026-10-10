@@ -37,59 +37,16 @@ function target(platform: Platform, city: string) {
   }
 }
 
-async function scrapeTinyFish(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
-  const apiKey = process.env["TINYFISH_API_KEY"];
-  if (!apiKey) throw new Error("TinyFish is not configured");
-  const res = await fetch("https://agent.tinyfish.ai/v1/automation/run-sse", {
-    method: "POST",
-    // Cap slow agent runs so a hung scrape falls back to Firecrawl instead of blocking.
-    // Keep well under the host's request lifetime so the Firecrawl fallback still has time.
-    signal: AbortSignal.timeout(4 * 60_000),
-    headers: {
-      "X-API-Key": apiKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      url: t.url,
-      goal: `${t.goal} Respond with ONLY a JSON array of event objects.`,
-      browser_profile: "stealth",
-    }),
-  });
-  if (!res.ok)
-    throw new Error(`TinyFish ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const text = await res.text();
-  // SSE stream: take the resultJson/result from the last COMPLETE event.
-  let result: unknown;
-  for (const line of text.split("\n")) {
-    if (!line.startsWith("data:")) continue;
-    try {
-      const evt = JSON.parse(line.slice(5).trim()) as {
-        type?: string;
-        status?: string;
-        resultJson?: unknown;
-        result?: unknown;
-      };
-      if (evt.type === "COMPLETE" || evt.status === "COMPLETED") {
-        result = evt.resultJson ?? evt.result ?? result;
-      }
-    } catch {
-      // ignore non-JSON stream lines
-    }
-  }
-  if (result === undefined) throw new Error(`TinyFish ${platform}: no result in stream`);
-  if (typeof result === "string") {
-    const match = result.match(/\[[\s\S]*\]/);
-    result = match ? JSON.parse(match[0]) : [];
-  }
-  return normalizeScraped(result, platform, city);
-}
-
 async function scrapeFirecrawl(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
-  const connectionKey = process.env["FIRECRAWL_API_KEY"];
+  // Prefer the user's own Firecrawl key (billed to their Firecrawl account);
+  // fall back to the Lovable-managed connection.
+  const connectionKey = process.env["FIRECRAWL_API_KEY_1"] ?? process.env["FIRECRAWL_API_KEY"];
   const lovableKey = process.env["LOVABLE_API_KEY"];
   if (!connectionKey || !lovableKey) throw new Error("Firecrawl is not configured");
   const res = await fetch("https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
     method: "POST",
+    // Cap slow scrapes so a hung page can't block the whole import.
+    signal: AbortSignal.timeout(4 * 60_000),
     headers: {
       Authorization: `Bearer ${lovableKey}`,
       "X-Connection-Api-Key": connectionKey,
@@ -240,12 +197,7 @@ async function fillCovers(events: RawEvent[]): Promise<RawEvent[]> {
 }
 
 async function scrapePublic(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
-  try {
-    return await scrapeTinyFish(platform, city, t);
-  } catch (err) {
-    console.error(`TinyFish ${platform} failed, falling back to Firecrawl:`, err);
-    return scrapeFirecrawl(platform, city, t);
-  }
+  return scrapeFirecrawl(platform, city, t);
 }
 
 // Eventbrite's single tech category page lists very few Singapore events, so search several pages in parallel.
