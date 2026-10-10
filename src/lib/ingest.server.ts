@@ -45,6 +45,8 @@ async function scrapeFirecrawl(platform: Platform, city: string, t = target(plat
   if (!connectionKey || !lovableKey) throw new Error("Firecrawl is not configured");
   const res = await fetch("https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
     method: "POST",
+    // Cap slow scrapes so a hung page can't block the whole import.
+    signal: AbortSignal.timeout(4 * 60_000),
     headers: {
       Authorization: `Bearer ${lovableKey}`,
       "X-Connection-Api-Key": connectionKey,
