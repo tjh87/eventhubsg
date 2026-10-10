@@ -275,6 +275,13 @@ function Workspace() {
                   <span>{filtered.length} signals</span>
                   <LastScraped />
                 </div>
+                <NewUpdatedStrip
+                  events={filtered}
+                  active={active}
+                  onSelect={pickEvent}
+                  mobile
+                  attendance={attendance}
+                />
                 <EventFeed
                   events={filtered}
                   active={active}
@@ -443,14 +450,22 @@ function Workspace() {
                     attendance={attendance}
                   />
                 ) : (
-                  <EventFeed
-                    events={filtered}
-                    active={active}
-                    isLoading={isLoading}
-                    view={view}
-                    onSelect={pickEvent}
-                    attendance={attendance}
-                  />
+                  <>
+                    <NewUpdatedStrip
+                      events={filtered}
+                      active={active}
+                      onSelect={pickEvent}
+                      attendance={attendance}
+                    />
+                    <EventFeed
+                      events={filtered}
+                      active={active}
+                      isLoading={isLoading}
+                      view={view}
+                      onSelect={pickEvent}
+                      attendance={attendance}
+                    />
+                  </>
                 )}
               </div>
             </Panel>
