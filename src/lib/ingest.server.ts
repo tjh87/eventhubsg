@@ -38,20 +38,28 @@ function target(platform: Platform, city: string) {
 }
 
 async function scrapeFirecrawl(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
-  // Prefer the user's own Firecrawl key (billed to their Firecrawl account);
-  // fall back to the Lovable-managed connection.
+  // Prefer the user's own Firecrawl key called directly (billed to their
+  // Firecrawl account); fall back to the Lovable-managed gateway connection.
+  const directKey = process.env["FIRECRAWL_DIRECT_API_KEY"];
   const connectionKey = process.env["FIRECRAWL_API_KEY_1"] ?? process.env["FIRECRAWL_API_KEY"];
   const lovableKey = process.env["LOVABLE_API_KEY"];
-  if (!connectionKey || !lovableKey) throw new Error("Firecrawl is not configured");
-  const res = await fetch("https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
-    method: "POST",
-    // Cap slow scrapes so a hung page can't block the whole import.
-    signal: AbortSignal.timeout(4 * 60_000),
-    headers: {
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": connectionKey,
-      "Content-Type": "application/json",
-    },
+  const useDirect = Boolean(directKey);
+  if (!useDirect && (!connectionKey || !lovableKey)) throw new Error("Firecrawl is not configured");
+  const res = await fetch(
+    useDirect
+      ? "https://api.firecrawl.dev/v2/scrape"
+      : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape",
+    {
+      method: "POST",
+      // Cap slow scrapes so a hung page can't block the whole import.
+      signal: AbortSignal.timeout(4 * 60_000),
+      headers: useDirect
+        ? { Authorization: `Bearer ${directKey}`, "Content-Type": "application/json" }
+        : {
+            Authorization: `Bearer ${lovableKey}`,
+            "X-Connection-Api-Key": connectionKey!,
+            "Content-Type": "application/json",
+          },
     body: JSON.stringify({
       url: t.url,
       formats: [{ type: "json", prompt: t.goal }],
