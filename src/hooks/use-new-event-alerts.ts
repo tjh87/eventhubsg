@@ -6,7 +6,7 @@ const SEEN_KEY = "highsignal-seen-events";
 const ALERTS_KEY = "highsignal-alerts";
 
 /** Tracks event IDs seen on this device and alerts (toast + browser notification) when new ones arrive. */
-export function useNewEventAlerts(events: EventRow[], onOpen: (id: string) => void) {
+export function useNewEventAlerts(events: EventRow[], onOpen: (ids: string[]) => void) {
   const [enabled, setEnabled] = useState(false);
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const openRef = useRef(onOpen);
@@ -46,7 +46,7 @@ export function useNewEventAlerts(events: EventRow[], onOpen: (id: string) => vo
       fresh.length === 1 ? "New Singapore event" : `${fresh.length} new Singapore events`;
     toast(title, {
       description: first.title,
-      action: { label: "View", onClick: () => openRef.current(first.id) },
+      action: { label: "View", onClick: () => openRef.current(fresh.map((e) => e.id)) },
       duration: 10000,
     });
     if (
@@ -63,7 +63,7 @@ export function useNewEventAlerts(events: EventRow[], onOpen: (id: string) => vo
       });
       n.onclick = () => {
         window.focus();
-        openRef.current(first.id);
+        openRef.current(fresh.map((e) => e.id));
       };
     }
   }, [events]);
