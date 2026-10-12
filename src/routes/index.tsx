@@ -105,8 +105,15 @@ function Workspace() {
   const [mobileView, setMobileView] = useState<MobileView>("feed");
   const searchRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
-  const alerts = useNewEventAlerts(events, (id) => {
-    setActiveId(id);
+  const [freshOnly, setFreshOnly] = useState(false);
+  const alerts = useNewEventAlerts(events, (ids) => {
+    if (ids.length > 1) {
+      setFreshOnly(true);
+      setView((v) => (v === "calendar" ? "list" : v));
+      if (isMobile) setMobileView("feed");
+      return;
+    }
+    if (ids[0]) setActiveId(ids[0]);
     if (isMobile) setMobileView("detail");
   });
   const attendance = useAttendance();
@@ -275,22 +282,36 @@ function Workspace() {
                   <span>{filtered.length} signals</span>
                   <LastScraped />
                 </div>
-                <NewUpdatedStrip
-                  events={filtered}
-                  active={active}
-                  onSelect={pickEvent}
-                  mobile
-                  attendance={attendance}
-                />
-                <EventFeed
-                  events={withoutFresh(filtered)}
-                  active={active}
-                  isLoading={isLoading}
-                  view="list"
-                  onSelect={pickEvent}
-                  attendance={attendance}
-                  mobile
-                />
+                {freshOnly ? (
+                  <FreshFeed
+                    events={filtered}
+                    active={active}
+                    onSelect={pickEvent}
+                    onExit={() => setFreshOnly(false)}
+                    mobile
+                    attendance={attendance}
+                  />
+                ) : (
+                  <>
+                    <NewUpdatedStrip
+                      events={filtered}
+                      active={active}
+                      onSelect={pickEvent}
+                      onViewAll={() => setFreshOnly(true)}
+                      mobile
+                      attendance={attendance}
+                    />
+                    <EventFeed
+                      events={withoutFresh(filtered)}
+                      active={active}
+                      isLoading={isLoading}
+                      view="list"
+                      onSelect={pickEvent}
+                      attendance={attendance}
+                      mobile
+                    />
+                  </>
+                )}
               </div>
             )}
             {mobileView === "filters" && (
@@ -449,12 +470,21 @@ function Workspace() {
                     onSelectEvent={pickEvent}
                     attendance={attendance}
                   />
+                ) : freshOnly ? (
+                  <FreshFeed
+                    events={filtered}
+                    active={active}
+                    onSelect={pickEvent}
+                    onExit={() => setFreshOnly(false)}
+                    attendance={attendance}
+                  />
                 ) : (
                   <>
                     <NewUpdatedStrip
                       events={filtered}
                       active={active}
                       onSelect={pickEvent}
+                      onViewAll={() => setFreshOnly(true)}
                       attendance={attendance}
                     />
                     <EventFeed
@@ -883,7 +913,7 @@ function freshKind(e: EventRow, cutoff: number): "new" | "updated" | null {
   return null;
 }
 
-function freshEvents(events: EventRow[]): { e: EventRow; kind: "new" | "updated" }[] {
+function freshEvents(events: EventRow[], limit = 12): { e: EventRow; kind: "new" | "updated" }[] {
   const cutoff = Date.now() - 48 * 3600_000;
   return events
     .map((e) => ({ e, kind: freshKind(e, cutoff) }))
@@ -893,12 +923,12 @@ function freshEvents(events: EventRow[]): { e: EventRow; kind: "new" | "updated"
         Date.parse(b.e.updated_at ?? b.e.created_at) -
         Date.parse(a.e.updated_at ?? a.e.created_at),
     )
-    .slice(0, 12);
+    .slice(0, limit);
 }
 
 /** Feed list minus whatever the New & updated strip already shows. */
 function withoutFresh(events: EventRow[]): EventRow[] {
-  const ids = new Set(freshEvents(events).map((x) => x.e.id));
+  const ids = new Set(freshEvents(events, 3).map((x) => x.e.id));
   return events.filter((e) => !ids.has(e.id));
 }
 
@@ -906,16 +936,19 @@ function NewUpdatedStrip({
   events,
   active,
   onSelect,
+  onViewAll,
   mobile,
   attendance,
 }: {
   events: EventRow[];
   active: EventRow | null;
   onSelect: (id: string) => void;
+  onViewAll: () => void;
   mobile?: boolean;
   attendance: AttendanceState;
 }) {
-  const fresh = freshEvents(events);
+  const fresh = freshEvents(events, 3);
+  const total = freshEvents(events, Infinity).length;
   if (!fresh.length) return null;
   return (
     <section
@@ -926,7 +959,9 @@ function NewUpdatedStrip({
     >
       <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
         <span>New &amp; updated · 48h</span>
-        <span>{fresh.length}</span>
+        <button onClick={onViewAll} className="rounded border border-border px-2 py-0.5 text-primary hover:bg-primary hover:text-primary-foreground">
+          View all {total} →
+        </button>
       </div>
       <div className={cn(mobile ? "space-y-1" : "space-y-2")}>
         {fresh.map(({ e, kind }) => (
@@ -944,6 +979,195 @@ function NewUpdatedStrip({
         ))}
       </div>
     </section>
+  );
+}
+
+/** Full page of every new, updated or merged event from the last 48h. */
+function FreshFeed({
+  events,
+  active,
+  onSelect,
+  onExit,
+  mobile,
+  attendance,
+}: {
+  events: EventRow[];
+  active: EventRow | null;
+  onSelect: (id: string) => void;
+  onExit: () => void;
+  mobile?: boolean;
+  attendance: AttendanceState;
+}) {
+  const fresh = freshEvents(events, Infinity);
+  const groups = [
+    { label: "New", items: fresh.filter((x) => x.kind === "new") },
+    { label: "Updated & merged", items: fresh.filter((x) => x.kind === "updated") },
+  ];
+  return (
+    <section className={cn(mobile && "px-3 py-3")}>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <button
+          onClick={onExit}
+          className="flex h-8 items-center gap-1 rounded border border-border px-2 font-mono text-[11px] uppercase hover:bg-secondary"
+        >
+          <ChevronLeft className="size-4" /> All events
+        </button>
+        <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          New &amp; updated · 48h · {fresh.length}
+        </span>
+      </div>
+      {!fresh.length && (
+        <p className="py-10 text-center font-mono text-xs text-muted-foreground">
+          Nothing new or updated in the last 48 hours.
+        </p>
+      )}
+      {groups.map(
+        (g) =>
+          g.items.length > 0 && (
+            <div key={g.label} className="mb-4">
+              <h2 className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {g.label} · {g.items.length}
+              </h2>
+              <div className={cn(mobile ? "space-y-1" : "space-y-2")}>
+                {g.items.map(({ e, kind }) => (
+                  <EventCard
+                    key={`all-fresh-${e.id}`}
+                    e={e}
+                    active={active?.id === e.id}
+                    onClick={() => onSelect(e.id)}
+                    mobile={mobile === true}
+                    confirmed={attendance.confirmedIds.has(e.id)}
+                    lumaRegistered={attendance.isLumaRegistered(e)}
+                    onConfirm={() => attendance.toggle(e.id)}
+                    fresh={kind}
+                  />
+                ))}
+              </div>
+            </div>
+          ),
+      )}
+    </section>
+  );
+}
+
+function dayKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Week or month grid with navigation; cells shaded by event count. */
+function CalendarGrid({
+  groups,
+  today,
+  activeDate,
+  onSelectDate,
+}: {
+  groups: [string, EventRow[]][];
+  today: string;
+  activeDate: string | null;
+  onSelectDate: (date: string) => void;
+}) {
+  const [mode, setMode] = useState<"week" | "month">("month");
+  const [offset, setOffset] = useState(0);
+  const byDay = useMemo(() => new Map(groups), [groups]);
+  const max = Math.max(1, ...groups.map(([, i]) => i.length));
+  const base = new Date(`${today}T12:00:00`);
+  let cells: (Date | null)[] = [];
+  let label = "";
+  if (mode === "week") {
+    const start = new Date(base);
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7) + offset * 7);
+    cells = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(d.getDate() + i);
+      return d;
+    });
+    const end = cells[6]!;
+    label = `${start.toLocaleDateString("en-SG", { day: "numeric", month: "short" })} – ${end.toLocaleDateString("en-SG", { day: "numeric", month: "short" })}`;
+  } else {
+    const first = new Date(base.getFullYear(), base.getMonth() + offset, 1, 12);
+    const lead = (first.getDay() + 6) % 7;
+    const daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    cells = [
+      ...Array.from({ length: lead }, () => null),
+      ...Array.from({ length: daysIn }, (_, i) => new Date(first.getFullYear(), first.getMonth(), i + 1, 12)),
+    ];
+    label = first.toLocaleDateString("en-SG", { month: "long", year: "numeric" });
+  }
+  const shade = (n: number) => {
+    if (!n) return "bg-muted/40 text-muted-foreground";
+    const r = n / max;
+    if (r > 0.75) return "bg-primary text-primary-foreground";
+    if (r > 0.5) return "bg-primary/70 text-primary-foreground";
+    if (r > 0.25) return "bg-primary/40 text-foreground";
+    return "bg-primary/20 text-foreground";
+  };
+  const tab = (m: "week" | "month") => (
+    <button
+      onClick={() => {
+        setMode(m);
+        setOffset(0);
+      }}
+      aria-pressed={mode === m}
+      className={cn(
+        "h-6 rounded-sm px-2 font-mono text-[10px] uppercase",
+        mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {m}
+    </button>
+  );
+  return (
+    <div className="mb-4 rounded border border-border bg-card p-2">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex rounded border border-border p-0.5">
+          {tab("week")}
+          {tab("month")}
+        </div>
+        <div className="flex items-center gap-1 font-mono text-[11px]">
+          <button aria-label="Previous" onClick={() => setOffset((o) => o - 1)} className="rounded px-1.5 hover:bg-secondary">‹</button>
+          <button onClick={() => setOffset(0)} className="min-w-28 text-center font-semibold">{label}</button>
+          <button aria-label="Next" onClick={() => setOffset((o) => o + 1)} className="rounded px-1.5 hover:bg-secondary">›</button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => (
+          <span key={w} className="text-center font-mono text-[9px] uppercase text-muted-foreground">{w}</span>
+        ))}
+        {cells.map((d, i) => {
+          if (!d) return <span key={`pad-${i}`} />;
+          const key = dayKey(d);
+          const items = byDay.get(key) ?? [];
+          return (
+            <button
+              key={key}
+              onClick={() => onSelectDate(key)}
+              aria-pressed={key === activeDate}
+              title={`${d.toDateString()}: ${items.length} events`}
+              className={cn(
+                "flex flex-col items-center rounded-sm leading-none transition-transform hover:scale-[1.03]",
+                mode === "week" ? "min-h-28 justify-start gap-1 p-1.5" : "h-10 justify-center",
+                shade(items.length),
+                key === activeDate && "ring-2 ring-ring",
+                key === today && "outline outline-1 outline-foreground/40",
+                key < today && "opacity-50",
+              )}
+            >
+              <span className="text-[11px] font-semibold">{d.getDate()}</span>
+              <span className="font-mono text-[8px] opacity-80">{items.length || ""}</span>
+              {mode === "week" &&
+                items.slice(0, 3).map((e) => (
+                  <span key={e.id} className="line-clamp-2 w-full text-left text-[9px] leading-tight opacity-90">
+                    {e.title}
+                  </span>
+                ))}
+              {mode === "week" && items.length > 3 && (
+                <span className="font-mono text-[8px] opacity-80">+{items.length - 3}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -1059,11 +1283,8 @@ function DateCalendar({
     return days;
   }, [groups, today]);
   const visible = upcomingOnly && upcomingGroups.length ? upcomingGroups : groups;
-  const activeDate =
-    selectedDate && visible.some(([key]) => key === selectedDate)
-      ? selectedDate
-      : (visible[0]?.[0] ?? null);
-  const dayEvents = visible.find(([key]) => key === activeDate)?.[1] ?? [];
+  const activeDate = selectedDate ?? visible[0]?.[0] ?? null;
+  const dayEvents = groups.find(([key]) => key === activeDate)?.[1] ?? [];
   if (!groups.length)
     return (
       <div className="grid h-64 place-items-center text-center font-mono text-xs text-muted-foreground">
@@ -1119,7 +1340,7 @@ function DateCalendar({
           Upcoming only
         </button>
       </div>
-      <BusyDaysHeatmap days={upcomingGroups} activeDate={activeDate} onSelectDate={onSelectDate} />
+      <CalendarGrid groups={groups} today={today} activeDate={activeDate} onSelectDate={onSelectDate} />
       <div className="mb-4 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
         {!upcomingOnly && pastGroups.length > 0 && (
           <span className="flex shrink-0 items-center font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
