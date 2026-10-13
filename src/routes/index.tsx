@@ -28,6 +28,7 @@ import {
   BookmarkCheck,
   LogIn,
   ChevronDown,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -106,6 +107,12 @@ function Workspace() {
   const searchRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const [freshOnly, setFreshOnly] = useState(false);
+  const freshCount = useMemo(() => freshEvents(filtered, Infinity).length, [filtered]);
+  const openFresh = () => {
+    setFreshOnly(true);
+    setView((v) => (v === "calendar" ? "list" : v));
+    if (isMobile) setMobileView("feed");
+  };
   const alerts = useNewEventAlerts(events, (ids) => {
     if (ids.length > 1) {
       setFreshOnly(true);
