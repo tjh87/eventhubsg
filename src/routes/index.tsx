@@ -220,7 +220,13 @@ function Workspace() {
             .toLowerCase()
             .includes(q)),
     );
-  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds]);
+    const sorted = [...rows];
+    if (sort === "latest") sorted.sort((a, b) => b.start_time.localeCompare(a.start_time));
+    else if (sort === "newest")
+      sorted.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    else sorted.sort((a, b) => a.start_time.localeCompare(b.start_time));
+    return sorted;
+  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds, sort]);
 
   const freshCount = useMemo(() => freshEvents(filtered, Infinity).length, [filtered]);
   const openFresh = () => {
