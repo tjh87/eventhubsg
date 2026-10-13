@@ -107,12 +107,6 @@ function Workspace() {
   const searchRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const [freshOnly, setFreshOnly] = useState(false);
-  const freshCount = useMemo(() => freshEvents(filtered, Infinity).length, [filtered]);
-  const openFresh = () => {
-    setFreshOnly(true);
-    setView((v) => (v === "calendar" ? "list" : v));
-    if (isMobile) setMobileView("feed");
-  };
   const alerts = useNewEventAlerts(events, (ids) => {
     if (ids.length > 1) {
       setFreshOnly(true);
