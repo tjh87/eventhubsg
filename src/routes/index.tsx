@@ -744,6 +744,27 @@ function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme)
   );
 }
 
+function SortSelect({ value, onChange }: { value: SortId; onChange: (v: SortId) => void }) {
+  return (
+    <label className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 font-mono text-[11px] text-muted-foreground">
+      <ArrowUpDown className="size-3" />
+      <span className="hidden sm:inline">Sort</span>
+      <select
+        aria-label="Sort events"
+        value={value}
+        onChange={(e) => onChange(e.target.value as SortId)}
+        className="cursor-pointer bg-transparent font-mono text-[11px] font-semibold uppercase text-foreground outline-none [&>option]:bg-background [&>option]:text-foreground"
+      >
+        {SORTS.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function QuickFilters({
   selected,
   onToggle,
