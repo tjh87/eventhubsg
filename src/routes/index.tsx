@@ -774,6 +774,8 @@ function QuickFilters({
   desktop,
   confirmedOnly,
   onConfirmedOnly,
+  sort,
+  onSort,
 }: {
   selected: Set<string>;
   onToggle: (id: string) => void;
@@ -783,6 +785,8 @@ function QuickFilters({
   desktop?: boolean;
   confirmedOnly: boolean;
   onConfirmedOnly: (value: boolean) => void;
+  sort: SortId;
+  onSort: (value: SortId) => void;
 }) {
   const cats = ["AI", "Tech", "Finance"] as const;
   const sources = ["luma", "eventbrite", "meetup"] as const;
