@@ -314,6 +314,8 @@ function Workspace() {
                   onClearSources={clearSources}
                   confirmedOnly={confirmedOnly}
                   onConfirmedOnly={setConfirmedFilter}
+                  sort={sort}
+                  onSort={setSort}
                 />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span>
@@ -492,12 +494,15 @@ function Workspace() {
                   confirmedOnly={confirmedOnly}
                    onConfirmedOnly={setConfirmedFilter}
               />
-              <div className="flex h-9 shrink-0 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
-                <span>
+              <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
+                <span className="flex min-w-0 items-center gap-2">
                   {filtered.length} events ·{" "}
-                  {view === "calendar" ? "grouped by date" : "soonest first"}
+                  {view === "calendar"
+                    ? "grouped by date"
+                    : SORT_LABEL[sort].toLowerCase()}
+                  <SortSelect value={sort} onChange={setSort} />
                 </span>
-                <span>j/k move · o RSVP</span>
+                <span className="shrink-0">j/k move · o RSVP</span>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-3">
                 {view === "calendar" ? (
