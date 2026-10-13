@@ -424,6 +424,7 @@ function Workspace() {
               <CalendarDays className={cn("size-4", view === "calendar" && "text-primary")} />
             </IconBtn>
           </div>
+          <FreshButton count={freshCount} active={freshOnly} onClick={openFresh} />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
@@ -572,6 +573,9 @@ function MobileHeader({
   setTheme,
   alerts,
   attendance,
+  freshCount,
+  freshActive,
+  onFresh,
 }: {
   query: string;
   setQuery: (value: string) => void;
@@ -580,6 +584,9 @@ function MobileHeader({
   setTheme: (theme: Theme) => void;
   alerts: { enabled: boolean; toggle: () => void };
   attendance: AttendanceState;
+  freshCount: number;
+  freshActive: boolean;
+  onFresh: () => void;
 }) {
   return (
     <header className="shrink-0 border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
