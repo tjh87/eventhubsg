@@ -29,6 +29,7 @@ import {
   LogIn,
   ChevronDown,
   Sparkles,
+  ArrowUpDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -89,6 +90,16 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
   { id: "paper", label: "Paper", swatch: "bg-theme-paper" },
   { id: "cobalt", label: "Cobalt", swatch: "bg-theme-cobalt" },
 ];
+const SORTS = [
+  { id: "earliest", label: "Earliest first" },
+  { id: "latest", label: "Latest first" },
+  { id: "newest", label: "Newest added" },
+] as const;
+type SortId = (typeof SORTS)[number]["id"];
+const SORT_LABEL = Object.fromEntries(SORTS.map((s) => [s.id, s.label])) as Record<
+  SortId,
+  string
+>;
 
 function Workspace() {
   const { data: events = [], isLoading } = useQuery({
@@ -107,6 +118,7 @@ function Workspace() {
   const searchRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const [freshOnly, setFreshOnly] = useState(false);
+  const [sort, setSort] = useState<SortId>("earliest");
   const alerts = useNewEventAlerts(events, (ids) => {
     if (ids.length > 1) {
       setFreshOnly(true);
@@ -138,6 +150,15 @@ function Workspace() {
     document.documentElement.classList.toggle("dark", theme !== "paper");
     window.localStorage.setItem("highsignal-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("highsignal-sort") as SortId | null;
+    if (saved && SORTS.some((item) => item.id === saved)) setSort(saved);
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem("highsignal-sort", sort);
+  }, [sort]);
 
   const branches: Branch[] = useMemo(() => {
     const count = (fn: (e: EventRow) => boolean) => events.filter(fn).length;
@@ -185,7 +206,7 @@ function Workspace() {
       srcs = by("src"),
       tags = by("tag");
     const q = query.trim().toLowerCase();
-    return events.filter(
+    const rows = events.filter(
       (e) =>
         (!confirmedOnly || attendance.confirmedIds.has(e.id)) &&
         (!cats.length || cats.includes(e.category)) &&
@@ -199,7 +220,13 @@ function Workspace() {
             .toLowerCase()
             .includes(q)),
     );
-  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds]);
+    const sorted = [...rows];
+    if (sort === "latest") sorted.sort((a, b) => b.start_time.localeCompare(a.start_time));
+    else if (sort === "newest")
+      sorted.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    else sorted.sort((a, b) => a.start_time.localeCompare(b.start_time));
+    return sorted;
+  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds, sort]);
 
   const freshCount = useMemo(() => freshEvents(filtered, Infinity).length, [filtered]);
   const openFresh = () => {
@@ -287,6 +314,8 @@ function Workspace() {
                   onClearSources={clearSources}
                   confirmedOnly={confirmedOnly}
                   onConfirmedOnly={setConfirmedFilter}
+                  sort={sort}
+                  onSort={setSort}
                 />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span>
@@ -462,15 +491,20 @@ function Workspace() {
                 onClearCats={clearCats}
                 onClearSources={clearSources}
                 desktop
-                  confirmedOnly={confirmedOnly}
-                   onConfirmedOnly={setConfirmedFilter}
+                confirmedOnly={confirmedOnly}
+                onConfirmedOnly={setConfirmedFilter}
+                sort={sort}
+                onSort={setSort}
               />
-              <div className="flex h-9 shrink-0 items-center justify-between border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
-                <span>
+              <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
+                <span className="flex min-w-0 items-center gap-2">
                   {filtered.length} events ·{" "}
-                  {view === "calendar" ? "grouped by date" : "soonest first"}
+                  {view === "calendar"
+                    ? "grouped by date"
+                    : SORT_LABEL[sort].toLowerCase()}
+                  <SortSelect value={sort} onChange={setSort} />
                 </span>
-                <span>j/k move · o RSVP</span>
+                <span className="shrink-0">j/k move · o RSVP</span>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-3">
                 {view === "calendar" ? (
@@ -717,6 +751,27 @@ function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme)
   );
 }
 
+function SortSelect({ value, onChange }: { value: SortId; onChange: (v: SortId) => void }) {
+  return (
+    <label className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 font-mono text-[11px] text-muted-foreground">
+      <ArrowUpDown className="size-3" />
+      <span className="hidden sm:inline">Sort</span>
+      <select
+        aria-label="Sort events"
+        value={value}
+        onChange={(e) => onChange(e.target.value as SortId)}
+        className="cursor-pointer bg-transparent font-mono text-[11px] font-semibold uppercase text-foreground outline-none [&>option]:bg-background [&>option]:text-foreground"
+      >
+        {SORTS.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function QuickFilters({
   selected,
   onToggle,
@@ -726,6 +781,8 @@ function QuickFilters({
   desktop,
   confirmedOnly,
   onConfirmedOnly,
+  sort,
+  onSort,
 }: {
   selected: Set<string>;
   onToggle: (id: string) => void;
@@ -735,6 +792,8 @@ function QuickFilters({
   desktop?: boolean;
   confirmedOnly: boolean;
   onConfirmedOnly: (value: boolean) => void;
+  sort: SortId;
+  onSort: (value: SortId) => void;
 }) {
   const cats = ["AI", "Tech", "Finance"] as const;
   const sources = ["luma", "eventbrite", "meetup"] as const;
@@ -792,6 +851,7 @@ function QuickFilters({
         >
           <BookmarkCheck className="size-3" /> Confirmed
         </button>
+        <SortSelect value={sort} onChange={onSort} />
         {!desktop && onOpen && (
           <button
             onClick={onOpen}
