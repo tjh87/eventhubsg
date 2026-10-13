@@ -491,8 +491,10 @@ function Workspace() {
                 onClearCats={clearCats}
                 onClearSources={clearSources}
                 desktop
-                  confirmedOnly={confirmedOnly}
-                   onConfirmedOnly={setConfirmedFilter}
+                confirmedOnly={confirmedOnly}
+                onConfirmedOnly={setConfirmedFilter}
+                sort={sort}
+                onSort={setSort}
               />
               <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
                 <span className="flex min-w-0 items-center gap-2">
