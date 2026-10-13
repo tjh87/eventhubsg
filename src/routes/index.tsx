@@ -28,6 +28,7 @@ import {
   BookmarkCheck,
   LogIn,
   ChevronDown,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -200,6 +201,12 @@ function Workspace() {
     );
   }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds]);
 
+  const freshCount = useMemo(() => freshEvents(filtered, Infinity).length, [filtered]);
+  const openFresh = () => {
+    setFreshOnly(true);
+    setView((v) => (v === "calendar" ? "list" : v));
+    if (isMobile) setMobileView("feed");
+  };
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0] ?? null;
   const clearCats = () =>
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("cat:"))));
@@ -264,6 +271,9 @@ function Workspace() {
           setTheme={setTheme}
           alerts={alerts}
           attendance={attendance}
+          freshCount={freshCount}
+          freshActive={freshOnly}
+          onFresh={openFresh}
         />
         <main className="min-h-0 flex-1 overflow-y-auto pb-20">
           <AnimatePresence mode="wait" initial={false}>
@@ -417,6 +427,7 @@ function Workspace() {
               <CalendarDays className={cn("size-4", view === "calendar" && "text-primary")} />
             </IconBtn>
           </div>
+          <FreshButton count={freshCount} active={freshOnly} onClick={openFresh} />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
@@ -516,6 +527,45 @@ function Workspace() {
   );
 }
 
+/** Permanent header button opening the New & updated page; badge shows how many. */
+function FreshButton({
+  count,
+  active,
+  onClick,
+  compact,
+}: {
+  count: number;
+  active: boolean;
+  onClick: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title="New & updated events (last 48h)"
+      className={cn(
+        "relative flex h-8 items-center gap-1.5 rounded border px-2 font-mono text-[11px] uppercase transition-colors",
+        active
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border hover:bg-secondary",
+      )}
+    >
+      <Sparkles className="size-4" />
+      {!compact && <span>New</span>}
+      {count > 0 && (
+        <span
+          className={cn(
+            "grid min-w-4 place-items-center rounded-full px-1 text-[9px] font-bold",
+            active ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground",
+          )}
+        >
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
+
 function AlertBell({ alerts }: { alerts: { enabled: boolean; toggle: () => void } }) {
   return (
     <button
@@ -565,6 +615,9 @@ function MobileHeader({
   setTheme,
   alerts,
   attendance,
+  freshCount,
+  freshActive,
+  onFresh,
 }: {
   query: string;
   setQuery: (value: string) => void;
@@ -573,6 +626,9 @@ function MobileHeader({
   setTheme: (theme: Theme) => void;
   alerts: { enabled: boolean; toggle: () => void };
   attendance: AttendanceState;
+  freshCount: number;
+  freshActive: boolean;
+  onFresh: () => void;
 }) {
   return (
     <header className="shrink-0 border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
@@ -585,6 +641,7 @@ function MobileHeader({
           <span className="font-mono text-[10px] text-muted-foreground">LIVE</span>
         </div>
         <div className="flex items-center gap-1.5">
+          <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} compact />
           <ThemeMenu theme={theme} setTheme={setTheme} />
