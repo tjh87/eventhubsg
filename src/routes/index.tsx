@@ -844,6 +844,7 @@ function QuickFilters({
         >
           <BookmarkCheck className="size-3" /> Confirmed
         </button>
+        <SortSelect value={sort} onChange={onSort} />
         {!desktop && onOpen && (
           <button
             onClick={onOpen}
