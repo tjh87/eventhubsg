@@ -29,6 +29,7 @@ import {
   LogIn,
   ChevronDown,
   Sparkles,
+  ArrowUpDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -89,6 +90,16 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
   { id: "paper", label: "Paper", swatch: "bg-theme-paper" },
   { id: "cobalt", label: "Cobalt", swatch: "bg-theme-cobalt" },
 ];
+const SORTS = [
+  { id: "earliest", label: "Earliest first" },
+  { id: "latest", label: "Latest first" },
+  { id: "newest", label: "Newest added" },
+] as const;
+type SortId = (typeof SORTS)[number]["id"];
+const SORT_LABEL = Object.fromEntries(SORTS.map((s) => [s.id, s.label])) as Record<
+  SortId,
+  string
+>;
 
 function Workspace() {
   const { data: events = [], isLoading } = useQuery({
