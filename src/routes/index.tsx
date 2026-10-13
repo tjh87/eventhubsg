@@ -151,6 +151,15 @@ function Workspace() {
     window.localStorage.setItem("highsignal-theme", theme);
   }, [theme]);
 
+  useEffect(() => {
+    const saved = window.localStorage.getItem("highsignal-sort") as SortId | null;
+    if (saved && SORTS.some((item) => item.id === saved)) setSort(saved);
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem("highsignal-sort", sort);
+  }, [sort]);
+
   const branches: Branch[] = useMemo(() => {
     const count = (fn: (e: EventRow) => boolean) => events.filter(fn).length;
     const tally = new Map<string, number>();
@@ -197,7 +206,7 @@ function Workspace() {
       srcs = by("src"),
       tags = by("tag");
     const q = query.trim().toLowerCase();
-    return events.filter(
+    const rows = events.filter(
       (e) =>
         (!confirmedOnly || attendance.confirmedIds.has(e.id)) &&
         (!cats.length || cats.includes(e.category)) &&
