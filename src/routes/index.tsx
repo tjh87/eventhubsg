@@ -118,6 +118,7 @@ function Workspace() {
   const searchRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const [freshOnly, setFreshOnly] = useState(false);
+  const [sort, setSort] = useState<SortId>("earliest");
   const alerts = useNewEventAlerts(events, (ids) => {
     if (ids.length > 1) {
       setFreshOnly(true);
