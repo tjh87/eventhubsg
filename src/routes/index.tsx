@@ -201,6 +201,12 @@ function Workspace() {
     );
   }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds]);
 
+  const freshCount = useMemo(() => freshEvents(filtered, Infinity).length, [filtered]);
+  const openFresh = () => {
+    setFreshOnly(true);
+    setView((v) => (v === "calendar" ? "list" : v));
+    if (isMobile) setMobileView("feed");
+  };
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0] ?? null;
   const clearCats = () =>
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("cat:"))));
