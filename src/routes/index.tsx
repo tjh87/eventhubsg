@@ -527,6 +527,45 @@ function Workspace() {
   );
 }
 
+/** Permanent header button opening the New & updated page; badge shows how many. */
+function FreshButton({
+  count,
+  active,
+  onClick,
+  compact,
+}: {
+  count: number;
+  active: boolean;
+  onClick: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title="New & updated events (last 48h)"
+      className={cn(
+        "relative flex h-8 items-center gap-1.5 rounded border px-2 font-mono text-[11px] uppercase transition-colors",
+        active
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border hover:bg-secondary",
+      )}
+    >
+      <Sparkles className="size-4" />
+      {!compact && <span>New</span>}
+      {count > 0 && (
+        <span
+          className={cn(
+            "grid min-w-4 place-items-center rounded-full px-1 text-[9px] font-bold",
+            active ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground",
+          )}
+        >
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
+
 function AlertBell({ alerts }: { alerts: { enabled: boolean; toggle: () => void } }) {
   return (
     <button
