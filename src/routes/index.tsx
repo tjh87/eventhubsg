@@ -271,6 +271,9 @@ function Workspace() {
           setTheme={setTheme}
           alerts={alerts}
           attendance={attendance}
+          freshCount={freshCount}
+          freshActive={freshOnly}
+          onFresh={openFresh}
         />
         <main className="min-h-0 flex-1 overflow-y-auto pb-20">
           <AnimatePresence mode="wait" initial={false}>
@@ -599,6 +602,7 @@ function MobileHeader({
           <span className="font-mono text-[10px] text-muted-foreground">LIVE</span>
         </div>
         <div className="flex items-center gap-1.5">
+          <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} compact />
           <ThemeMenu theme={theme} setTheme={setTheme} />
