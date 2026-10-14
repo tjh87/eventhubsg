@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { generateIcs, type IcsEvent } from "@/lib/ics.server";
 
-const EMPTY = generateIcs([], "HighSignal · My Confirmed Events");
+const EMPTY = generateIcs([], "Event Hub SG · My Confirmed Events");
 
 export const Route = createFileRoute("/api/public/calendar/confirmed.ics")({
   server: {
@@ -9,7 +9,7 @@ export const Route = createFileRoute("/api/public/calendar/confirmed.ics")({
       GET: async ({ request }) => {
         const headers = {
           "Content-Type": "text/calendar; charset=utf-8",
-          "Content-Disposition": 'inline; filename="highsignal-confirmed.ics"',
+          "Content-Disposition": 'inline; filename="event-hub-sg-confirmed.ics"',
           "Cache-Control": "private, no-cache, no-store, must-revalidate",
           "Referrer-Policy": "no-referrer",
         };
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/public/calendar/confirmed.ics")({
           const events = (attendance.data ?? [])
             .map((row) => row.events)
             .filter((event): event is NonNullable<typeof event> => Boolean(event));
-          return new Response(generateIcs(events as IcsEvent[], "HighSignal · My Confirmed Events"), { headers });
+          return new Response(generateIcs(events as IcsEvent[], "Event Hub SG · My Confirmed Events"), { headers });
         } catch (error) {
           console.error("confirmed ics feed error", error);
           return new Response(EMPTY, { status: 503, headers });

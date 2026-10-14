@@ -56,23 +56,24 @@ import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
+import logoAsset from "@/assets/event-hub-sg.png.asset.json";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "HighSignal — Tech, AI & Finance events from Luma, Eventbrite, Meetup" },
+      { title: "Event Hub SG — Tech, AI & Finance events from Luma, Eventbrite, Meetup" },
       {
         name: "description",
         content:
           "AI-curated tech, AI and finance events aggregated from Luma, Eventbrite and Meetup, deduplicated, with a live calendar feed.",
       },
-      { property: "og:title", content: "HighSignal — curated tech, AI & finance events" },
+      { property: "og:title", content: "Event Hub SG — curated tech, AI & finance events" },
       {
         property: "og:description",
         content:
-          "One deduplicated feed of high-signal events from Luma, Eventbrite and Meetup, synced to your calendar.",
+          "One deduplicated feed of tech, AI and finance events from Luma, Eventbrite and Meetup, synced to your calendar.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -436,10 +437,11 @@ function Workspace() {
     <div className="flex h-screen flex-col bg-background text-foreground">
       <header className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(240px,420px)_minmax(0,1fr)] items-center gap-4 border-b border-border px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid size-7 shrink-0 place-items-center rounded bg-primary font-mono text-[10px] font-bold text-primary-foreground">
-            HS
-          </span>
-          <span className="truncate text-[13px] font-semibold">HighSignal</span>
+          <img
+            src={logoAsset.url}
+            alt="Event Hub SG"
+            className="h-8 w-auto shrink-0 rounded-md ring-1 ring-border"
+          />
           <span className="font-mono text-[11px] text-muted-foreground">/ events</span>
           <LastScraped />
         </div>
@@ -667,10 +669,11 @@ function MobileHeader({
     <header className="shrink-0 border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
       <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="grid size-7 shrink-0 place-items-center rounded bg-primary font-mono text-[10px] font-bold text-primary-foreground">
-            HS
-          </span>
-          <span className="truncate text-sm font-semibold">HighSignal</span>
+          <img
+            src={logoAsset.url}
+            alt="Event Hub SG"
+            className="h-7 w-auto shrink-0 rounded-md ring-1 ring-border"
+          />
           <span className="font-mono text-[10px] text-muted-foreground">LIVE</span>
         </div>
         <div className="flex items-center gap-1.5">
