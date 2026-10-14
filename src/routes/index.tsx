@@ -502,7 +502,6 @@ function Workspace() {
                   {view === "calendar"
                     ? "grouped by date"
                     : SORT_LABEL[sort].toLowerCase()}
-                  <SortSelect value={sort} onChange={setSort} />
                 </span>
                 <span className="shrink-0">j/k move · o RSVP</span>
               </div>
