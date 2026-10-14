@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/public/calendar/feed.ics")({
         const cacheKey = url.search;
         const headers = {
           "Content-Type": "text/calendar; charset=utf-8",
-          "Content-Disposition": 'inline; filename="highsignal-events.ics"',
+          "Content-Disposition": 'inline; filename="event-hub-sg-events.ics"',
           "Cache-Control": "no-cache, no-store, must-revalidate",
         };
         try {

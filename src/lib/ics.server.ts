@@ -50,11 +50,11 @@ function utc(d: string | Date): string {
   return new Date(d).toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
 }
 
-export function generateIcs(events: IcsEvent[], name = "HighSignal · Tech, AI & Finance"): string {
+export function generateIcs(events: IcsEvent[], name = "Event Hub SG · Tech, AI & Finance"): string {
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//HighSignal Events//EN",
+    "PRODID:-//Event Hub SG Events//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeText(name)}`,
