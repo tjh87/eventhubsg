@@ -442,7 +442,9 @@ function Workspace() {
             alt="Event Hub SG"
             className="size-8 shrink-0 rounded-md ring-1 ring-border"
           />
-          <span className="truncate text-[13px] font-semibold tracking-tight">Event Hub SG</span>
+          <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tracking-tight">
+            Event Hub SG
+          </span>
           <span className="font-mono text-[11px] text-muted-foreground">/ events</span>
           <LastScraped />
         </div>
@@ -2113,7 +2115,7 @@ function LastScraped() {
   const last = lastScrapeAt(rows);
   const next = nextRefreshMs(now);
   return (
-    <span className="shrink-0 truncate font-mono text-[11px] text-muted-foreground">
+    <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
       scraped {agoStr(now, last)}
       {next !== null ? ` · next ${fmtIn(next)}` : ""}
     </span>
