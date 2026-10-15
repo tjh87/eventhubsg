@@ -13,6 +13,7 @@
 - Calendar feed is /api/public/calendar/feed.ics, built by src/lib/ics.server.ts and always returns a valid calendar (falls back to last good/empty) — subscribed calendars must never break.
 
 - The interface uses separate mobile and desktop workspace compositions, with theme state applied via `data-theme`; this prevents resizable desktop panes from degrading the phone experience.
+- Main and fresh feeds share chronological event ordering; all fresh-entry controls open the same unfiltered fresh workspace, with badges rather than separate category groups to preserve global chronology.
 - Paper is the default theme for first-time visitors; preserve any explicit theme saved on their device.
 
 - Ingestion via pg_cron: Luma every 5h, Eventbrite+Meetup every 12h (01:30/13:30 UTC, offset from Luma) → /api/public/hooks/ingest, authenticated by a private scheduler_config token (or LOVABLE_CRON_SECRET); scrapes as SG — keeps listings fresh without exposing spend.

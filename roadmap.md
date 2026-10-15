@@ -1,3 +1,4 @@
 - [x] Tighten ticket inventory extraction to source-published figures only.
+- [x] Blend and resize the logo; make every new-event entry open the complete new/updated feed; enforce chronological ordering.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
 - [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).

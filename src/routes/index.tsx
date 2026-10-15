@@ -29,7 +29,6 @@ import {
   LogIn,
   ChevronDown,
   Sparkles,
-  ArrowUpDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -56,7 +55,7 @@ import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
-import logoMark from "@/assets/event-hub-sg-mark.png";
+import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
 
@@ -91,16 +90,6 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
   { id: "paper", label: "Paper", swatch: "bg-theme-paper" },
   { id: "cobalt", label: "Cobalt", swatch: "bg-theme-cobalt" },
 ];
-const SORTS = [
-  { id: "earliest", label: "Earliest first" },
-  { id: "latest", label: "Latest first" },
-  { id: "newest", label: "Newest added" },
-] as const;
-type SortId = (typeof SORTS)[number]["id"];
-const SORT_LABEL = Object.fromEntries(SORTS.map((s) => [s.id, s.label])) as Record<
-  SortId,
-  string
->;
 
 function Workspace() {
   const { data: events = [], isLoading } = useQuery({
@@ -119,17 +108,7 @@ function Workspace() {
   const searchRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const [freshOnly, setFreshOnly] = useState(false);
-  const [sort, setSort] = useState<SortId>("earliest");
-  const alerts = useNewEventAlerts(events, (ids) => {
-    if (ids.length > 1) {
-      setFreshOnly(true);
-      setView((v) => (v === "calendar" ? "list" : v));
-      if (isMobile) setMobileView("feed");
-      return;
-    }
-    if (ids[0]) setActiveId(ids[0]);
-    if (isMobile) setMobileView("detail");
-  });
+  const alerts = useNewEventAlerts(events, () => openFresh());
   const attendance = useAttendance();
   useEventReminders(
     events,
@@ -151,15 +130,6 @@ function Workspace() {
     document.documentElement.classList.toggle("dark", theme !== "paper");
     window.localStorage.setItem("highsignal-theme", theme);
   }, [theme]);
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem("highsignal-sort") as SortId | null;
-    if (saved && SORTS.some((item) => item.id === saved)) setSort(saved);
-  }, []);
-
-  useEffect(() => {
-    window.localStorage.setItem("highsignal-sort", sort);
-  }, [sort]);
 
   const branches: Branch[] = useMemo(() => {
     const count = (fn: (e: EventRow) => boolean) => events.filter(fn).length;
@@ -221,20 +191,19 @@ function Workspace() {
             .toLowerCase()
             .includes(q)),
     );
-    const sorted = [...rows];
-    if (sort === "latest") sorted.sort((a, b) => b.start_time.localeCompare(a.start_time));
-    else if (sort === "newest")
-      sorted.sort((a, b) => b.created_at.localeCompare(a.created_at));
-    else sorted.sort((a, b) => a.start_time.localeCompare(b.start_time));
-    return sorted;
-  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds, sort]);
+    return rows.sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
+  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds]);
 
-  const freshCount = useMemo(() => freshEvents(filtered, Infinity).length, [filtered]);
-  const openFresh = () => {
+  const freshCount = useMemo(() => freshEvents(events, Infinity).length, [events]);
+  function openFresh() {
     setFreshOnly(true);
-    setView((v) => (v === "calendar" ? "list" : v));
-    if (isMobile) setMobileView("feed");
-  };
+    setSelected(new Set());
+    setQuery("");
+    setWhen(EMPTY_WHEN);
+    setConfirmedOnly(false);
+    setView("list");
+    setMobileView("feed");
+  }
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0] ?? null;
   const clearCats = () =>
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("cat:"))));
@@ -315,8 +284,6 @@ function Workspace() {
                   onClearSources={clearSources}
                   confirmedOnly={confirmedOnly}
                   onConfirmedOnly={setConfirmedFilter}
-                  sort={sort}
-                  onSort={setSort}
                 />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span>
@@ -333,16 +300,13 @@ function Workspace() {
                   />
                 ) : (
                   <>
-                    <NewUpdatedStrip
-                      events={filtered}
-                      active={active}
-                      onSelect={pickEvent}
-                      onViewAll={() => setFreshOnly(true)}
-                      mobile
-                      attendance={attendance}
-                    />
+                    {freshCount > 0 && (
+                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh}>
+                        <Sparkles className="size-4" /> New &amp; updated · {freshCount} <ArrowUpRight className="size-3" />
+                      </Button>
+                    )}
                     <EventFeed
-                      events={withoutFresh(filtered)}
+                      events={filtered}
                       active={active}
                       isLoading={isLoading}
                       view="list"
@@ -435,12 +399,12 @@ function Workspace() {
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
-      <header className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(240px,420px)_minmax(0,1fr)] items-center gap-4 border-b border-border px-4">
+      <header className="grid h-14 shrink-0 grid-cols-[auto_minmax(100px,1fr)_auto] items-center gap-4 border-b border-border px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <img
             src={logoMark}
             alt="Event Hub SG"
-            className="size-8 shrink-0 rounded-md ring-1 ring-border"
+            className="h-10 w-12 shrink-0 object-contain"
           />
           <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tracking-tight">
             Event Hub SG
@@ -498,15 +462,13 @@ function Workspace() {
                 desktop
                 confirmedOnly={confirmedOnly}
                 onConfirmedOnly={setConfirmedFilter}
-                sort={sort}
-                onSort={setSort}
               />
               <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
                 <span className="flex min-w-0 items-center gap-2">
                   {filtered.length} events ·{" "}
                   {view === "calendar"
                     ? "grouped by date"
-                    : SORT_LABEL[sort].toLowerCase()}
+                    : "earliest first"}
                 </span>
                 <span className="shrink-0">j/k move · o RSVP</span>
               </div>
@@ -529,15 +491,13 @@ function Workspace() {
                   />
                 ) : (
                   <>
-                    <NewUpdatedStrip
-                      events={filtered}
-                      active={active}
-                      onSelect={pickEvent}
-                      onViewAll={() => setFreshOnly(true)}
-                      attendance={attendance}
-                    />
+                    {freshCount > 0 && (
+                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh}>
+                        <Sparkles className="size-4" /> New &amp; updated · {freshCount} <ArrowUpRight className="size-3" />
+                      </Button>
+                    )}
                     <EventFeed
-                      events={withoutFresh(filtered)}
+                      events={filtered}
                       active={active}
                       isLoading={isLoading}
                       view={view}
@@ -578,8 +538,10 @@ function FreshButton({
   compact?: boolean;
 }) {
   return (
-    <button
+    <Button
+      variant="ghost"
       onClick={onClick}
+      aria-label="New & updated events"
       title="New & updated events (last 48h)"
       className={cn(
         "relative flex h-8 items-center gap-1.5 rounded border px-2 font-mono text-[11px] uppercase transition-colors",
@@ -600,7 +562,7 @@ function FreshButton({
           {count}
         </span>
       )}
-    </button>
+    </Button>
   );
 }
 
@@ -675,7 +637,7 @@ function MobileHeader({
           <img
             src={logoMark}
             alt="Event Hub SG"
-            className="size-7 shrink-0 rounded-md ring-1 ring-border"
+            className="h-8 w-10 shrink-0 object-contain"
           />
           <span className="truncate text-sm font-semibold tracking-tight">Event Hub SG</span>
           <span className="font-mono text-[10px] text-muted-foreground">LIVE</span>
@@ -757,27 +719,6 @@ function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme)
   );
 }
 
-function SortSelect({ value, onChange }: { value: SortId; onChange: (v: SortId) => void }) {
-  return (
-    <label className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 font-mono text-[11px] text-muted-foreground">
-      <ArrowUpDown className="size-3" />
-      <span className="hidden sm:inline">Sort</span>
-      <select
-        aria-label="Sort events"
-        value={value}
-        onChange={(e) => onChange(e.target.value as SortId)}
-        className="cursor-pointer bg-transparent font-mono text-[11px] font-semibold uppercase text-foreground outline-none [&>option]:bg-background [&>option]:text-foreground"
-      >
-        {SORTS.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function QuickFilters({
   selected,
   onToggle,
@@ -787,8 +728,6 @@ function QuickFilters({
   desktop,
   confirmedOnly,
   onConfirmedOnly,
-  sort,
-  onSort,
 }: {
   selected: Set<string>;
   onToggle: (id: string) => void;
@@ -798,8 +737,6 @@ function QuickFilters({
   desktop?: boolean;
   confirmedOnly: boolean;
   onConfirmedOnly: (value: boolean) => void;
-  sort: SortId;
-  onSort: (value: SortId) => void;
 }) {
   const cats = ["AI", "Tech", "Finance"] as const;
   const sources = ["luma", "eventbrite", "meetup"] as const;
@@ -857,7 +794,6 @@ function QuickFilters({
         >
           <BookmarkCheck className="size-3" /> Confirmed
         </button>
-        <SortSelect value={sort} onChange={onSort} />
         {!desktop && onOpen && (
           <button
             onClick={onOpen}
@@ -1041,68 +977,8 @@ function freshEvents(events: EventRow[], limit = 12): { e: EventRow; kind: "new"
   return events
     .map((e) => ({ e, kind: freshKind(e, cutoff) }))
     .filter((x): x is { e: EventRow; kind: "new" | "updated" } => x.kind !== null)
-    .sort(
-      (a, b) =>
-        Date.parse(b.e.updated_at ?? b.e.created_at) -
-        Date.parse(a.e.updated_at ?? a.e.created_at),
-    )
+    .sort((a, b) => Date.parse(a.e.start_time) - Date.parse(b.e.start_time))
     .slice(0, limit);
-}
-
-/** Feed list minus whatever the New & updated strip already shows. */
-function withoutFresh(events: EventRow[]): EventRow[] {
-  const ids = new Set(freshEvents(events, 3).map((x) => x.e.id));
-  return events.filter((e) => !ids.has(e.id));
-}
-
-function NewUpdatedStrip({
-  events,
-  active,
-  onSelect,
-  onViewAll,
-  mobile,
-  attendance,
-}: {
-  events: EventRow[];
-  active: EventRow | null;
-  onSelect: (id: string) => void;
-  onViewAll: () => void;
-  mobile?: boolean;
-  attendance: AttendanceState;
-}) {
-  const fresh = freshEvents(events, 3);
-  const total = freshEvents(events, Infinity).length;
-  if (!fresh.length) return null;
-  return (
-    <section
-      className={cn(
-        "border-b border-border",
-        mobile ? "bg-secondary/30 px-3 py-3" : "mb-3 rounded border border-border bg-secondary/20 p-2",
-      )}
-    >
-      <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        <span>New &amp; updated · 48h</span>
-        <button onClick={onViewAll} className="rounded border border-border px-2 py-0.5 text-primary hover:bg-primary hover:text-primary-foreground">
-          View all {total} →
-        </button>
-      </div>
-      <div className={cn(mobile ? "space-y-1" : "space-y-2")}>
-        {fresh.map(({ e, kind }) => (
-          <EventCard
-            key={`fresh-${e.id}`}
-            e={e}
-            active={active?.id === e.id}
-            onClick={() => onSelect(e.id)}
-            mobile={mobile === true}
-            confirmed={attendance.confirmedIds.has(e.id)}
-            lumaRegistered={attendance.isLumaRegistered(e)}
-            onConfirm={() => attendance.toggle(e.id)}
-            fresh={kind}
-          />
-        ))}
-      </div>
-    </section>
-  );
 }
 
 /** Full page of every new, updated or merged event from the last 48h. */
@@ -1122,21 +998,18 @@ function FreshFeed({
   attendance: AttendanceState;
 }) {
   const fresh = freshEvents(events, Infinity);
-  const groups = [
-    { label: "New", items: fresh.filter((x) => x.kind === "new") },
-    { label: "Updated & merged", items: fresh.filter((x) => x.kind === "updated") },
-  ];
   return (
     <section className={cn(mobile && "px-3 py-3")}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <button
+        <Button
+          variant="outline"
           onClick={onExit}
           className="flex h-8 items-center gap-1 rounded border border-border px-2 font-mono text-[11px] uppercase hover:bg-secondary"
         >
           <ChevronLeft className="size-4" /> All events
-        </button>
+        </Button>
         <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-          New &amp; updated · 48h · {fresh.length}
+          New &amp; updated · 48h · {fresh.length} · earliest first
         </span>
       </div>
       {!fresh.length && (
@@ -1144,31 +1017,21 @@ function FreshFeed({
           Nothing new or updated in the last 48 hours.
         </p>
       )}
-      {groups.map(
-        (g) =>
-          g.items.length > 0 && (
-            <div key={g.label} className="mb-4">
-              <h2 className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {g.label} · {g.items.length}
-              </h2>
-              <div className={cn(mobile ? "space-y-1" : "space-y-2")}>
-                {g.items.map(({ e, kind }) => (
-                  <EventCard
-                    key={`all-fresh-${e.id}`}
-                    e={e}
-                    active={active?.id === e.id}
-                    onClick={() => onSelect(e.id)}
-                    mobile={mobile === true}
-                    confirmed={attendance.confirmedIds.has(e.id)}
-                    lumaRegistered={attendance.isLumaRegistered(e)}
-                    onConfirm={() => attendance.toggle(e.id)}
-                    fresh={kind}
-                  />
-                ))}
-              </div>
-            </div>
-          ),
-      )}
+      <div className={cn(mobile ? "space-y-1" : "space-y-2")}>
+        {fresh.map(({ e, kind }) => (
+          <EventCard
+            key={`all-fresh-${e.id}`}
+            e={e}
+            active={active?.id === e.id}
+            onClick={() => onSelect(e.id)}
+            mobile={mobile === true}
+            confirmed={attendance.confirmedIds.has(e.id)}
+            lumaRegistered={attendance.isLumaRegistered(e)}
+            onConfirm={() => attendance.toggle(e.id)}
+            fresh={kind}
+          />
+        ))}
+      </div>
     </section>
   );
 }
