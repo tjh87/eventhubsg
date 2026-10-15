@@ -435,7 +435,7 @@ function Workspace() {
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
-      <header className="grid h-14 shrink-0 grid-cols-[auto_minmax(0,420px)_auto] items-center gap-4 border-b border-border px-4">
+      <header className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(240px,420px)_minmax(0,1fr)] items-center gap-4 border-b border-border px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <img
             src={logoMark}
