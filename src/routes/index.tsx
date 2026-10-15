@@ -56,7 +56,7 @@ import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
-import logoAsset from "@/assets/event-hub-sg.png.asset.json";
+import logoMark from "@/assets/event-hub-sg-mark.png";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
 
@@ -438,11 +438,14 @@ function Workspace() {
       <header className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(240px,420px)_minmax(0,1fr)] items-center gap-4 border-b border-border px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <img
-            src={logoAsset.url}
+            src={logoMark}
             alt="Event Hub SG"
-            className="h-8 w-auto shrink-0 rounded-md ring-1 ring-border"
+            className="size-8 shrink-0 rounded-md ring-1 ring-border"
           />
-          <span className="font-mono text-[11px] text-muted-foreground">/ events</span>
+          <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tracking-tight">
+            Event Hub SG
+          </span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-muted-foreground">/ events</span>
           <LastScraped />
         </div>
         <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
@@ -670,10 +673,11 @@ function MobileHeader({
       <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <img
-            src={logoAsset.url}
+            src={logoMark}
             alt="Event Hub SG"
-            className="h-7 w-auto shrink-0 rounded-md ring-1 ring-border"
+            className="size-7 shrink-0 rounded-md ring-1 ring-border"
           />
+          <span className="truncate text-sm font-semibold tracking-tight">Event Hub SG</span>
           <span className="font-mono text-[10px] text-muted-foreground">LIVE</span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -2111,7 +2115,7 @@ function LastScraped() {
   const last = lastScrapeAt(rows);
   const next = nextRefreshMs(now);
   return (
-    <span className="shrink-0 truncate font-mono text-[11px] text-muted-foreground">
+    <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
       scraped {agoStr(now, last)}
       {next !== null ? ` · next ${fmtIn(next)}` : ""}
     </span>
