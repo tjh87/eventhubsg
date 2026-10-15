@@ -56,7 +56,6 @@ import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
-import logoLockup from "@/assets/event-hub-sg-lockup.png";
 import logoMark from "@/assets/event-hub-sg-mark.png";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
@@ -439,10 +438,11 @@ function Workspace() {
       <header className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_minmax(240px,420px)_minmax(0,1fr)] items-center gap-4 border-b border-border px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <img
-            src={logoLockup}
+            src={logoMark}
             alt="Event Hub SG"
-            className="h-11 w-auto shrink-0 rounded-md ring-1 ring-border"
+            className="size-8 shrink-0 rounded-md ring-1 ring-border"
           />
+          <span className="truncate text-[13px] font-semibold tracking-tight">Event Hub SG</span>
           <span className="font-mono text-[11px] text-muted-foreground">/ events</span>
           <LastScraped />
         </div>
@@ -673,8 +673,9 @@ function MobileHeader({
           <img
             src={logoMark}
             alt="Event Hub SG"
-            className="size-8 shrink-0 rounded-md ring-1 ring-border"
+            className="size-7 shrink-0 rounded-md ring-1 ring-border"
           />
+          <span className="truncate text-sm font-semibold tracking-tight">Event Hub SG</span>
           <span className="font-mono text-[10px] text-muted-foreground">LIVE</span>
         </div>
         <div className="flex items-center gap-1.5">
