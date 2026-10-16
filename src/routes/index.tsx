@@ -399,21 +399,23 @@ function Workspace() {
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
-      <header className="grid h-14 shrink-0 grid-cols-[auto_minmax(100px,1fr)_auto] items-center gap-4 border-b border-border px-4">
+      <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
         <div className="flex min-w-0 items-center gap-2.5">
           <img
             src={logoMark}
             alt="Event Hub SG"
-            className="h-10 w-12 shrink-0 object-contain"
+            className="h-9 w-11 shrink-0 object-contain xl:h-10 xl:w-12"
           />
           <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tracking-tight">
             Event Hub SG
           </span>
-          <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-muted-foreground">/ events</span>
-          <LastScraped />
+          <span className="hidden shrink-0 whitespace-nowrap font-mono text-[11px] text-muted-foreground xl:inline">/ events</span>
+          <span className="hidden min-w-0 min-[900px]:block"><LastScraped /></span>
         </div>
-        <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
-        <div className="flex justify-end gap-1">
+        <div className="col-span-2 min-w-0 xl:col-span-1">
+          <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
+        </div>
+        <div className="flex shrink-0 flex-wrap justify-end gap-1">
           <div className="flex items-center rounded border border-border bg-secondary/40 p-0.5">
             <IconBtn label="List view" onClick={() => setView("list")}>
               <LayoutList className={cn("size-4", view === "list" && "text-primary")} />
@@ -640,9 +642,9 @@ function MobileHeader({
             className="h-8 w-10 shrink-0 object-contain"
           />
           <span className="truncate text-sm font-semibold tracking-tight">Event Hub SG</span>
-          <span className="font-mono text-[10px] text-muted-foreground">LIVE</span>
+          <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground min-[380px]:inline">LIVE</span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} compact />
