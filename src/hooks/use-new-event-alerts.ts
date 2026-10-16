@@ -40,15 +40,9 @@ export function useNewEventAlerts(events: EventRow[], onOpen: (ids: string[]) =>
       JSON.stringify([...seen, ...fresh.map((e) => e.id)].slice(-2000)),
     );
     setNewIds((cur) => new Set([...cur, ...fresh.map((e) => e.id)]));
-    const first = fresh[0];
-    if (!first) return;
     const title =
       fresh.length === 1 ? "New Singapore event" : `${fresh.length} new Singapore events`;
-    toast(title, {
-      description: first.title,
-      action: { label: "View", onClick: () => openRef.current(fresh.map((e) => e.id)) },
-      duration: 10000,
-    });
+    // No transient in-app pop-up: the permanent "New" header button carries the count badge.
     if (
       window.localStorage.getItem(ALERTS_KEY) === "on" &&
       "Notification" in window &&
