@@ -87,5 +87,8 @@ export function useNewEventAlerts(events: EventRow[], onOpen: (ids: string[]) =>
     toast("Alerts on", { description: "You'll be notified when a new Singapore event is added." });
   };
 
-  return { enabled, toggle, newIds };
+  /** Clears the unseen-new set once the user opens the New & updated page. */
+  const acknowledge = () => setNewIds(new Set());
+
+  return { enabled, toggle, newIds, acknowledge };
 }
