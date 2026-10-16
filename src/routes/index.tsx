@@ -195,7 +195,12 @@ function Workspace() {
   }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds]);
 
   const freshCount = useMemo(() => freshEvents(events, Infinity).length, [events]);
+  const unseenCount = useMemo(
+    () => events.reduce((n, e) => n + (alerts.newIds.has(e.id) ? 1 : 0), 0),
+    [events, alerts.newIds],
+  );
   function openFresh() {
+    alerts.acknowledge();
     setFreshOnly(true);
     setSelected(new Set());
     setQuery("");
