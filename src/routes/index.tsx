@@ -195,7 +195,12 @@ function Workspace() {
   }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds]);
 
   const freshCount = useMemo(() => freshEvents(events, Infinity).length, [events]);
+  const unseenCount = useMemo(
+    () => events.reduce((n, e) => n + (alerts.newIds.has(e.id) ? 1 : 0), 0),
+    [events, alerts.newIds],
+  );
   function openFresh() {
+    alerts.acknowledge();
     setFreshOnly(true);
     setSelected(new Set());
     setQuery("");
@@ -268,7 +273,7 @@ function Workspace() {
           setTheme={setTheme}
           alerts={alerts}
           attendance={attendance}
-          freshCount={freshCount}
+          freshCount={unseenCount}
           freshActive={freshOnly}
           onFresh={openFresh}
         />
@@ -427,7 +432,7 @@ function Workspace() {
               <CalendarDays className={cn("size-4", view === "calendar" && "text-primary")} />
             </IconBtn>
           </div>
-          <FreshButton count={freshCount} active={freshOnly} onClick={openFresh} />
+          <FreshButton count={unseenCount} active={freshOnly} onClick={openFresh} />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} />
           <ThemeMenu theme={theme} setTheme={setTheme} />

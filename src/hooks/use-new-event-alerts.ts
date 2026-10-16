@@ -40,15 +40,9 @@ export function useNewEventAlerts(events: EventRow[], onOpen: (ids: string[]) =>
       JSON.stringify([...seen, ...fresh.map((e) => e.id)].slice(-2000)),
     );
     setNewIds((cur) => new Set([...cur, ...fresh.map((e) => e.id)]));
-    const first = fresh[0];
-    if (!first) return;
     const title =
       fresh.length === 1 ? "New Singapore event" : `${fresh.length} new Singapore events`;
-    toast(title, {
-      description: first.title,
-      action: { label: "View", onClick: () => openRef.current(fresh.map((e) => e.id)) },
-      duration: 10000,
-    });
+    // No transient in-app pop-up: the permanent "New" header button carries the count badge.
     if (
       window.localStorage.getItem(ALERTS_KEY) === "on" &&
       "Notification" in window &&
@@ -93,5 +87,8 @@ export function useNewEventAlerts(events: EventRow[], onOpen: (ids: string[]) =>
     toast("Alerts on", { description: "You'll be notified when a new Singapore event is added." });
   };
 
-  return { enabled, toggle, newIds };
+  /** Clears the unseen-new set once the user opens the New & updated page. */
+  const acknowledge = () => setNewIds(new Set());
+
+  return { enabled, toggle, newIds, acknowledge };
 }
