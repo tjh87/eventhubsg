@@ -2,5 +2,7 @@
 - [x] Blend and resize the logo; make every new-event entry open the complete new/updated feed; enforce chronological ordering.
 - [x] Tidy narrow-screen header layout while keeping the globe clear.
 - [x] Preserve update timestamps on unchanged scrapes and repeated merges; test actual change detection.
+- [ ] Add eight-panel analytics with chart modes, time windows, density, maximization and event drilldowns.
+- [ ] Verify analytics calculations and desktop/mobile interactions; exclude concluded events from upcoming feed.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
 - [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).
