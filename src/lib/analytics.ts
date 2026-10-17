@@ -1,0 +1,113 @@
+import { queryOptions } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { dedupeEvents, type EventRow } from "./events";
+
+export type TimeWindow = "all" | "upcoming" | "past" | "7d" | "14d" | "30d";
+export type ChartType = "bar_v" | "bar_h" | "pie" | "donut" | "line" | "table";
+export type PanelId = "source_platforms" | "domain_breakdown" | "time_slots" | "peak_days" | "ticket_access" | "top_venues" | "crowd_tiers" | "weekly_momentum";
+export interface DataPoint { id: string; label: string; value: number; secondaryValue: number; percentage: number; color: string; eventIds: string[]; }
+export interface PanelConfig { id: PanelId; title: string; chartType: ChartType; availableTypes: ChartType[]; }
+export const PANELS: PanelConfig[] = [
+  { id: "source_platforms", title: "Ingestion platforms", chartType: "donut", availableTypes: ["donut", "pie", "bar_h", "bar_v", "table"] },
+  { id: "domain_breakdown", title: "Tech domain categories", chartType: "donut", availableTypes: ["donut", "pie", "bar_h", "bar_v", "table"] },
+  { id: "time_slots", title: "Networking windows", chartType: "bar_h", availableTypes: ["bar_h", "bar_v", "donut", "table"] },
+  { id: "peak_days", title: "Day of week velocity", chartType: "bar_v", availableTypes: ["bar_v", "bar_h", "line", "table"] },
+  { id: "ticket_access", title: "Access & ticket dynamics", chartType: "donut", availableTypes: ["donut", "pie", "bar_h", "table"] },
+  { id: "top_venues", title: "Top Singapore venues", chartType: "bar_h", availableTypes: ["bar_h", "bar_v", "table"] },
+  { id: "crowd_tiers", title: "Audience scale tiers", chartType: "bar_v", availableTypes: ["bar_v", "bar_h", "donut", "table"] },
+  { id: "weekly_momentum", title: "Upcoming calendar momentum", chartType: "line", availableTypes: ["line", "bar_v", "table"] },
+];
+
+/** Read the complete retained archive, not the upcoming feed's capped subset. */
+export const analyticsQuery = queryOptions({
+  queryKey: ["analytics", "Singapore"],
+  staleTime: 60_000,
+  queryFn: async () => {
+    const rows: EventRow[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase.from("events").select("*").eq("city", "Singapore")
+        .order("id").range(offset, offset + 999);
+      if (error) throw error;
+      rows.push(...(data ?? []) as unknown as EventRow[]);
+      if (!data || data.length < 1000) break;
+    }
+    return dedupeEvents(rows);
+  },
+});
+
+export function eventEndMs(e: Pick<EventRow, "start_time" | "end_time">): number {
+  const start = Date.parse(e.start_time);
+  const end = e.end_time ? Date.parse(e.end_time) : NaN;
+  return Number.isFinite(end) ? end : start + 2.5 * 3600_000;
+}
+export function isActiveEvent(e: Pick<EventRow, "start_time" | "end_time">, now: number): boolean {
+  return Number.isFinite(Date.parse(e.start_time)) && eventEndMs(e) > now;
+}
+export function filterTimeWindow(events: EventRow[], window: TimeWindow, now: number): EventRow[] {
+  return events.filter((e) => {
+    const start = Date.parse(e.start_time);
+    if (!Number.isFinite(start)) return false;
+    if (window === "all") return true;
+    if (window === "upcoming") return isActiveEvent(e, now);
+    if (window === "past") return !isActiveEvent(e, now);
+    return start >= now && start <= now + Number.parseInt(window) * 86400_000;
+  });
+}
+function singaporeDate(iso: string): Date { return new Date(Date.parse(iso) + 8 * 3600_000); }
+export function timeSlot(iso: string): string {
+  const d = singaporeDate(iso);
+  const minutes = d.getUTCHours() * 60 + d.getUTCMinutes();
+  if (minutes < 480) return "early";
+  if (minutes < 720) return "morning";
+  if (minutes < 1020) return "afternoon";
+  if (minutes < 1230) return "evening";
+  return "night";
+}
+export function crowdTier(count: number | null | undefined): string {
+  if (count == null || !Number.isFinite(count) || count < 0) return "unknown";
+  return count >= 200 ? "mega" : count >= 100 ? "large" : count >= 50 ? "medium" : "intimate";
+}
+export function ticketAccess(e: Pick<EventRow, "ticket_price" | "is_approval_required">): string {
+  const price = e.ticket_price?.trim().toLowerCase() ?? "";
+  const amounts = price.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  if (amounts.some((n) => n > 0)) return "paid";
+  const free = /\bfree\b/.test(price) || (amounts.length > 0 && amounts.every((n) => n === 0));
+  if (e.is_approval_required) return free ? "approval" : "approval_unknown";
+  return free ? "free" : "unknown";
+}
+const COLORS = ["var(--analytics-tech)", "var(--analytics-ai)", "var(--analytics-finance)", "var(--analytics-eventbrite)", "var(--analytics-luma)", "var(--analytics-meetup)", "var(--muted-foreground)"];
+type Bucket = { id: string; label: string; color?: string };
+function group(events: EventRow[], buckets: Bucket[], key: (e: EventRow) => string): DataPoint[] {
+  const total = events.length;
+  return buckets.map((bucket, i) => {
+    const matches = events.filter((e) => key(e) === bucket.id);
+    return { ...bucket, value: matches.length, secondaryValue: matches.reduce((n, e) => n + Math.max(0, e.rsvp_count || 0), 0),
+      percentage: total ? matches.length / total * 100 : 0, color: bucket.color ?? COLORS[i % COLORS.length] ?? "var(--primary)", eventIds: matches.map((e) => e.id) };
+  });
+}
+export function analyticsPanels(events: EventRow[], now: number): Record<PanelId, DataPoint[]> {
+  const venues = new Map<string, number>();
+  for (const e of events) { const v = e.venue_name?.trim() || "Venue unannounced"; venues.set(v, (venues.get(v) ?? 0) + 1); }
+  const venueBuckets = [...venues].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6).map(([v]) => ({ id: v, label: v }));
+  const date = singaporeDate(new Date(now).toISOString());
+  const monday = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  const momentumEvents = events.filter((e) => Date.parse(e.start_time) >= now);
+  return {
+    source_platforms: group(events, [
+      { id: "luma", label: "Luma", color: "var(--analytics-luma)" },
+      { id: "meetup", label: "Meetup", color: "var(--analytics-meetup)" },
+      { id: "eventbrite", label: "Eventbrite", color: "var(--analytics-eventbrite)" },
+    ], (e) => e.primary_source),
+    domain_breakdown: group(events, [
+      { id: "AI", label: "AI / Machine Learning", color: "var(--analytics-ai)" },
+      { id: "Tech", label: "Tech / Engineering", color: "var(--analytics-tech)" },
+      { id: "Finance", label: "Finance / Fintech", color: "var(--analytics-finance)" },
+    ], (e) => e.category),
+    time_slots: group(events, [{ id: "morning", label: "Morning · 08–12" }, { id: "afternoon", label: "Afternoon · 12–17" }, { id: "evening", label: "Evening · 17–20:30" }, { id: "night", label: "Night · 20:30–24" }, { id: "early", label: "Early · 00–08" }], (e) => timeSlot(e.start_time)),
+    peak_days: group(events, ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((label, i) => ({ id: String(i), label })), (e) => String((singaporeDate(e.start_time).getUTCDay() + 6) % 7)),
+    ticket_access: group(events, [{ id: "free", label: "Free open RSVP" }, { id: "approval", label: "Free · host approval" }, { id: "paid", label: "Paid / ticketed" }, { id: "approval_unknown", label: "Approval · price unknown" }, { id: "unknown", label: "Price unannounced" }], ticketAccess),
+    top_venues: group(events, venueBuckets, (e) => e.venue_name?.trim() || "Venue unannounced"),
+    crowd_tiers: group(events, [{ id: "intimate", label: "Intimate · <50" }, { id: "medium", label: "Medium · 50–99" }, { id: "large", label: "Large · 100–199" }, { id: "mega", label: "Mega · 200+" }, { id: "unknown", label: "Not reported" }], (e) => crowdTier(e.rsvp_count)),
+    weekly_momentum: group(momentumEvents, ["This week", "Next week", "Week 3", "Week 4+"].map((label, i) => ({ id: String(i), label })), (e) => String(Math.min(3, Math.floor((singaporeDate(e.start_time).getTime() - monday) / (7 * 86400_000))))),
+  };
+}
