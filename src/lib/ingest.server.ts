@@ -1,4 +1,6 @@
 import { classifyBatch, type AiUsage, type RawEvent } from "./classify.server";
+import { eventUpdate, hasEventChanges } from "./event-changes";
+import type { Tables } from "@/integrations/supabase/types";
 
 type Platform = "luma" | "eventbrite" | "meetup";
 
@@ -254,7 +256,7 @@ export async function backfillCovers(): Promise<number> {
   for (const row of data ?? []) {
     const img = await fetchCover(row.source_url);
     if (img) {
-      await supabaseAdmin.from("events").update({ image_url: img }).eq("id", row.id);
+      await supabaseAdmin.from("events").update({ image_url: img, updated_at: new Date().toISOString() }).eq("id", row.id);
       n++;
     }
   }
@@ -412,13 +414,7 @@ export function similarity(a: string, b: string) {
 
 const WINDOW = 90 * 60_000;
 
-type Existing = {
-  id: string;
-  normalized_title: string;
-  start_time: string;
-  additional_links: Record<string, string>;
-  source_url: string;
-};
+type Existing = Tables<"events">;
 
 export async function runIngestion(input: { platforms: Platform[]; city?: string }) {
   // App is Singapore-only: ignore any other requested city.
@@ -460,7 +456,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
       const from = new Date(Date.now() - 86400_000).toISOString();
       const { data: existingRows } = await supabaseAdmin
         .from("events")
-        .select("id,normalized_title,start_time,additional_links,source_url")
+        .select("*")
         .gte("start_time", from);
       const existing = (existingRows ?? []) as Existing[];
 
@@ -481,13 +477,14 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
                 similarity(x.normalized_title, norm) > 0.82),
           );
           if (dup && dup.source_url !== e.source_url) {
-            const links = { ...(dup.additional_links ?? {}), [platform]: e.source_url };
-            await supabaseAdmin
-              .from("events")
-              .update({ additional_links: links, updated_at: new Date().toISOString() })
-              .eq("id", dup.id);
-            dup.additional_links = links;
-            merged++;
+            const links = { ...((dup.additional_links as Record<string, string>) ?? {}), [platform]: e.source_url };
+            const update = eventUpdate(dup, { additional_links: links }, new Date().toISOString());
+            if (update) {
+              const { error } = await supabaseAdmin.from("events").update(update).eq("id", dup.id);
+              if (error) throw error;
+              Object.assign(dup, update);
+              merged++;
+            }
             continue;
           }
           const aiFields = {
@@ -517,25 +514,24 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             tickets_sold: e.tickets_sold ?? null,
             tickets_remaining: e.tickets_remaining ?? null,
             rsvp_count: e.rsvp_count ?? 0,
-            updated_at: new Date().toISOString(),
           };
-          // Keyword-fallback results must never overwrite an existing event's AI summary/why-go/category.
-          const { data: up } =
-            heuristic && dup
-              ? await supabaseAdmin.from("events").update(baseRow).eq("id", dup.id).select("id").single()
-              : await supabaseAdmin
-                  .from("events")
-                  .upsert({ ...baseRow, ...aiFields }, { onConflict: "source_url" })
-                  .select("id")
-                  .single();
-          if (up)
-            existing.push({
-              id: up.id,
-              normalized_title: norm,
-              start_time: e.start_time,
-              additional_links: {},
-              source_url: e.source_url,
-            });
+          // Retain AI copy on unchanged source data: regenerated wording is not a source update.
+          // Keyword fallback must also never replace existing AI enrichment.
+          const candidate = dup && (heuristic || (!hasEventChanges(dup, baseRow) && dup.summary))
+            ? baseRow : { ...baseRow, ...aiFields };
+          const now = new Date().toISOString();
+          const update = dup ? eventUpdate(dup, candidate, now) : null;
+          if (dup && !update) { kept++; continue; }
+          const { data: up, error } = dup && update
+            ? await supabaseAdmin.from("events").update(update).eq("id", dup.id).select("*").single()
+            : await supabaseAdmin.from("events")
+                .upsert({ ...baseRow, ...aiFields, updated_at: now }, { onConflict: "source_url" })
+                .select("*").single();
+          if (error) throw error;
+          if (up) {
+            if (dup) Object.assign(dup, up);
+            else existing.push(up);
+          }
           kept++;
         }
       }
@@ -617,11 +613,12 @@ export async function mergeDuplicates(): Promise<number> {
     };
     if (r.primary_source !== k.primary_source) links[r.primary_source] = r.source_url;
     delete links[k.primary_source];
-    await supabaseAdmin
-      .from("events")
-      .update({ additional_links: links, image_url: k.image_url ?? r.image_url, updated_at: new Date().toISOString() })
-      .eq("id", k.id);
-    k.additional_links = links;
+    const update = eventUpdate(k, { additional_links: links, image_url: k.image_url ?? r.image_url }, new Date().toISOString());
+    if (update) {
+      const { error } = await supabaseAdmin.from("events").update(update).eq("id", k.id);
+      if (error) throw error;
+      Object.assign(k, update);
+    }
     // Move attendance to the kept event; drop rows that would duplicate an existing one.
     const { data: att } = await supabaseAdmin.from("event_attendance").select("id,user_id").eq("event_id", r.id);
     for (const a of att ?? []) {
