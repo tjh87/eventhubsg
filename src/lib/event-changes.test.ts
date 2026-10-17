@@ -1,3 +1,4 @@
+/// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
 import { eventUpdate, hasEventChanges } from "./event-changes";
 
