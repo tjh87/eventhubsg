@@ -1815,9 +1815,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     </section>
   );
 }
-function Metric({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
+function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className={cn("bg-card px-2 py-2", wide && "col-span-2")}>
+    <div className="bg-card px-2 py-2">
       <div className="text-[9px] uppercase text-muted-foreground">{label}</div>
       <div className="truncate text-[12px]">{value}</div>
     </div>
