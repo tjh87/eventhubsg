@@ -15,7 +15,7 @@ export function AnalyticsChart({ data, type, onSelect, selected }: {
   </table></div>;
   if (type === "bar_h") return <div className="flex min-h-56 flex-col justify-center gap-3">{data.map((p) => <Button key={p.id} variant={selected === p.id ? "secondary" : "ghost"} className="h-auto w-full flex-col items-stretch gap-1 px-1 py-1" onClick={() => onSelect(p)} title={`${p.value} events · ${p.percentage.toFixed(1)}% · ${p.secondaryValue} RSVPs`}>
     <span className="flex justify-between gap-2 text-xs"><span className="truncate">{p.label}</span><span className="shrink-0 font-mono">{p.value} <span className="text-muted-foreground">/ {p.percentage.toFixed(0)}%</span></span></span>
-    <svg viewBox="0 0 300 8" className="h-2 w-full" preserveAspectRatio="none" aria-hidden="true"><rect width="300" height="8" rx="2" fill="var(--secondary)"/><rect width={300 * p.value / maximum} height="8" rx="2" fill={p.color}/></svg>
+    <svg viewBox="0 0 300 8" className="h-2! w-full!" preserveAspectRatio="none" aria-hidden="true"><rect width="300" height="8" rx="2" fill="var(--secondary)"/><rect width={300 * p.value / maximum} height="8" rx="2" fill={p.color}/></svg>
   </Button>)}</div>;
   if (type === "donut" || type === "pie") {
     let accumulated = 0;
