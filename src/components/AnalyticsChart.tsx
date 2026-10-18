@@ -32,7 +32,7 @@ export function AnalyticsChart({ data, type, onSelect, selected }: {
         })}
         {type === "donut" && <><text x="70" y="70" textAnchor="middle" fill="var(--foreground)" fontSize="24" fontFamily="var(--font-mono)">{total}</text><text x="70" y="88" textAnchor="middle" fill="var(--muted-foreground)" fontSize="9">EVENTS</text></>}
       </svg>
-      <div className="w-full min-w-0">{data.map((p) => <Button key={p.id} onClick={() => onSelect(p)} variant={selected === p.id ? "secondary" : "ghost"} className="h-auto w-full justify-between gap-2 px-1 py-2 text-xs">
+      <div className="w-full min-w-0">{data.map((p) => <Button key={p.id} onClick={() => onSelect(p)} variant={selected === p.id ? "secondary" : "ghost"} className="h-auto w-full justify-between gap-2 px-1 py-0.5 text-xs">
         <span className="flex min-w-0 items-center gap-2"><svg width="8" height="8" className="shrink-0" aria-hidden="true"><circle cx="4" cy="4" r="4" fill={p.color}/></svg><span className="truncate">{p.label}</span></span>
         <span className="shrink-0 text-right font-mono">{p.value}<span className="block text-[9px] text-muted-foreground">{p.secondaryValue.toLocaleString()} RSVPs</span></span>
       </Button>)}</div>
@@ -40,7 +40,7 @@ export function AnalyticsChart({ data, type, onSelect, selected }: {
   }
   const spacing = 300 / Math.max(data.length, 1);
   const points = data.map((p, i) => ({ x: (i + .5) * spacing, y: 150 - p.value / maximum * 120, p }));
-  return <div className="min-h-56"><svg viewBox="0 0 300 180" className="h-48 w-full" aria-label="Event frequency chart">
+  return <div className="min-h-40"><svg viewBox="0 0 300 180" className="h-40 w-full" aria-label="Event frequency chart">
     {[30, 70, 110, 150].map((y) => <line key={y} x1="0" y1={y} x2="300" y2={y} stroke="var(--border)" strokeDasharray="3 4"/>)}
     {type === "line" && <><polygon points={`${points[0]?.x ?? 0},150 ${points.map(({ x, y }) => `${x},${y}`).join(" ")} ${points.at(-1)?.x ?? 300},150`} fill="var(--analytics-tech)" opacity=".12"/><polyline points={points.map(({ x, y }) => `${x},${y}`).join(" ")} fill="none" stroke="var(--analytics-tech)" strokeWidth="2"/></>}
     {points.map(({ x, y, p }) => <g key={p.id} {...action(p)} className="cursor-pointer outline-none hover:opacity-70 focus:opacity-60">
