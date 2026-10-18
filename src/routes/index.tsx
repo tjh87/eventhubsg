@@ -1699,7 +1699,8 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
         {e.title}
       </h2>
       <p className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">
-        {d.fullDay} {d.date} · <TimeRange start={e.start_time} end={e.end_time} /> · {e.ticket_price ?? "—"}
+        {d.fullDay} {d.date} · <TimeRange start={e.start_time} end={e.end_time} />
+        {e.ticket_price ? <> · {e.ticket_price}</> : null}
       </p>
       <div className="mt-3">
         <TicketAvailability e={e} />
@@ -1757,7 +1758,10 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
       )}
       <Section title="Host">
         <div className="grid grid-cols-3 gap-px overflow-hidden rounded border border-border bg-border font-mono">
-          <Metric label="Host" value={e.host_name ?? "—"} wide />
+          <div className="col-span-3 bg-card px-2 py-2">
+            <div className="text-[9px] uppercase text-muted-foreground">Host</div>
+            <div className="text-[12px]">{e.host_name ?? "—"}</div>
+          </div>
           <Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} />
           <Metric label="Events" value={e.host_event_count?.toString() ?? "—"} />
           <Metric label="Going" value={e.rsvp_count.toString()} />
