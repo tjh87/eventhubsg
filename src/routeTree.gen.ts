@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as EventsIdRouteImport } from './routes/events.$id'
 import { Route as ApiPublicCalendarConfirmedDoticsRouteImport } from './routes/api/public/calendar/confirmed[.]ics'
 import { Route as ApiPublicCalendarFeedDoticsRouteImport } from './routes/api/public/calendar/feed[.]ics'
@@ -18,6 +19,11 @@ import { Route as ApiPublicHooksIngestRouteImport } from './routes/api/public/ho
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnalyticsRoute = AnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventsIdRoute = EventsIdRouteImport.update({
@@ -45,6 +51,7 @@ const ApiPublicHooksIngestRoute = ApiPublicHooksIngestRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/analytics': typeof AnalyticsRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
@@ -52,6 +59,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/analytics': typeof AnalyticsRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
@@ -60,6 +68,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/analytics': typeof AnalyticsRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
@@ -69,6 +78,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/analytics'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
@@ -76,6 +86,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/analytics'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
@@ -83,6 +94,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/analytics'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
@@ -91,6 +103,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AnalyticsRoute: typeof AnalyticsRoute
   EventsIdRoute: typeof EventsIdRoute
   ApiPublicCalendarConfirmedDoticsRoute: typeof ApiPublicCalendarConfirmedDoticsRoute
   ApiPublicCalendarFeedDoticsRoute: typeof ApiPublicCalendarFeedDoticsRoute
@@ -104,6 +117,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analytics': {
+      id: '/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/events/$id': {
@@ -139,6 +159,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AnalyticsRoute: AnalyticsRoute,
   EventsIdRoute: EventsIdRoute,
   ApiPublicCalendarConfirmedDoticsRoute: ApiPublicCalendarConfirmedDoticsRoute,
   ApiPublicCalendarFeedDoticsRoute: ApiPublicCalendarFeedDoticsRoute,
