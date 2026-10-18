@@ -1756,6 +1756,11 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
           <p className="text-[13px] leading-relaxed text-muted-foreground">{e.summary}</p>
         </Section>
       )}
+      {e.description && (
+        <Section title="Description">
+          <p className="whitespace-pre-line text-[13px] leading-relaxed text-muted-foreground">{e.description}</p>
+        </Section>
+      )}
       <Section title="Host">
         <div className="grid grid-cols-3 gap-px overflow-hidden rounded border border-border bg-border font-mono">
           <div className="col-span-3 bg-card px-2 py-2">
