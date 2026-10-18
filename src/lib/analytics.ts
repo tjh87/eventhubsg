@@ -1,6 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { dedupeEvents, type EventRow } from "./events";
+import type { EventRow } from "./events";
 
 export type TimeWindow = "all" | "upcoming" | "past" | "7d" | "14d" | "30d";
 export type ChartType = "bar_v" | "bar_h" | "pie" | "donut" | "line" | "table";
@@ -17,23 +15,6 @@ export const PANELS: PanelConfig[] = [
   { id: "crowd_tiers", title: "Audience scale tiers", chartType: "bar_v", availableTypes: ["bar_v", "bar_h", "donut", "table"] },
   { id: "weekly_momentum", title: "Upcoming calendar momentum", chartType: "line", availableTypes: ["line", "bar_v", "table"] },
 ];
-
-/** Read the complete retained archive, not the upcoming feed's capped subset. */
-export const analyticsQuery = queryOptions({
-  queryKey: ["analytics", "Singapore"],
-  staleTime: 60_000,
-  queryFn: async () => {
-    const rows: EventRow[] = [];
-    for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await supabase.from("events").select("*").eq("city", "Singapore")
-        .order("id").range(offset, offset + 999);
-      if (error) throw error;
-      rows.push(...(data ?? []) as unknown as EventRow[]);
-      if (!data || data.length < 1000) break;
-    }
-    return dedupeEvents(rows);
-  },
-});
 
 export function eventEndMs(e: Pick<EventRow, "start_time" | "end_time">): number {
   const start = Date.parse(e.start_time);

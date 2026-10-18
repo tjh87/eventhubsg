@@ -56,6 +56,8 @@ import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
+import { isActiveEvent } from "@/lib/analytics";
+import { BarChart3 } from "lucide-react";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
 
@@ -92,6 +94,7 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
 ];
 
 function Workspace() {
+  const workspaceNow = useNow();
   const { data: events = [], isLoading } = useQuery({
     ...eventsQuery,
     refetchInterval: 3 * 60_000,
@@ -179,6 +182,7 @@ function Workspace() {
     const q = query.trim().toLowerCase();
     const rows = events.filter(
       (e) =>
+        isActiveEvent(e, workspaceNow) &&
         (!confirmedOnly || attendance.confirmedIds.has(e.id)) &&
         (!cats.length || cats.includes(e.category)) &&
         (!cities.length || cities.includes(e.city)) &&
@@ -192,7 +196,7 @@ function Workspace() {
             .includes(q)),
     );
     return rows.sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
-  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds]);
+  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds, workspaceNow]);
 
   const freshCount = useMemo(() => freshEvents(events, Infinity).length, [events]);
   const unseenCount = useMemo(
@@ -421,6 +425,7 @@ function Workspace() {
           <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1">
+          <Button asChild variant="ghost" size="icon" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
           <div className="flex items-center rounded border border-border bg-secondary/40 p-0.5">
             <IconBtn label="List view" onClick={() => setView("list")}>
               <LayoutList className={cn("size-4", view === "list" && "text-primary")} />
@@ -650,6 +655,7 @@ function MobileHeader({
           <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground min-[380px]:inline">LIVE</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} compact />
@@ -982,6 +988,7 @@ function freshKind(e: EventRow, cutoff: number): "new" | "updated" | null {
 function freshEvents(events: EventRow[], limit = 12): { e: EventRow; kind: "new" | "updated" }[] {
   const cutoff = Date.now() - 48 * 3600_000;
   return events
+    .filter((e) => isActiveEvent(e, Date.now()))
     .map((e) => ({ e, kind: freshKind(e, cutoff) }))
     .filter((x): x is { e: EventRow; kind: "new" | "updated" } => x.kind !== null)
     .sort((a, b) => Date.parse(a.e.start_time) - Date.parse(b.e.start_time))
