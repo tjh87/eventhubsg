@@ -8,19 +8,19 @@ export function AnalyticsChart({ data, type, onSelect, selected }: {
   const maximum = Math.max(1, ...data.map((p) => p.value));
   const action = (p: DataPoint) => ({ role: "button", tabIndex: 0, "aria-label": `${p.label}: ${p.value} events`,
     onClick: () => onSelect(p), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(p); } } });
-  if (!total) return <div className="flex h-56 items-center justify-center font-mono text-xs text-muted-foreground">No events in this window</div>;
-  if (type === "table") return <div className="min-h-56 overflow-x-auto"><table className="w-full text-left font-mono text-xs">
-    <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="pb-3">Group</th><th className="pb-3 text-right">Events</th><th className="pb-3 text-right">Share</th><th className="pb-3 text-right">RSVPs</th></tr></thead>
-    <tbody>{data.map((p) => <tr key={p.id} className="border-t border-border"><td className="max-w-44 py-2"><Button variant="ghost" className="h-auto w-full justify-start whitespace-normal px-0 text-left text-xs" onClick={() => onSelect(p)}>{p.label}</Button></td><td className="text-right">{p.value}</td><td className="text-right">{p.percentage.toFixed(1)}%</td><td className="text-right">{p.secondaryValue.toLocaleString()}</td></tr>)}</tbody>
+  if (!total) return <div className="flex h-40 items-center justify-center font-mono text-xs text-muted-foreground">No events in this window</div>;
+  if (type === "table") return <div className="min-h-40 overflow-x-auto"><table className="w-full text-left font-mono text-xs">
+    <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="pb-1.5">Group</th><th className="pb-1.5 text-right">Events</th><th className="pb-1.5 text-right">Share</th><th className="pb-1.5 text-right">RSVPs</th></tr></thead>
+    <tbody>{data.map((p) => <tr key={p.id} className="border-t border-border"><td className="max-w-44 py-1"><Button variant="ghost" className="h-auto w-full justify-start whitespace-normal px-0 text-left text-xs" onClick={() => onSelect(p)}>{p.label}</Button></td><td className="text-right">{p.value}</td><td className="text-right">{p.percentage.toFixed(1)}%</td><td className="text-right">{p.secondaryValue.toLocaleString()}</td></tr>)}</tbody>
   </table></div>;
-  if (type === "bar_h") return <div className="flex min-h-56 flex-col justify-center gap-3">{data.map((p) => <Button key={p.id} variant={selected === p.id ? "secondary" : "ghost"} className="h-auto w-full flex-col items-stretch gap-1 px-1 py-1" onClick={() => onSelect(p)} title={`${p.value} events · ${p.percentage.toFixed(1)}% · ${p.secondaryValue} RSVPs`}>
+  if (type === "bar_h") return <div className="flex min-h-40 flex-col justify-center gap-1.5">{data.map((p) => <Button key={p.id} variant={selected === p.id ? "secondary" : "ghost"} className="h-auto w-full flex-col items-stretch gap-1 px-1 py-0.5" onClick={() => onSelect(p)} title={`${p.value} events · ${p.percentage.toFixed(1)}% · ${p.secondaryValue} RSVPs`}>
     <span className="flex justify-between gap-2 text-xs"><span className="truncate">{p.label}</span><span className="shrink-0 font-mono">{p.value} <span className="text-muted-foreground">/ {p.percentage.toFixed(0)}%</span></span></span>
     <svg viewBox="0 0 300 8" className="h-2! w-full!" preserveAspectRatio="none" aria-hidden="true"><rect width="300" height="8" rx="2" fill="var(--secondary)"/><rect width={300 * p.value / maximum} height="8" rx="2" fill={p.color}/></svg>
   </Button>)}</div>;
   if (type === "donut" || type === "pie") {
     let accumulated = 0;
-    return <div className="flex min-h-56 flex-col items-center gap-3 sm:flex-row">
-      <svg viewBox="0 0 140 140" className="h-40 w-40 shrink-0" aria-label={`${total} events by group`}>
+    return <div className="flex min-h-40 flex-col items-center gap-2 sm:flex-row">
+      <svg viewBox="0 0 140 140" className="h-32 w-32 shrink-0" aria-label={`${total} events by group`}>
         {type === "donut" && <circle cx="70" cy="70" r="50" fill="none" stroke="var(--secondary)" strokeWidth="14"/>}
         {data.filter((p) => p.value > 0).map((p) => {
           const share = p.value / total; const start = accumulated; accumulated += share;
