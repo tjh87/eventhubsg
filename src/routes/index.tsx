@@ -56,6 +56,8 @@ import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
+import { isActiveEvent } from "@/lib/analytics";
+import { BarChart3 } from "lucide-react";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
 
@@ -179,6 +181,7 @@ function Workspace() {
     const q = query.trim().toLowerCase();
     const rows = events.filter(
       (e) =>
+        isActiveEvent(e, Date.now()) &&
         (!confirmedOnly || attendance.confirmedIds.has(e.id)) &&
         (!cats.length || cats.includes(e.category)) &&
         (!cities.length || cities.includes(e.city)) &&
@@ -421,6 +424,7 @@ function Workspace() {
           <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1">
+          <Button asChild variant="ghost" size="icon" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
           <div className="flex items-center rounded border border-border bg-secondary/40 p-0.5">
             <IconBtn label="List view" onClick={() => setView("list")}>
               <LayoutList className={cn("size-4", view === "list" && "text-primary")} />
@@ -650,6 +654,7 @@ function MobileHeader({
           <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground min-[380px]:inline">LIVE</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} compact />
