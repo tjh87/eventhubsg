@@ -206,6 +206,52 @@ async function fillCovers(events: RawEvent[]): Promise<RawEvent[]> {
   return events;
 }
 
+// Luma's discover list only carries a shortened description ("…" at the end). The event page
+// endpoint returns the full write-up as a rich-text document, so read it from there instead.
+const LUMA_BLOCK = new Set(["paragraph", "heading", "bullet_list", "ordered_list", "list_item", "blockquote", "code_block"]);
+
+function lumaPlain(node: any): string {
+  if (!node || typeof node !== "object") return "";
+  if (typeof node.text === "string") return node.text;
+  const kids: any[] = Array.isArray(node.content) ? node.content : [];
+  if (node.type === "doc") return kids.map(lumaPlain).filter(Boolean).join("\n\n");
+  if (LUMA_BLOCK.has(node.type)) return kids.map(lumaPlain).filter(Boolean).join("\n");
+  return kids.map(lumaPlain).join("");
+}
+
+const TRUNCATED = /(?:…|\.\.\.)\s*$/;
+
+async function lumaPage(url: string): Promise<{ cover?: string; description?: string }> {
+  const slug = url.match(/^https:\/\/(?:luma\.com|lu\.ma)\/([^/?#]+)/i)?.[1];
+  if (!slug) return {};
+  try {
+    const r = await fetch(`https://api.lu.ma/url?url=${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return {};
+    const d = (await r.json()) as { data?: { event?: { cover_url?: string }; description_mirror?: unknown } };
+    const cover = typeof d.data?.event?.cover_url === "string" ? d.data.event.cover_url : undefined;
+    const text = lumaPlain(d.data?.description_mirror).replace(/\n{3,}/g, "\n\n").trim();
+    return { cover, description: text ? text.slice(0, 4000) : undefined };
+  } catch {
+    return {};
+  }
+}
+
+// Cover pictures and full descriptions both come from the event's own page.
+async function enrichLuma(events: RawEvent[]): Promise<RawEvent[]> {
+  const need = events.filter((e) => !e.image_url || !e.description || TRUNCATED.test(e.description));
+  for (let i = 0; i < need.length; i += 6) {
+    await Promise.all(
+      need.slice(i, i + 6).map(async (e) => {
+        const page = await lumaPage(e.source_url);
+        if (page.cover && !e.image_url) e.image_url = page.cover;
+        if (page.description && (!e.description || (TRUNCATED.test(e.description) && page.description.length > e.description.length)))
+          e.description = page.description;
+      }),
+    );
+  }
+  return events;
+}
+
 async function scrapePublic(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
   return scrapeFirecrawl(platform, city, t);
 }
@@ -241,7 +287,7 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
   const byUrl = new Map(a.map((e) => [e.source_url, e]));
   // Prefer discover data (has pictures, counts); keep ICS-only registrations too.
   const merged = [...a, ...b.filter((e) => !byUrl.has(e.source_url))];
-  return fillCovers(merged);
+  return enrichLuma(merged);
 }
 
 export async function backfillCovers(): Promise<number> {
