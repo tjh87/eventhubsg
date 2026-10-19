@@ -4,6 +4,6 @@
 - [x] Preserve update timestamps on unchanged scrapes and repeated merges; test actual change detection.
 - [x] Add eight-panel analytics with chart modes, time windows, density, maximization and event drilldowns.
 - [x] Verify analytics calculations and desktop/mobile interactions; exclude concluded events from upcoming feed.
-- [ ] Hide expired events across event views and detail pages without deleting analytics metadata; verify expiry boundaries.
+- [x] Hide expired events across event views and detail pages without deleting analytics metadata; verify expiry boundaries.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
 - [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).
