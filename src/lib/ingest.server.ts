@@ -221,7 +221,7 @@ function lumaPlain(node: any): string {
 
 const TRUNCATED = /…|\.\.\./;
 
-async function lumaPage(url: string): Promise<{ cover?: string; description?: string }> {
+async function lumaPage(url: string): Promise<{ cover?: string | undefined; description?: string | undefined }> {
   const slug = url.match(/^https:\/\/(?:luma\.com|lu\.ma)\/([^/?#]+)/i)?.[1];
   if (!slug) return {};
   try {
