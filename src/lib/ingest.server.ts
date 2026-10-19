@@ -219,7 +219,7 @@ function lumaPlain(node: any): string {
   return kids.map(lumaPlain).join("");
 }
 
-const TRUNCATED = /(?:…|\.\.\.)\s*$/;
+const TRUNCATED = /…|\.\.\./;
 
 async function lumaPage(url: string): Promise<{ cover?: string; description?: string }> {
   const slug = url.match(/^https:\/\/(?:luma\.com|lu\.ma)\/([^/?#]+)/i)?.[1];
