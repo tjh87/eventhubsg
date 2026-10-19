@@ -21,6 +21,23 @@ describe("Singapore analytics rules", () => {
     assert.deepEqual(filterTimeWindow(rows, "upcoming", now).map((e) => e.id), ["next"]);
     assert.deepEqual(filterTimeWindow(rows, "past", now).map((e) => e.id), ["past"]);
   });
+  test("expiry removes events from workspace inputs without changing analytics metadata", () => {
+    const expires = Date.parse("2026-10-19T01:05:00Z");
+    const rows = [
+      event("ended", "2026-10-19T00:00:00Z", { end_time: "2026-10-19T01:05:00Z", description: "Retained full description", tags: ["AI"], venue_name: "SGInnovate", rsvp_count: 123 }),
+      event("ongoing", "2026-10-19T00:00:00Z", { end_time: "2026-10-19T02:00:00Z" }),
+      event("future", "2026-10-20T00:00:00Z"),
+    ];
+    assert.deepEqual(filterTimeWindow(rows, "upcoming", expires - 1).map((e) => e.id), ["ended", "ongoing", "future"]);
+    assert.deepEqual(filterTimeWindow(rows, "upcoming", expires).map((e) => e.id), ["ongoing", "future"]);
+    const archive = filterTimeWindow(rows, "all", expires);
+    assert.equal(archive.length, 3);
+    assert.equal(archive[0]?.description, "Retained full description");
+    assert.deepEqual(archive[0]?.tags, ["AI"]);
+    assert.equal(archive[0]?.venue_name, "SGInnovate");
+    assert.equal(archive[0]?.rsvp_count, 123);
+    assert.equal(analyticsPanels(archive, expires).domain_breakdown[0]?.value, 3);
+  });
   test("7/14/30-day windows include only their future range", () => {
     const rows = [event("past", new Date(now - 1).toISOString()), ...[7, 14, 30, 31].map((n) => event(String(n), new Date(now + n * 86400_000).toISOString()))];
     assert.deepEqual(filterTimeWindow(rows, "7d", now).map((e) => e.id), ["7"]);

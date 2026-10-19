@@ -56,7 +56,7 @@ import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
-import { isActiveEvent } from "@/lib/analytics";
+import { filterTimeWindow, isActiveEvent } from "@/lib/analytics";
 import { BarChart3 } from "lucide-react";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
@@ -95,11 +95,16 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
 
 function Workspace() {
   const workspaceNow = useNow();
-  const { data: events = [], isLoading } = useQuery({
+  const { data: retainedEvents = [], isLoading } = useQuery({
     ...eventsQuery,
     refetchInterval: 3 * 60_000,
     refetchOnWindowFocus: true,
   });
+  // Apply expiry before every workspace consumer, including badges and calendars.
+  const events = useMemo(
+    () => filterTimeWindow(retainedEvents, "upcoming", workspaceNow),
+    [retainedEvents, workspaceNow],
+  );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState<WhenFilter>(EMPTY_WHEN);
