@@ -7,6 +7,7 @@ import { ApprovalPill, CategoryPill, SourceStamp, TagPill, TicketAvailability, T
 import { useAttendance } from "@/hooks/use-attendance";
 import { Button } from "@/components/ui/button";
 import { Countdown, useNow } from "@/components/Countdown";
+import { isActiveEvent } from "@/lib/analytics";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
@@ -20,9 +21,9 @@ const eventQuery = (id: string) => queryOptions({
 export const Route = createFileRoute("/events/$id")({
   head: () => ({
     meta: [
-      { title: "Event details · Singapore tech, AI & finance events" },
+      { title: "Event details — Event Hub SG" },
       { name: "description", content: "Why go, host metrics, venue and RSVP link for a Singapore tech, AI or finance event." },
-      { property: "og:title", content: "Event details · Singapore tech, AI & finance events" },
+      { property: "og:title", content: "Event details — Event Hub SG" },
       { property: "og:description", content: "Why go, host metrics, venue and RSVP link for a Singapore event." },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -37,6 +38,7 @@ function EventPage() {
   const { id } = Route.useParams();
   const { data: e, isLoading, error } = useQuery({ ...eventQuery(id), refetchInterval: 3 * 60_000, refetchOnWindowFocus: true });
   const attendance = useAttendance();
+  const now = useNow();
 
   return <div className="min-h-screen bg-background text-foreground">
     <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur">
@@ -44,6 +46,7 @@ function EventPage() {
     </header>
     {isLoading ? <p className="p-6 font-mono text-xs text-muted-foreground">Loading…</p>
       : error || !e ? <div className="p-6"><p className="font-semibold">Event not found</p><Link to="/" className="mt-2 inline-block font-mono text-xs text-primary">Back to listings</Link></div>
+      : !isActiveEvent(e, now) ? <div className="p-6"><p className="font-semibold">This event has ended</p><Button asChild variant="link" className="mt-2 p-0"><Link to="/">Upcoming events</Link></Button><Button asChild variant="link"><Link to="/analytics">Analytics</Link></Button></div>
       : <Detail e={e} attendance={attendance} />}
   </div>;
 }
