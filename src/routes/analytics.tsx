@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, BarChart3, ChartBar, CircleDot, PieChart, LineChart, Table2, Maximize2, Minimize2, Columns2, Columns3, RotateCcw, X, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnalyticsChart } from "@/components/AnalyticsChart";
+import { HelpHint } from "@/components/HelpHint";
 import { analyticsQuery } from "@/lib/analytics-query";
 import { PANELS, analyticsPanels, filterTimeWindow, isActiveEvent, type ChartType, type DataPoint, type PanelId, type TimeWindow } from "@/lib/analytics";
 import { CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
@@ -26,6 +27,24 @@ const MODES = { bar_v: { label: "Vertical bars", icon: BarChart3 }, bar_h: { lab
 type Category = "AI" | "Tech" | "Finance";
 type Source = "luma" | "meetup" | "eventbrite";
 const initialModes = () => Object.fromEntries(PANELS.map((p) => [p.id, p.chartType])) as Record<PanelId, ChartType>;
+const PANEL_HINTS: Record<PanelId, string> = {
+  source_platforms: "Events by primary source. Cross-platform duplicates count once; select a source to filter.",
+  domain_breakdown: "Events by AI, engineering or finance category. Select a category to filter.",
+  time_slots: "Events grouped by start time in Singapore. Select a window to see its events.",
+  peak_days: "Event starts by weekday in Singapore, not import activity.",
+  ticket_access: "Published ticket prices and approval requirements. Unannounced prices are not assumed free.",
+  top_venues: "The six busiest venues in your current scope. Select a venue to filter.",
+  crowd_tiers: "Groups use source-reported RSVPs, not verified attendance or ticket sales.",
+  weekly_momentum: "Future event starts by Singapore calendar week. Week 4+ includes all later weeks.",
+};
+const WINDOW_HINTS: Record<TimeWindow, string> = {
+  all: "All retained records, including ended events.",
+  upcoming: "Events that have not ended, including those in progress.",
+  past: "Ended events retained for historical analysis.",
+  "7d": "Events starting within the next 7 days.",
+  "14d": "Events starting within the next 14 days.",
+  "30d": "Events starting within the next 30 days.",
+};
 
 function AnalyticsStudio() {
   const { data: events, isFetching, refetch } = useSuspenseQuery({ ...analyticsQuery, refetchInterval: 180_000 });
@@ -63,12 +82,12 @@ function AnalyticsStudio() {
     <main className="mx-auto max-w-[1600px] px-3 py-3 sm:px-4">
       <div className="mb-2 flex flex-wrap items-end justify-between gap-2"><div><div className="mb-0.5 font-mono text-[10px] uppercase text-muted-foreground">Community intelligence · SGT / UTC+8</div><h1 className="text-xl font-semibold">Analytics Studio</h1></div><div className="font-mono text-xs text-muted-foreground">{events.length.toLocaleString()} retained records · {active} active · {events.length - active} past</div></div>
       <div className="mb-2 grid grid-cols-2 gap-x-4 gap-y-2 border-y border-border py-2 sm:grid-cols-4">
-        {[{ label: "Events in scope", value: filtered.length.toLocaleString() }, { label: "Reported RSVPs", value: rsvps.toLocaleString() }, { label: "Avg. RSVPs / event", value: (filtered.length ? rsvps / filtered.length : 0).toFixed(1) }, { label: "Venues in scope", value: new Set(filtered.map((e) => e.venue_name).filter(Boolean)).size.toLocaleString() }].map((kpi) => <div key={kpi.label}><div className="font-mono text-[10px] uppercase text-muted-foreground">{kpi.label}</div><div className="mt-0.5 font-mono text-xl font-medium">{kpi.value}</div></div>)}
+        {[{ label: "Events in scope", hint: "Unique retained events matching the current time window and filters.", value: filtered.length.toLocaleString() }, { label: "Reported RSVPs", hint: "Sum of source-reported RSVPs, not verified attendance or ticket sales.", value: rsvps.toLocaleString() }, { label: "Avg. RSVPs / event", hint: "Reported RSVPs divided by all events in scope; missing counts contribute zero.", value: (filtered.length ? rsvps / filtered.length : 0).toFixed(1) }, { label: "Venues in scope", hint: "Distinct published venue names; unannounced venues are excluded.", value: new Set(filtered.map((e) => e.venue_name).filter(Boolean)).size.toLocaleString() }].map((kpi) => <div key={kpi.label}><div className="flex items-center gap-1 font-mono text-[10px] uppercase text-muted-foreground">{kpi.label}<HelpHint label={kpi.label}>{kpi.hint}</HelpHint></div><div className="mt-0.5 font-mono text-xl font-medium">{kpi.value}</div></div>)}
       </div>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-1" aria-label="Time window">{windows.map((w) => <Button key={w.id} size="sm" variant={window === w.id ? "default" : "ghost"} aria-pressed={window === w.id} onClick={() => { setWindow(w.id); setSelection(null); }}>{w.label}</Button>)}</div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-1" aria-label="Time window">{windows.map((w) => <Button key={w.id} size="sm" tooltip={WINDOW_HINTS[w.id]} variant={window === w.id ? "default" : "ghost"} aria-pressed={window === w.id} onClick={() => { setWindow(w.id); setSelection(null); }}>{w.label}</Button>)}</div>
         <div className="flex gap-1"><Button size="icon" variant={columns === 2 ? "secondary" : "ghost"} aria-label="Two columns" title="Two columns" onClick={() => setColumns(2)}><Columns2/></Button><Button size="icon" variant={columns === 3 ? "secondary" : "ghost"} aria-label="Three columns" title="Three columns" onClick={() => setColumns(3)}><Columns3/></Button>
           {(["bar_v", "bar_h", "pie", "donut"] as ChartType[]).map((type) => { const Icon = MODES[type].icon; return <Button key={type} size="icon" variant="ghost" aria-label={`All panels: ${MODES[type].label}`} title={`All panels: ${MODES[type].label}`} onClick={() => preset(type)}><Icon/></Button>; })}
-          <Button size="icon" variant="ghost" aria-label="Reset charts" title="Reset charts" onClick={() => preset("reset")}><RotateCcw/></Button>
+          <Button size="icon" variant="ghost" aria-label="Reset charts" tooltip="Restore default chart types; keep your filters." onClick={() => preset("reset")}><RotateCcw/></Button>
         </div>
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-1 border-b border-border pb-1.5">
@@ -80,7 +99,7 @@ function AnalyticsStudio() {
       {maximized && <div className="mb-2 flex items-center justify-between border-b border-border pb-1.5"><span className="text-sm font-semibold">{PANELS.find((p) => p.id === maximized)?.title}</span><Button size="sm" variant="outline" onClick={() => setMaximized(null)}><Minimize2/>All panels</Button></div>}
       <div className={cn("grid gap-2", maximized ? "grid-cols-1" : columns === 3 ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3" : "grid-cols-1 md:grid-cols-2")}>
         {PANELS.filter((p) => !maximized || p.id === maximized).map((panel, index) => <article key={panel.id} className="min-w-0 rounded-md border border-border bg-card p-2" aria-label={panel.title}>
-          <div className="mb-1.5 flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-mono text-[9px] uppercase text-muted-foreground">Dimension {String(PANELS.indexOf(panel) + 1).padStart(2, "0")}</div><h2 className="mt-0.5 text-sm font-semibold">{panel.title}</h2></div><Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" title={maximized ? "Restore panels" : `Maximize ${panel.title}`} aria-label={maximized ? "Restore panels" : `Maximize ${panel.title}`} onClick={() => setMaximized(maximized ? null : panel.id)}>{maximized ? <Minimize2/> : <Maximize2/>}</Button></div>
+          <div className="mb-1.5 flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-mono text-[9px] uppercase text-muted-foreground">Dimension {String(PANELS.indexOf(panel) + 1).padStart(2, "0")}</div><div className="flex items-center gap-1"><h2 className="mt-0.5 text-sm font-semibold">{panel.title}</h2><HelpHint label={panel.title}>{PANEL_HINTS[panel.id]}</HelpHint></div></div><Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" title={maximized ? "Restore panels" : `Maximize ${panel.title}`} aria-label={maximized ? "Restore panels" : `Maximize ${panel.title}`} onClick={() => setMaximized(maximized ? null : panel.id)}>{maximized ? <Minimize2/> : <Maximize2/>}</Button></div>
           <div className="mb-1.5 flex flex-wrap gap-1 border-b border-border pb-1">{panel.availableTypes.map((type) => { const Icon = MODES[type].icon; return <Button key={type} variant={modes[panel.id] === type ? "secondary" : "ghost"} size="icon" className="h-7 w-7" aria-label={`${panel.title}: ${MODES[type].label}`} title={MODES[type].label} onClick={() => setModes((old) => ({ ...old, [panel.id]: type }))}><Icon/></Button>; })}</div>
           <AnalyticsChart data={datasets[panel.id]} type={modes[panel.id]} onSelect={(point) => select(panel.id, point)} selected={selection?.panel === panel.id ? selection.point.id : undefined}/>
           <div className="mt-1 border-t border-border pt-1 font-mono text-[9px] text-muted-foreground">{panel.id === "weekly_momentum" ? "Scheduled starts · calendar weeks in SGT" : panel.id === "crowd_tiers" ? "Source RSVP figures · not verified attendance" : panel.id === "source_platforms" ? "Primary source · merged events counted once" : `${datasets[panel.id].reduce((n, p) => n + p.value, 0)} events · reported RSVPs`}</div>

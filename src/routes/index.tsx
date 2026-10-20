@@ -559,7 +559,7 @@ function FreshButton({
       variant="ghost"
       onClick={onClick}
       aria-label="New & updated events"
-      title="New & updated events (last 48h)"
+      tooltip="New, changed and merged events from the last 48 hours."
       className={cn(
         "relative flex h-8 items-center gap-1.5 rounded border px-2 font-mono text-[11px] uppercase transition-colors",
         active
@@ -585,10 +585,10 @@ function FreshButton({
 
 function AlertBell({ alerts }: { alerts: { enabled: boolean; toggle: () => void } }) {
   return (
-    <button
+    <Button variant="ghost" size="icon"
       onClick={alerts.toggle}
       aria-label={alerts.enabled ? "Turn off new event alerts" : "Notify me about new events"}
-      title={alerts.enabled ? "Alerts on" : "Notify me about new events"}
+      tooltip={alerts.enabled ? "Turn off browser alerts for new events." : "Enable browser alerts for new Singapore events."}
       className={cn(
         "grid size-8 place-items-center rounded border transition-colors",
         alerts.enabled
@@ -597,7 +597,7 @@ function AlertBell({ alerts }: { alerts: { enabled: boolean; toggle: () => void 
       )}
     >
       {alerts.enabled ? <BellRing className="size-4" /> : <Bell className="size-4" />}
-    </button>
+    </Button>
   );
 }
 
@@ -609,7 +609,7 @@ function AccountControl({ attendance, compact }: { attendance: AttendanceState; 
         <LogIn className="size-4" />
       </IconBtn>
     ) : (
-      <Button variant="outline" size="sm" onClick={() => void attendance.signIn()}>
+      <Button variant="outline" size="sm" tooltip="Sign in with Google to save your confirmed events." onClick={() => void attendance.signIn()}>
         <LogIn className="size-3.5" /> Sign in
       </Button>
     );
@@ -1410,14 +1410,14 @@ function IconBtn({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button variant="ghost" size="icon"
       aria-label={label}
       title={label}
       onClick={onClick}
       className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -1859,7 +1859,7 @@ function SyncDrawer({ selected, standalone }: { selected: Set<string>; standalon
         >
           Subscribe
         </a>
-        <button
+        <Button variant="outline" size="icon"
           onClick={() => {
             navigator.clipboard.writeText(`https://${path}`);
             setCopied(true);
@@ -1869,7 +1869,7 @@ function SyncDrawer({ selected, standalone }: { selected: Set<string>; standalon
           aria-label="Copy feed link"
         >
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-        </button>
+        </Button>
       </div>
     </div>
   );
