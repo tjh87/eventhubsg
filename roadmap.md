@@ -5,6 +5,6 @@
 - [x] Add eight-panel analytics with chart modes, time windows, density, maximization and event drilldowns.
 - [x] Verify analytics calculations and desktop/mobile interactions; exclude concluded events from upcoming feed.
 - [x] Hide expired events across event views and detail pages without deleting analytics metadata; verify expiry boundaries.
-- [ ] Add restrained site-wide control and analytics tooltips; verify hover, focus and dismissal.
+- [x] Add restrained site-wide control and analytics tooltips; verify hover, focus and dismissal.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
 - [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).
