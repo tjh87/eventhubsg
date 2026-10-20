@@ -58,6 +58,8 @@ import { Button } from "@/components/ui/button";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { filterTimeWindow, isActiveEvent } from "@/lib/analytics";
 import { BarChart3 } from "lucide-react";
+import { isEventToday } from "@/lib/event-today";
+import { EventImage } from "@/components/EventImage";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
 
@@ -1472,6 +1474,7 @@ function EventCard({
           ? "border-primary/60 ring-1 ring-primary/30"
           : !mobile && "border-border hover:border-foreground/20",
         active && mobile && "border-l-primary bg-secondary/40",
+        isEventToday(e, now) && "bg-event-today active:bg-event-today",
       )}
     >
       <EventThumbnail e={e} />
@@ -1606,9 +1609,7 @@ function EventCard({
             className="mt-2 space-y-1.5 rounded border border-border bg-secondary/40 p-2 text-[11px]"
           >
             {e.image_url && (
-              <img src={e.image_url} alt="" loading="lazy" referrerPolicy="no-referrer"
-                onError={(ev) => { ev.currentTarget.hidden = true; }}
-                className="aspect-[16/7] w-full rounded object-cover" />
+              <EventImage src={e.image_url} className="aspect-[16/7] w-full rounded" />
             )}
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">When </span>
               {d.fullDay} {d.date} · <TimeRange start={e.start_time} end={e.end_time} /> (SGT)</div>
@@ -1657,16 +1658,7 @@ function EventThumbnail({ e }: { e: EventRow }) {
         </span>
       </div>
       {e.image_url && (
-        <img
-          src={e.image_url}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={(event) => {
-            event.currentTarget.hidden = true;
-          }}
-          className="relative h-full w-full object-cover"
-        />
+        <EventImage src={e.image_url} className="relative h-full w-full" />
       )}
     </div>
   );
@@ -1686,15 +1678,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
       className={cn(mobile ? "px-4 pb-28 pt-5" : "p-5")}
     >
       {e.image_url && (
-        <img
-          src={e.image_url}
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={(event) => {
-            event.currentTarget.hidden = true;
-          }}
-          className="mb-4 aspect-[16/7] w-full rounded object-cover"
-        />
+        <EventImage src={e.image_url} loading="eager" className="mb-4 aspect-[16/7] w-full rounded" />
       )}
       <div className="mb-3 flex flex-wrap gap-1.5">
         <CategoryPill c={e.category} />

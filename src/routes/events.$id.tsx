@@ -8,6 +8,7 @@ import { useAttendance } from "@/hooks/use-attendance";
 import { Button } from "@/components/ui/button";
 import { Countdown, useNow } from "@/components/Countdown";
 import { isActiveEvent } from "@/lib/analytics";
+import { EventImage } from "@/components/EventImage";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
@@ -56,7 +57,7 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
   const now = useNow();
   const date = sg(e.start_time, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return <main className="mx-auto max-w-5xl px-4 pb-16 pt-5 md:px-6">
-    {e.image_url && <img src={e.image_url} alt={e.title} referrerPolicy="no-referrer" onError={(ev) => { ev.currentTarget.hidden = true; }} className="mb-5 aspect-[16/7] w-full rounded border border-border object-cover" />}
+    {e.image_url && <EventImage src={e.image_url} alt={e.title} loading="eager" className="mb-5 aspect-[16/7] w-full rounded border border-border" />}
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div>
