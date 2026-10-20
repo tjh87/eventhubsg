@@ -26,6 +26,7 @@
   --color-analytics-tech: var(--analytics-tech);
   --color-analytics-finance: var(--analytics-finance);
   --color-go: oklch(0.62 0.17 150);
+  --color-event-today: var(--event-today);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -89,6 +90,7 @@
 }
 
 :root {
+  --event-today: oklch(0.95 0.055 145);
   --analytics-luma: #f43f5e;
   --analytics-meetup: #0ea5e9;
   --analytics-eventbrite: #f97316;
@@ -173,6 +175,7 @@
 }
 
 .dark, [data-theme="carbon"] {
+  --event-today: oklch(0.28 0.045 145);
   --background: oklch(0.155 0.004 120);
   --foreground: oklch(0.93 0.005 110);
   --card: oklch(0.185 0.005 120);
@@ -210,6 +213,7 @@
 }
 
 [data-theme="cobalt"] {
+  --event-today: oklch(0.28 0.045 145);
   --background: oklch(0.16 0.035 265);
   --foreground: oklch(0.94 0.015 255);
   --card: oklch(0.2 0.045 265);
