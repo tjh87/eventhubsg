@@ -24,11 +24,11 @@ export function AnalyticsChart({ data, type, onSelect, selected }: {
         {type === "donut" && <circle cx="70" cy="70" r="50" fill="none" stroke="var(--secondary)" strokeWidth="14"/>}
         {data.filter((p) => p.value > 0).map((p) => {
           const share = p.value / total; const start = accumulated; accumulated += share;
-          if (type === "donut") return <circle key={p.id} {...action(p)} className="cursor-pointer outline-none focus:opacity-60 hover:opacity-75" cx="70" cy="70" r="50" fill="none" stroke={p.color} strokeWidth={selected === p.id ? 18 : 14} strokeDasharray={`${share * 2 * Math.PI * 50} ${2 * Math.PI * 50}`} strokeDashoffset={-start * 2 * Math.PI * 50} transform="rotate(-90 70 70)"><title>{p.label}: {p.value} events · {p.secondaryValue} RSVPs</title></circle>;
-          if (share === 1) return <circle key={p.id} {...action(p)} cx="70" cy="70" r="58" fill={p.color}><title>{p.label}: {p.value}</title></circle>;
+          if (type === "donut") return <circle key={p.id} {...action(p)} className="cursor-pointer outline-none focus:opacity-60 hover:opacity-75" cx="70" cy="70" r="50" fill="none" stroke={p.color} strokeWidth={selected === p.id ? 18 : 14} strokeDasharray={`${share * 2 * Math.PI * 50} ${2 * Math.PI * 50}`} strokeDashoffset={-start * 2 * Math.PI * 50} transform="rotate(-90 70 70)"><title>{`${p.label}: ${p.value} events · ${p.secondaryValue} RSVPs`}</title></circle>;
+          if (share === 1) return <circle key={p.id} {...action(p)} cx="70" cy="70" r="58" fill={p.color}><title>{`${p.label}: ${p.value}`}</title></circle>;
           const a = start * 2 * Math.PI - Math.PI / 2; const b = accumulated * 2 * Math.PI - Math.PI / 2;
           const d = `M70 70 L${70 + 58 * Math.cos(a)} ${70 + 58 * Math.sin(a)} A58 58 0 ${share > .5 ? 1 : 0} 1 ${70 + 58 * Math.cos(b)} ${70 + 58 * Math.sin(b)} Z`;
-          return <path key={p.id} {...action(p)} d={d} fill={p.color} className="cursor-pointer outline-none hover:opacity-75 focus:opacity-60"><title>{p.label}: {p.value} events</title></path>;
+          return <path key={p.id} {...action(p)} d={d} fill={p.color} className="cursor-pointer outline-none hover:opacity-75 focus:opacity-60"><title>{`${p.label}: ${p.value} events`}</title></path>;
         })}
         {type === "donut" && <><text x="70" y="70" textAnchor="middle" fill="var(--foreground)" fontSize="24" fontFamily="var(--font-mono)">{total}</text><text x="70" y="88" textAnchor="middle" fill="var(--muted-foreground)" fontSize="9">EVENTS</text></>}
       </svg>
@@ -44,7 +44,7 @@ export function AnalyticsChart({ data, type, onSelect, selected }: {
     {[30, 70, 110, 150].map((y) => <line key={y} x1="0" y1={y} x2="300" y2={y} stroke="var(--border)" strokeDasharray="3 4"/>)}
     {type === "line" && <><polygon points={`${points[0]?.x ?? 0},150 ${points.map(({ x, y }) => `${x},${y}`).join(" ")} ${points.at(-1)?.x ?? 300},150`} fill="var(--analytics-tech)" opacity=".12"/><polyline points={points.map(({ x, y }) => `${x},${y}`).join(" ")} fill="none" stroke="var(--analytics-tech)" strokeWidth="2"/></>}
     {points.map(({ x, y, p }) => <g key={p.id} {...action(p)} className="cursor-pointer outline-none hover:opacity-70 focus:opacity-60">
-      <title>{p.label}: {p.value} events · {p.secondaryValue} RSVPs</title>
+      <title>{`${p.label}: ${p.value} events · ${p.secondaryValue} RSVPs`}</title>
       {type === "line" ? <circle cx={x} cy={y} r={selected === p.id ? 6 : 4} fill={p.color}/> : <rect x={x - spacing * .28} y={y} width={spacing * .56} height={150 - y} rx="2" fill={p.color}/>}
       <text x={x} y={Math.max(12, y - 7)} textAnchor="middle" fontSize="10" fill="var(--foreground)" fontFamily="var(--font-mono)">{p.value}</text>
       <text x={x} y="168" textAnchor="middle" fontSize="8" fill="var(--muted-foreground)">{p.label.split(" · ")[0]?.slice(0, 10)}</text>
