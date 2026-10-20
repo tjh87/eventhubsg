@@ -7,7 +7,7 @@ export function HelpHint({ label, children }: { label: string; children: string 
   const [open, setOpen] = useState(false);
   return <Tooltip open={open} onOpenChange={setOpen}>
     <TooltipTrigger asChild>
-      <Button variant="ghost" size="icon" tooltip={null} aria-label={`About ${label}`} className="h-6 w-6 shrink-0 text-muted-foreground" onClick={() => setOpen((value) => !value)}>
+      <Button variant="ghost" size="icon" tooltip={null} aria-label={`About ${label}`} className="h-6 w-6 shrink-0 text-muted-foreground" onClick={() => setOpen(true)}>
         <Info className="size-3" />
       </Button>
     </TooltipTrigger>
