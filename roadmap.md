@@ -6,7 +6,7 @@
 - [x] Verify analytics calculations and desktop/mobile interactions; exclude concluded events from upcoming feed.
 - [x] Hide expired events across event views and detail pages without deleting analytics metadata; verify expiry boundaries.
 - [x] Add restrained site-wide control and analytics tooltips; verify hover, focus and dismissal.
-- [ ] Highlight today's events across sources using the live Singapore date; test daily rollover.
-- [ ] Fix intermittent thumbnail loading across event cards and details; verify real images and failure recovery.
+- [x] Highlight today's events across sources using the live Singapore date; test daily rollover.
+- [x] Fix intermittent thumbnail loading across event cards and details; verify real images and failure recovery.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
 - [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).
