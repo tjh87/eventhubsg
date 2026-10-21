@@ -8,5 +8,6 @@
 - [x] Add restrained site-wide control and analytics tooltips; verify hover, focus and dismissal.
 - [x] Highlight today's events across sources using the live Singapore date; test daily rollover.
 - [x] Fix intermittent thumbnail loading across event cards and details; verify real images and failure recovery.
+- [ ] Make all logo lockups return to the main feed and include all published event locations in venue analytics.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
 - [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).

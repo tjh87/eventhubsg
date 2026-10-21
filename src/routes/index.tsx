@@ -417,6 +417,7 @@ function Workspace() {
     <div className="flex h-screen flex-col bg-background text-foreground">
       <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
         <div className="flex min-w-0 items-center gap-2.5">
+          <Link to="/" reloadDocument aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-2.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <img
             src={logoMark}
             alt="Event Hub SG"
@@ -425,6 +426,7 @@ function Workspace() {
           <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tracking-tight">
             Event Hub SG
           </span>
+          </Link>
           <span className="hidden shrink-0 whitespace-nowrap font-mono text-[11px] text-muted-foreground xl:inline">/ events</span>
           <span className="hidden min-w-0 min-[900px]:block"><LastScraped /></span>
         </div>
@@ -653,12 +655,14 @@ function MobileHeader({
     <header className="shrink-0 border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
       <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="flex min-w-0 items-center gap-2">
+          <Link to="/" reloadDocument aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-2 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <img
             src={logoMark}
             alt="Event Hub SG"
             className="h-8 w-10 shrink-0 object-contain"
           />
           <span className="truncate text-sm font-semibold tracking-tight">Event Hub SG</span>
+          </Link>
           <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground min-[380px]:inline">LIVE</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
