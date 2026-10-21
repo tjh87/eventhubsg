@@ -136,7 +136,8 @@ export function analyticsPanels(events: EventRow[], now: number): Record<PanelId
     source_platforms: group(events, [
       ...ANALYTICS_SOURCES.map((id) => ({ id, label: id === "luma" ? "Luma only" : id === "meetup" ? "Meetup only" : "Eventbrite only", color: `var(--analytics-${id})` })),
       ...["luma+meetup", "luma+eventbrite", "meetup+eventbrite", "luma+meetup+eventbrite"].filter((id) => events.some((e) => eventSources(e).join("+") === id)).map((id) => ({ id, label: id.split("+").map((source) => source === "luma" ? "Luma" : source === "meetup" ? "Meetup" : "Eventbrite").join(" + ") })),
-    ], (e) => eventSources(e).join("+")),
+      ...(events.some((e) => !eventSources(e).length) ? [{ id: "unknown", label: "Source unannounced" }] : []),
+    ], (e) => eventSources(e).join("+") || "unknown"),
     domain_breakdown: group(events, [
       { id: "AI", label: "AI / Machine Learning", color: "var(--analytics-ai)" },
       { id: "Tech", label: "Tech / Engineering", color: "var(--analytics-tech)" },
