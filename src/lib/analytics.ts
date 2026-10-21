@@ -60,7 +60,8 @@ const COLORS = ["var(--analytics-tech)", "var(--analytics-ai)", "var(--analytics
 export function eventVenue(e: Pick<EventRow, "venue_name" | "address">): string | null {
   for (const value of [e.venue_name, e.address]) {
     const location = value?.trim().replace(/\s+/g, " ");
-    if (location && !/^(?:singapore|sg|tba|tbd|n\/?a|unknown|venue (?:unannounced|tba)|not (?:listed|announced)|online|virtual|zoom)$/i.test(location)) return location;
+    if (location && !/^(?:singapore|sg|tba|tbd|n\/?a|unknown|venue (?:unannounced|tba)|not (?:listed|announced)|online|virtual|zoom)$/i.test(location)
+      && !/\b(?:tba|tbd|unspecified|unannounced|upon registration|not (?:listed|announced))\b/i.test(location)) return location;
   }
   return null;
 }
