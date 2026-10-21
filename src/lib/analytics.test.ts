@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { analyticsPanels, crowdTier, filterTimeWindow, isActiveEvent, ticketAccess, timeSlot } from "./analytics";
+import { analyticsEvents, analyticsPanels, audienceStats, eventSources, filterAnalyticsScope, crowdTier, filterTimeWindow, isActiveEvent, ticketAccess, timeSlot } from "./analytics";
 import type { EventRow } from "./events";
 const now = Date.parse("2026-10-17T00:21:00Z");
 const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): EventRow => ({
@@ -10,6 +10,88 @@ const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): E
   rsvp_count: 50, confidence: null, created_at: new Date(now).toISOString(), updated_at: null, image_url: null, ...extra,
 });
 describe("Singapore analytics rules", () => {
+  const allSources = () => [
+    event("archived", "2026-10-01T10:00:00Z", { category: "Tech", rsvp_count: 49, ticket_price: "Free" }),
+    event("meetup-future", "2026-10-20T02:00:00Z", { primary_source: "meetup", category: "Finance", rsvp_count: 100, ticket_price: "$25" }),
+    event("eventbrite-future", "2026-10-21T13:00:00Z", { primary_source: "eventbrite", category: "AI", rsvp_count: 0 }),
+  ];
+  test("platform buckets include merged links exactly once and source filters find them", () => {
+    const row = event("merged", "2026-10-20T02:00:00Z", { additional_links: { meetup: "https://meetup.com/e", eventbrite: "https://eventbrite.com/e" } });
+    const rows = [...allSources(), row];
+    const points = analyticsPanels(rows, now).source_platforms;
+    assert.equal(points.reduce((sum, p) => sum + p.value, 0), 4);
+    assert.deepEqual(points.find((p) => p.id === "luma+meetup+eventbrite")?.eventIds, ["merged"]);
+    assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, source: "meetup" }).map((e) => e.id), ["meetup-future", "merged"]);
+  });
+  test("all-source category totals retain history and count each event once", () => {
+    const points = analyticsPanels(allSources(), now).domain_breakdown;
+    assert.deepEqual(points.map((p) => p.value), [1, 1, 1]);
+    assert.deepEqual(points.find((p) => p.id === "Tech")?.eventIds, ["archived"]);
+  });
+  test("all-source networking buckets use Singapore starts and retain history", () => {
+    const points = analyticsPanels(allSources(), now).time_slots;
+    assert.deepEqual(points.map((p) => p.value), [1, 0, 1, 1, 0]);
+    assert.deepEqual(points.find((p) => p.id === "evening")?.eventIds, ["archived"]);
+  });
+  test("all-source weekday buckets use Singapore dates and retained history", () => {
+    const points = analyticsPanels(allSources(), now).peak_days;
+    assert.equal(points.find((p) => p.label === "Thursday")?.value, 1);
+    assert.equal(points.find((p) => p.label === "Tuesday")?.value, 1);
+    assert.equal(points.find((p) => p.label === "Wednesday")?.value, 1);
+  });
+  test("all-source access buckets distinguish published prices from unknown", () => {
+    const points = analyticsPanels(allSources(), now).ticket_access;
+    for (const id of ["free", "paid", "unknown"]) assert.equal(points.find((p) => p.id === id)?.value, 1);
+  });
+  test("all-source crowd buckets do not interpret legacy missing zeroes as intimate", () => {
+    const points = analyticsPanels(allSources(), now).crowd_tiers;
+    for (const id of ["intimate", "large", "unknown"]) assert.equal(points.find((p) => p.id === id)?.value, 1);
+    assert.deepEqual(audienceStats(allSources()), { total: 149, reported: 2, average: 74.5 });
+    assert.equal(audienceStats([event("missing", "2026-10-20T02:00:00Z", { rsvp_count: 0 })]).average, null);
+  });
+  test("momentum includes every source but only future starts", () => {
+    const points = analyticsPanels(allSources(), now).weekly_momentum;
+    assert.deepEqual(points.map((p) => p.value), [0, 2, 0, 0]);
+    assert.deepEqual(points[1]?.eventIds, ["meetup-future", "eventbrite-future"]);
+  });
+  test("archive canonicalization preserves links and published missing fields without adding overlapping RSVPs", () => {
+    const first = event("first", "2026-10-20T02:00:00Z", { title: "Same Event", venue_name: null, rsvp_count: 0 });
+    const second = event("second", first.start_time, { title: first.title, primary_source: "meetup", venue_name: "Shared Hall", rsvp_count: 100, ticket_price: "$25" });
+    const rows = analyticsEvents([first, second, second, event("outside", first.start_time, { city: "London" })]);
+    assert.equal(rows.length, 1);
+    const merged = rows[0];
+    assert.ok(merged);
+    assert.deepEqual(eventSources(merged), ["luma", "meetup"]);
+    assert.equal(merged.venue_name, "Shared Hall");
+    assert.equal(merged.ticket_price, "$25");
+    assert.equal(audienceStats(rows).total, 100);
+    assert.equal(first.venue_name, null);
+    const panels = analyticsPanels(rows, now);
+    for (const points of Object.values(panels)) assert.equal(points.reduce((sum, p) => sum + p.value, 0), 1);
+  });
+  test("every chart drilldown matches its count and available RSVP total", () => {
+    for (const points of Object.values(analyticsPanels(allSources(), now))) {
+      for (const point of points) {
+        const rows = allSources().filter((e) => point.eventIds.includes(e.id));
+        assert.equal(rows.length, point.value);
+        assert.equal(audienceStats(rows).total, point.secondaryValue);
+      }
+    }
+  });
+  test("unknown starts stay in the archive without being labeled night or past", () => {
+    const row = event("undated", "invalid");
+    assert.equal(filterTimeWindow([row], "all", now).length, 1);
+    assert.equal(filterTimeWindow([row], "past", now).length, 0);
+    assert.equal(timeSlot(row.start_time), "unknown");
+    assert.equal(analyticsPanels([row], now).time_slots.find((p) => p.id === "unknown")?.value, 1);
+  });
+  test("price text dates and limits are not ticket prices", () => {
+    const access = (ticket_price: string) => ticketAccess({ ticket_price, is_approval_required: false });
+    assert.equal(access("Free until 2026"), "free");
+    assert.equal(access("Limited to 50 guests"), "unknown");
+    assert.equal(access("SGD 1,000"), "paid");
+    assert.equal(access("Free / SGD 35"), "paid");
+  });
   test("venue rankings include locations from all sources and retained dates", () => {
     const rows = [
       event("luma", "2026-10-01T10:00:00Z", { venue_name: " Shared Hall ", additional_links: { meetup: "https://meetup.com/merged" } }),
