@@ -57,6 +57,17 @@ export function ticketAccess(e: Pick<EventRow, "ticket_price" | "is_approval_req
   return free ? "free" : "unknown";
 }
 const COLORS = ["var(--analytics-tech)", "var(--analytics-ai)", "var(--analytics-finance)", "var(--analytics-eventbrite)", "var(--analytics-luma)", "var(--analytics-meetup)", "var(--muted-foreground)"];
+export function eventVenue(e: Pick<EventRow, "venue_name" | "address">): string | null {
+  for (const value of [e.venue_name, e.address]) {
+    const location = value?.trim().replace(/\s+/g, " ");
+    if (location && !/^(?:singapore|sg|tba|tbd|n\/?a|unknown|venue (?:unannounced|tba)|not (?:listed|announced)|online|virtual|zoom)$/i.test(location)
+      && !/\b(?:tba|tbd|unspecified|unannounced|upon registration|not (?:listed|announced))\b/i.test(location)) return location;
+  }
+  return null;
+}
+export function eventVenueKey(e: Pick<EventRow, "venue_name" | "address">): string | null {
+  return eventVenue(e)?.toLocaleLowerCase("en-SG") ?? null;
+}
 type Bucket = { id: string; label: string; color?: string };
 function group(events: EventRow[], buckets: Bucket[], key: (e: EventRow) => string): DataPoint[] {
   const total = events.length;
@@ -67,9 +78,14 @@ function group(events: EventRow[], buckets: Bucket[], key: (e: EventRow) => stri
   });
 }
 export function analyticsPanels(events: EventRow[], now: number): Record<PanelId, DataPoint[]> {
-  const venues = new Map<string, number>();
-  for (const e of events) { const v = e.venue_name?.trim() || "Venue unannounced"; venues.set(v, (venues.get(v) ?? 0) + 1); }
-  const venueBuckets = [...venues].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6).map(([v]) => ({ id: v, label: v }));
+  const venues = new Map<string, { label: string; count: number }>();
+  for (const e of events) {
+    const id = eventVenueKey(e); const label = eventVenue(e);
+    if (!id || !label) continue;
+    const existing = venues.get(id);
+    venues.set(id, { label: existing?.label ?? label, count: (existing?.count ?? 0) + 1 });
+  }
+  const venueBuckets = [...venues].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0])).slice(0, 6).map(([id, v]) => ({ id, label: v.label }));
   const date = singaporeDate(new Date(now).toISOString());
   const monday = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   const momentumEvents = events.filter((e) => Date.parse(e.start_time) >= now);
@@ -87,7 +103,7 @@ export function analyticsPanels(events: EventRow[], now: number): Record<PanelId
     time_slots: group(events, [{ id: "morning", label: "Morning · 08–12" }, { id: "afternoon", label: "Afternoon · 12–17" }, { id: "evening", label: "Evening · 17–20:30" }, { id: "night", label: "Night · 20:30–24" }, { id: "early", label: "Early · 00–08" }], (e) => timeSlot(e.start_time)),
     peak_days: group(events, ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((label, i) => ({ id: String(i), label })), (e) => String((singaporeDate(e.start_time).getUTCDay() + 6) % 7)),
     ticket_access: group(events, [{ id: "free", label: "Free open RSVP" }, { id: "approval", label: "Free · host approval" }, { id: "paid", label: "Paid / ticketed" }, { id: "approval_unknown", label: "Approval · price unknown" }, { id: "unknown", label: "Price unannounced" }], ticketAccess),
-    top_venues: group(events, venueBuckets, (e) => e.venue_name?.trim() || "Venue unannounced"),
+    top_venues: group(events, venueBuckets, (e) => eventVenueKey(e) ?? ""),
     crowd_tiers: group(events, [{ id: "intimate", label: "Intimate · <50" }, { id: "medium", label: "Medium · 50–99" }, { id: "large", label: "Large · 100–199" }, { id: "mega", label: "Mega · 200+" }, { id: "unknown", label: "Not reported" }], (e) => crowdTier(e.rsvp_count)),
     weekly_momentum: group(momentumEvents, ["This week", "Next week", "Week 3", "Week 4+"].map((label, i) => ({ id: String(i), label })), (e) => String(Math.min(3, Math.floor((singaporeDate(e.start_time).getTime() - monday) / (7 * 86400_000))))),
   };

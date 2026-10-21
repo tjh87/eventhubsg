@@ -10,6 +10,20 @@ const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): E
   rsvp_count: 50, confidence: null, created_at: new Date(now).toISOString(), updated_at: null, image_url: null, ...extra,
 });
 describe("Singapore analytics rules", () => {
+  test("venue rankings include locations from all sources and retained dates", () => {
+    const rows = [
+      event("luma", "2026-10-01T10:00:00Z", { venue_name: " Shared Hall ", additional_links: { meetup: "https://meetup.com/merged" } }),
+      event("meetup", "2026-10-20T10:00:00Z", { primary_source: "meetup", venue_name: null, address: "Shared Hall" }),
+      event("eventbrite", "2026-10-21T10:00:00Z", { primary_source: "eventbrite", venue_name: "shared hall" }),
+      event("address", "2026-10-21T10:00:00Z", { primary_source: "eventbrite", venue_name: "Singapore", address: "12 Science Park Drive" }),
+      event("missing", "2026-10-21T10:00:00Z", { venue_name: null }),
+    ];
+    const venues = analyticsPanels(rows, now).top_venues;
+    assert.equal(venues[0]?.value, 3);
+    assert.deepEqual(venues[0]?.eventIds, ["luma", "meetup", "eventbrite"]);
+    assert.equal(venues.find((v) => v.label === "12 Science Park Drive")?.value, 1);
+    assert.equal(venues.some((v) => v.label === "Venue unannounced"), false);
+  });
   test("missing end times use 2.5 hours and finished events are excluded", () => {
     assert.equal(isActiveEvent(event("a", "2026-10-16T22:00:00Z"), now), true);
     assert.equal(isActiveEvent(event("b", "2026-10-16T21:51:00Z"), now), false);

@@ -16,6 +16,7 @@
 - Main and fresh feeds share chronological event ordering; all fresh-entry controls open the same unfiltered fresh workspace, with badges rather than separate category groups to preserve global chronology.
 - Ingestion compares stored source fields before writing; unchanged scrapes retain timestamps and AI enrichment, and repeat merges are no-ops — freshness must describe real event or source-link changes.
 - Analytics lives at /analytics with pure SVG charts, paginated archive reads and shared pure aggregation functions — avoids chart dependencies and keeps all historical records available without changing upcoming queries.
+- Venue analytics, venue filters and venue KPIs share a normalized name-or-address key; unknown locations are excluded from rankings so every source uses the same counting and drilldown rules.
 - Apply the shared active-event predicate before all workspace consumers and when rendering standalone event details; analytics reads the unmodified archive so expiry hides events without deleting history.
 - Paper is the default theme for first-time visitors; preserve any explicit theme saved on their device.
 - Shared Button renders delayed Radix tooltips from explicit hints, existing titles or icon labels; HelpHint provides tappable metric explanations under the root provider — keeps hints consistent without extra layout wrappers or duplicate native tips.
