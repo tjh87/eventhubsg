@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { dedupeEvents, type EventRow } from "./events";
+import type { EventRow } from "./events";
+import { analyticsEvents } from "./analytics";
 
 /** Read the complete retained archive, not the upcoming feed's capped subset. */
 export const analyticsQuery = queryOptions({
@@ -14,6 +15,6 @@ export const analyticsQuery = queryOptions({
       rows.push(...(data ?? []) as unknown as EventRow[]);
       if (!data || data.length < 1000) break;
     }
-    return dedupeEvents(rows);
+    return analyticsEvents(rows);
   },
 });

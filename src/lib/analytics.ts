@@ -26,9 +26,9 @@ export function isActiveEvent(e: Pick<EventRow, "start_time" | "end_time">, now:
 }
 export function filterTimeWindow(events: EventRow[], window: TimeWindow, now: number): EventRow[] {
   return events.filter((e) => {
+    if (window === "all") return true;
     const start = Date.parse(e.start_time);
     if (!Number.isFinite(start)) return false;
-    if (window === "all") return true;
     if (window === "upcoming") return isActiveEvent(e, now);
     if (window === "past") return !isActiveEvent(e, now);
     return start >= now && start <= now + Number.parseInt(window) * 86400_000;
@@ -36,6 +36,7 @@ export function filterTimeWindow(events: EventRow[], window: TimeWindow, now: nu
 }
 function singaporeDate(iso: string): Date { return new Date(Date.parse(iso) + 8 * 3600_000); }
 export function timeSlot(iso: string): string {
+  if (!Number.isFinite(Date.parse(iso))) return "unknown";
   const d = singaporeDate(iso);
   const minutes = d.getUTCHours() * 60 + d.getUTCMinutes();
   if (minutes < 480) return "early";
@@ -50,7 +51,8 @@ export function crowdTier(count: number | null | undefined): string {
 }
 export function ticketAccess(e: Pick<EventRow, "ticket_price" | "is_approval_required">): string {
   const price = e.ticket_price?.trim().toLowerCase() ?? "";
-  const amounts = price.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  const amounts = [...price.matchAll(/(?:\$|sgd\s*|usd\s*|s\$)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:sgd|usd|dollars)\b/g)].map((match) => Number(match[1] ?? match[2]));
+  if (/^\d+(?:\.\d+)?$/.test(price)) amounts.push(Number(price));
   if (amounts.some((n) => n > 0)) return "paid";
   const free = /\bfree\b/.test(price) || (amounts.length > 0 && amounts.every((n) => n === 0));
   if (e.is_approval_required) return free ? "approval" : "approval_unknown";
@@ -68,16 +70,57 @@ export function eventVenue(e: Pick<EventRow, "venue_name" | "address">): string 
 export function eventVenueKey(e: Pick<EventRow, "venue_name" | "address">): string | null {
   return eventVenue(e)?.toLocaleLowerCase("en-SG") ?? null;
 }
+export const ANALYTICS_SOURCES = ["luma", "meetup", "eventbrite"] as const;
+export function eventSources(e: Pick<EventRow, "primary_source" | "additional_links">): EventRow["primary_source"][] {
+  return ANALYTICS_SOURCES.filter((source) => source === e.primary_source || /^https?:\/\//i.test(e.additional_links?.[source] ?? ""));
+}
+/** Existing imports store missing RSVPs as zero, so zero is not verified coverage. */
+export function reportedRsvps(e: Pick<EventRow, "rsvp_count">): number | null {
+  return Number.isFinite(e.rsvp_count) && e.rsvp_count > 0 ? e.rsvp_count : null;
+}
+export function audienceStats(events: EventRow[]) {
+  const counts = events.map(reportedRsvps).filter((count): count is number => count !== null);
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return { total, reported: counts.length, average: counts.length ? total / counts.length : null };
+}
+/** Preserve cross-source evidence instead of discarding duplicate archive rows. */
+export function analyticsEvents(rows: EventRow[]): EventRow[] {
+  const unique = new Map<string, EventRow>();
+  const ids = new Set<string>();
+  for (const row of rows) {
+    if (row.city !== "Singapore" || ids.has(row.id)) continue;
+    ids.add(row.id);
+    const day = Number.isFinite(Date.parse(row.start_time)) ? singaporeDate(row.start_time).toISOString().slice(0, 10) : row.id;
+    const title = row.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const key = `${title || row.id}|${day}`;
+    const old = unique.get(key);
+    if (!old) { unique.set(key, { ...row, additional_links: { ...row.additional_links } }); continue; }
+    const merged = { ...old, additional_links: { ...row.additional_links, ...old.additional_links, [row.primary_source]: row.source_url, [old.primary_source]: old.source_url },
+      rsvp_count: Math.max(reportedRsvps(old) ?? 0, reportedRsvps(row) ?? 0) };
+    for (const field of ["venue_name", "address", "ticket_price", "end_time", "image_url"] as const) {
+      if (!merged[field]?.trim()) merged[field] = row[field];
+    }
+    if (!eventVenue(old) && eventVenue(row)) { merged.venue_name = row.venue_name; merged.address = row.address; }
+    merged.is_approval_required = old.is_approval_required || row.is_approval_required;
+    unique.set(key, merged);
+  }
+  return [...unique.values()];
+}
+export function filterAnalyticsScope(events: EventRow[], scope: { window: TimeWindow; now: number; category?: string | null; source?: string | null; venue?: string | null }): EventRow[] {
+  return filterTimeWindow(events, scope.window, scope.now).filter((e) => (!scope.category || e.category === scope.category)
+    && (!scope.source || eventSources(e).some((source) => source === scope.source)) && (!scope.venue || eventVenueKey(e) === scope.venue));
+}
 type Bucket = { id: string; label: string; color?: string };
 function group(events: EventRow[], buckets: Bucket[], key: (e: EventRow) => string): DataPoint[] {
   const total = events.length;
   return buckets.map((bucket, i) => {
     const matches = events.filter((e) => key(e) === bucket.id);
-    return { ...bucket, value: matches.length, secondaryValue: matches.reduce((n, e) => n + Math.max(0, e.rsvp_count || 0), 0),
+    return { ...bucket, value: matches.length, secondaryValue: audienceStats(matches).total,
       percentage: total ? matches.length / total * 100 : 0, color: bucket.color ?? COLORS[i % COLORS.length] ?? "var(--primary)", eventIds: matches.map((e) => e.id) };
   });
 }
 export function analyticsPanels(events: EventRow[], now: number): Record<PanelId, DataPoint[]> {
+  events = analyticsEvents(events);
   const venues = new Map<string, { label: string; count: number }>();
   for (const e of events) {
     const id = eventVenueKey(e); const label = eventVenue(e);
@@ -91,20 +134,20 @@ export function analyticsPanels(events: EventRow[], now: number): Record<PanelId
   const momentumEvents = events.filter((e) => Date.parse(e.start_time) >= now);
   return {
     source_platforms: group(events, [
-      { id: "luma", label: "Luma", color: "var(--analytics-luma)" },
-      { id: "meetup", label: "Meetup", color: "var(--analytics-meetup)" },
-      { id: "eventbrite", label: "Eventbrite", color: "var(--analytics-eventbrite)" },
-    ], (e) => e.primary_source),
+      ...ANALYTICS_SOURCES.map((id) => ({ id, label: id === "luma" ? "Luma only" : id === "meetup" ? "Meetup only" : "Eventbrite only", color: `var(--analytics-${id})` })),
+      ...["luma+meetup", "luma+eventbrite", "meetup+eventbrite", "luma+meetup+eventbrite"].filter((id) => events.some((e) => eventSources(e).join("+") === id)).map((id) => ({ id, label: id.split("+").map((source) => source === "luma" ? "Luma" : source === "meetup" ? "Meetup" : "Eventbrite").join(" + ") })),
+    ], (e) => eventSources(e).join("+")),
     domain_breakdown: group(events, [
       { id: "AI", label: "AI / Machine Learning", color: "var(--analytics-ai)" },
       { id: "Tech", label: "Tech / Engineering", color: "var(--analytics-tech)" },
       { id: "Finance", label: "Finance / Fintech", color: "var(--analytics-finance)" },
-    ], (e) => e.category),
-    time_slots: group(events, [{ id: "morning", label: "Morning · 08–12" }, { id: "afternoon", label: "Afternoon · 12–17" }, { id: "evening", label: "Evening · 17–20:30" }, { id: "night", label: "Night · 20:30–24" }, { id: "early", label: "Early · 00–08" }], (e) => timeSlot(e.start_time)),
-    peak_days: group(events, ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((label, i) => ({ id: String(i), label })), (e) => String((singaporeDate(e.start_time).getUTCDay() + 6) % 7)),
+      ...(events.some((e) => !["AI", "Tech", "Finance"].includes(e.category)) ? [{ id: "unknown", label: "Not classified" }] : []),
+    ], (e) => ["AI", "Tech", "Finance"].includes(e.category) ? e.category : "unknown"),
+    time_slots: group(events, [{ id: "morning", label: "Morning · 08–12" }, { id: "afternoon", label: "Afternoon · 12–17" }, { id: "evening", label: "Evening · 17–20:30" }, { id: "night", label: "Night · 20:30–24" }, { id: "early", label: "Early · 00–08" }, ...(events.some((e) => !Number.isFinite(Date.parse(e.start_time))) ? [{ id: "unknown", label: "Start unannounced" }] : [])], (e) => timeSlot(e.start_time)),
+    peak_days: group(events, [...["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((label, i) => ({ id: String(i), label })), ...(events.some((e) => !Number.isFinite(Date.parse(e.start_time))) ? [{ id: "unknown", label: "Start unannounced" }] : [])], (e) => Number.isFinite(Date.parse(e.start_time)) ? String((singaporeDate(e.start_time).getUTCDay() + 6) % 7) : "unknown"),
     ticket_access: group(events, [{ id: "free", label: "Free open RSVP" }, { id: "approval", label: "Free · host approval" }, { id: "paid", label: "Paid / ticketed" }, { id: "approval_unknown", label: "Approval · price unknown" }, { id: "unknown", label: "Price unannounced" }], ticketAccess),
     top_venues: group(events, venueBuckets, (e) => eventVenueKey(e) ?? ""),
-    crowd_tiers: group(events, [{ id: "intimate", label: "Intimate · <50" }, { id: "medium", label: "Medium · 50–99" }, { id: "large", label: "Large · 100–199" }, { id: "mega", label: "Mega · 200+" }, { id: "unknown", label: "Not reported" }], (e) => crowdTier(e.rsvp_count)),
+    crowd_tiers: group(events, [{ id: "intimate", label: "Intimate · <50" }, { id: "medium", label: "Medium · 50–99" }, { id: "large", label: "Large · 100–199" }, { id: "mega", label: "Mega · 200+" }, { id: "unknown", label: "Not reported / zero unverified" }], (e) => crowdTier(reportedRsvps(e))),
     weekly_momentum: group(momentumEvents, ["This week", "Next week", "Week 3", "Week 4+"].map((label, i) => ({ id: String(i), label })), (e) => String(Math.min(3, Math.floor((singaporeDate(e.start_time).getTime() - monday) / (7 * 86400_000))))),
   };
 }
