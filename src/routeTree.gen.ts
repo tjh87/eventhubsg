@@ -11,10 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as MiceRouteImport } from './routes/mice'
 import { Route as EventsIdRouteImport } from './routes/events.$id'
 import { Route as ApiPublicCalendarConfirmedDoticsRouteImport } from './routes/api/public/calendar/confirmed[.]ics'
 import { Route as ApiPublicCalendarFeedDoticsRouteImport } from './routes/api/public/calendar/feed[.]ics'
 import { Route as ApiPublicHooksIngestRouteImport } from './routes/api/public/hooks/ingest'
+import { Route as ApiPublicHooksMiceIngestRouteImport } from './routes/api/public/hooks/mice-ingest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -24,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const AnalyticsRoute = AnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MiceRoute = MiceRouteImport.update({
+  id: '/mice',
+  path: '/mice',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventsIdRoute = EventsIdRouteImport.update({
@@ -48,66 +55,86 @@ const ApiPublicHooksIngestRoute = ApiPublicHooksIngestRouteImport.update({
   path: '/api/public/hooks/ingest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksMiceIngestRoute =
+  ApiPublicHooksMiceIngestRouteImport.update({
+    id: '/api/public/hooks/mice-ingest',
+    path: '/api/public/hooks/mice-ingest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
+  '/mice': typeof MiceRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
   '/api/public/hooks/ingest': typeof ApiPublicHooksIngestRoute
+  '/api/public/hooks/mice-ingest': typeof ApiPublicHooksMiceIngestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
+  '/mice': typeof MiceRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
   '/api/public/hooks/ingest': typeof ApiPublicHooksIngestRoute
+  '/api/public/hooks/mice-ingest': typeof ApiPublicHooksMiceIngestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
+  '/mice': typeof MiceRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
   '/api/public/hooks/ingest': typeof ApiPublicHooksIngestRoute
+  '/api/public/hooks/mice-ingest': typeof ApiPublicHooksMiceIngestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/analytics'
+    | '/mice'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
     | '/api/public/hooks/ingest'
+    | '/api/public/hooks/mice-ingest'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/analytics'
+    | '/mice'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
     | '/api/public/hooks/ingest'
+    | '/api/public/hooks/mice-ingest'
   id:
     | '__root__'
     | '/'
     | '/analytics'
+    | '/mice'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
     | '/api/public/hooks/ingest'
+    | '/api/public/hooks/mice-ingest'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnalyticsRoute: typeof AnalyticsRoute
+  MiceRoute: typeof MiceRoute
   EventsIdRoute: typeof EventsIdRoute
   ApiPublicCalendarConfirmedDoticsRoute: typeof ApiPublicCalendarConfirmedDoticsRoute
   ApiPublicCalendarFeedDoticsRoute: typeof ApiPublicCalendarFeedDoticsRoute
   ApiPublicHooksIngestRoute: typeof ApiPublicHooksIngestRoute
+  ApiPublicHooksMiceIngestRoute: typeof ApiPublicHooksMiceIngestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -124,6 +151,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mice': {
+      id: '/mice'
+      path: '/mice'
+      fullPath: '/mice'
+      preLoaderRoute: typeof MiceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/events/$id': {
@@ -154,16 +188,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksIngestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/mice-ingest': {
+      id: '/api/public/hooks/mice-ingest'
+      path: '/api/public/hooks/mice-ingest'
+      fullPath: '/api/public/hooks/mice-ingest'
+      preLoaderRoute: typeof ApiPublicHooksMiceIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnalyticsRoute: AnalyticsRoute,
+  MiceRoute: MiceRoute,
   EventsIdRoute: EventsIdRoute,
   ApiPublicCalendarConfirmedDoticsRoute: ApiPublicCalendarConfirmedDoticsRoute,
   ApiPublicCalendarFeedDoticsRoute: ApiPublicCalendarFeedDoticsRoute,
   ApiPublicHooksIngestRoute: ApiPublicHooksIngestRoute,
+  ApiPublicHooksMiceIngestRoute: ApiPublicHooksMiceIngestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

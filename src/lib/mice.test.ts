@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { MICE_SOURCES, miceActive, miceIdentity, normalizeMiceEvents } from "./mice";
+const now = Date.parse("2026-10-22T00:05:00Z");
+const source = "https://www.singaporeexpo.com.sg/what-s-on/events-expo";
+const raw = { title: "Trade Expo", start_time: "2026-10-23", end_time: null, venue_name: "Singapore EXPO", source_url: "https://www.singaporeexpo.com.sg/events/trade-expo", is_mice: true };
+test("all sixteen requested venue and directory sources are covered", () => {
+  assert.equal(MICE_SOURCES.length, 16);
+  assert.equal(new Set(MICE_SOURCES.map((s) => s.url)).size, 16);
+  assert.equal(MICE_SOURCES.find((s) => s.id === "suntec-2")?.url, "https://www.sunteccity.com.sg/events/2");
+});
+test("MICE imports reject past dates rather than inventing a future year", () => {
+  assert.equal(normalizeMiceEvents([{ ...raw, start_time: "2025-10-23" }], source, now).length, 0);
+  assert.equal(normalizeMiceEvents([raw], source, now)[0]?.start_time, "2026-10-22T16:00:00.000Z");
+});
+test("only Singapore convention events with published date and detail URL are accepted", () => {
+  for (const changed of [{ venue_name: "London ExCeL" }, { is_mice: false }, { start_time: "October 23" }, { source_url: "javascript:alert(1)" }]) {
+    assert.equal(normalizeMiceEvents([{ ...raw, ...changed }], source, now).length, 0);
+  }
+});
+test("date-only listings do not invent event times or ticket prices and remain active through their Singapore day", () => {
+  const event = normalizeMiceEvents([raw], source, now)[0]; assert.ok(event);
+  assert.equal(event.date_only, true); assert.equal(event.end_time, null); assert.equal(event.ticket_price, null);
+  assert.equal(miceActive(event, Date.parse("2026-10-23T15:59:59Z")), true);
+  assert.equal(miceActive(event, Date.parse("2026-10-23T16:00:00Z")), false);
+});
+test("same convention on multiple sources has one venue-and-date identity", () => {
+  const a = normalizeMiceEvents([raw], source, now)[0];
+  const b = normalizeMiceEvents([{ ...raw, title: "Trade Expo!", source_url: "https://10times.com/trade-expo" }], "https://10times.com", now)[0];
+  assert.ok(a); assert.ok(b); assert.equal(miceIdentity(a), miceIdentity(b));
+});

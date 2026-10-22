@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792627584696,
+      "tag": "0000_add_mice_events_and_import_runs",
+      "breakpoints": true
+    }
+  ]
+}

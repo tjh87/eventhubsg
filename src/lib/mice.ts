@@ -1,0 +1,58 @@
+export const MICE_SOURCES = [
+  { id: "singapore-expo", label: "Singapore EXPO", url: "https://www.singaporeexpo.com.sg/what-s-on/events-expo" },
+  { id: "marina-bay-sands", label: "Marina Bay Sands", url: "https://www.marinabaysands.com/whats-on" },
+  { id: "suntec-1", label: "Suntec · page 1", url: "https://www.sunteccity.com.sg/events" },
+  { id: "suntec-2", label: "Suntec · page 2", url: "https://www.sunteccity.com.sg/events/2" },
+  { id: "10times-expo", label: "10times · EXPO", url: "https://10times.com/venues/singapore-expo-convention-and-exhibition-centre" },
+  { id: "10times-sands", label: "10times · Sands", url: "https://10times.com/venues/marina-bay-sands-singapore" },
+  { id: "tradeindia-3863", label: "TradeIndia · Sands 3863", url: "https://tradeindia.com/tradeshows/venue/sands-expo-convention-centre-marina-bay-sands/3863/" },
+  { id: "tradeindia-1399", label: "TradeIndia · Sands 1399", url: "https://tradeindia.com/tradeshows/venue/marina-bay-sands-sands-expo-convention-center/1399/" },
+  { id: "eventbrite-sands", label: "Eventbrite · Sands", url: "https://eventbrite.com/d/singapore--singapore/marina-bay-sands-expo/" },
+  { id: "eventbrite-suntec", label: "Eventbrite · Suntec", url: "https://eventbrite.com/d/singapore/suntec/" },
+  { id: "expofp-expo", label: "ExpoFP · EXPO", url: "https://expofp.com/singapore-expo" },
+  { id: "expofp-suntec", label: "ExpoFP · Suntec", url: "https://expofp.com/suntec-singapore-convention-and-exhibition-centre" },
+  { id: "mato-expo", label: "ma.to · EXPO", url: "https://ma.to/venue/singaporeexpo" },
+  { id: "innovative-expo", label: "That's Innovative · EXPO", url: "https://thatsinnovative.com/event/expo/" },
+  { id: "visitsingapore", label: "Visit Singapore · MICE", url: "https://visitsingapore.com/mice/en/event-listing/" },
+  { id: "saceos", label: "SACEOS", url: "https://saceos.org.sg/directory-events/" },
+] as const;
+export type MiceEvent = {
+  id: string; title: string; start_time: string; end_time: string | null; venue_name: string; address: string | null;
+  description: string | null; image_url: string | null; source_url: string; source_links: string[]; ticket_price: string | null;
+  date_only: boolean; created_at: string; updated_at: string;
+};
+export function miceVenue(text: string): string | null {
+  if (/singapore\s*expo|\bexpo\s*(?:hall|singapore)/i.test(text)) return "Singapore EXPO";
+  if (/marina\s*bay\s*sands|sands\s*(?:expo|convention)/i.test(text)) return "Sands Expo & Convention Centre";
+  if (/suntec/i.test(text)) return "Suntec Singapore";
+  if (/singapore|\bsg\b/i.test(text) && /convention|exhibition|expo\b/i.test(text)) return text.trim();
+  return null;
+}
+export function miceActive(e: Pick<MiceEvent, "start_time" | "end_time" | "date_only">, now: number): boolean {
+  const start = Date.parse(e.start_time);
+  const end = e.end_time ? Date.parse(e.end_time) : NaN;
+  return Number.isFinite(start) && (Number.isFinite(end) ? end : e.date_only ? start + 86400_000 : start + 2.5 * 3600_000) > now;
+}
+export function miceIdentity(e: Pick<MiceEvent, "title" | "start_time" | "venue_name">): string {
+  return `${e.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}|${new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10)}|${e.venue_name.toLowerCase()}`;
+}
+export function normalizeMiceEvents(input: unknown, source: string, now: number): Omit<MiceEvent, "id" | "created_at" | "updated_at">[] {
+  const rows = Array.isArray(input) ? input : input && typeof input === "object" ? Object.values(input).find(Array.isArray) ?? [] : [];
+  const text = (v: unknown) => typeof v === "string" && v.trim() ? v.trim() : null;
+  const https = (v: unknown) => { try { const u = new URL(String(v)); return u.protocol === "https:" ? u.href : null; } catch { return null; } };
+  const date = (v: unknown) => { const s = text(v); if (!s || !/^\d{4}-\d{2}-\d{2}(?:$|T.*(?:Z|[+-]\d{2}:\d{2})$)/.test(s)) return null; const t = Date.parse(s.length === 10 ? `${s}T00:00:00+08:00` : s); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
+  return rows.flatMap((raw) => {
+    if (!raw || typeof raw !== "object") return [];
+    const r = raw as Record<string, unknown>;
+    const title = text(r["title"]); const start_time = date(r["start_time"]);
+    const venue_name = miceVenue(`${text(r["venue_name"]) ?? ""} ${text(r["address"]) ?? ""}`);
+    const source_url = https(r["source_url"]);
+    if (!title || !start_time || !venue_name || !source_url || r["is_mice"] !== true) return [];
+    const end = date(r["end_time"]);
+    const end_time = end && Date.parse(end) > Date.parse(start_time) ? end : null;
+    const date_only = r["date_only"] === true || /^\d{4}-\d{2}-\d{2}$/.test(String(r["start_time"]));
+    const event = { title, start_time, end_time, venue_name, source_url, source_links: [...new Set([source, source_url])], date_only,
+      address: text(r["address"]), description: text(r["description"]), image_url: https(r["image_url"]), ticket_price: text(r["ticket_price"]) };
+    return miceActive(event, now) ? [event] : [];
+  });
+}
