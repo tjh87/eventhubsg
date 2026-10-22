@@ -1,0 +1,61 @@
+import { MICE_SOURCES, miceIdentity, normalizeMiceEvents, type MiceEvent } from "./mice";
+import { eventUpdate } from "./event-changes";
+
+export async function runMiceIngestion(sourceId: string) {
+  const source = MICE_SOURCES.find((s) => s.id === sourceId);
+  if (!source) throw new Error("Unknown MICE source");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: busy } = await supabaseAdmin.from("mice_ingestion_runs").select("id").eq("source_url", source.url).eq("status", "running").gte("started_at", new Date(Date.now() - 10 * 60_000).toISOString()).limit(1);
+  if (busy?.length) return { source: source.label, skipped: true };
+  const { data: run, error: runError } = await supabaseAdmin.from("mice_ingestion_runs").insert({ source_url: source.url }).select("id").single();
+  if (runError || !run) throw runError ?? new Error("Unable to start import");
+  try {
+    const directKey = process.env["FIRECRAWL_DIRECT_API_KEY"];
+    const connectionKey = process.env["FIRECRAWL_API_KEY"];
+    const lovableKey = process.env["LOVABLE_API_KEY"];
+    if (!directKey && (!connectionKey || !lovableKey)) throw new Error("Firecrawl is not configured");
+    const headers = new Headers({ "Content-Type": "application/json" });
+    if (directKey) headers.set("Authorization", `Bearer ${directKey}`);
+    else if (connectionKey && lovableKey) { headers.set("Authorization", `Bearer ${lovableKey}`); headers.set("X-Connection-Api-Key", connectionKey); }
+    const response = await fetch(directKey ? "https://api.firecrawl.dev/v2/scrape" : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
+      method: "POST", headers, signal: AbortSignal.timeout(240_000),
+      body: JSON.stringify({ url: source.url, location: { country: "SG", languages: ["en"] }, onlyMainContent: true, waitFor: 3000,
+        formats: [{ type: "json", prompt: `Today is ${new Date().toISOString().slice(0, 10)}. Extract all upcoming or ongoing MICE events (meetings, trade fairs, exhibitions, conferences, conventions) physically at Singapore EXPO, Sands Expo/Marina Bay Sands, Suntec, or another explicitly named Singapore convention/exhibition centre. Exclude shopping promotions, concerts, attractions, venue advertisements and events outside Singapore. Return an events array with title, description, start_time, end_time, date_only, venue_name, address, source_url (event detail URL, never the generic directory), image_url (published cover), ticket_price and is_mice=true. Use only explicitly published dates, year and location. Never change a past year into the current or next year. ISO dates must include timezone +08:00; use YYYY-MM-DD and date_only=true when only a date is published. Missing end time is null; for published inclusive date-only end dates return midnight +08:00 the following day. Do not invent events, prices, times or URLs. If no qualifying dated events are published return events: [].` }] }),
+    });
+    if (!response.ok) throw new Error(`Firecrawl ${response.status}: ${(await response.text()).slice(0, 400)}`);
+    const payload = await response.json() as { success?: boolean; error?: string; data?: { json?: unknown }; json?: unknown };
+    if (payload.success === false) throw new Error(payload.error ?? "Firecrawl scrape failed");
+    const raw = normalizeMiceEvents(payload.data?.json ?? payload.json, source.url, Date.now());
+    const { data, error } = await supabaseAdmin.from("mice_events").select("*");
+    if (error) throw error;
+    const existing = (data ?? []) as unknown as MiceEvent[];
+    let kept = 0; let merged = 0;
+    for (const event of raw) {
+      const old = existing.find((e) => e.source_url === event.source_url || miceIdentity(e) === miceIdentity(event));
+      if (old) {
+        const links = [...new Set([...old.source_links, ...event.source_links])].sort();
+        const candidate = { ...event, source_url: old.source_url, source_links: links,
+          description: event.description ?? old.description, image_url: event.image_url ?? old.image_url,
+          address: event.address ?? old.address, ticket_price: event.ticket_price ?? old.ticket_price, end_time: event.end_time ?? old.end_time };
+        const update = eventUpdate(old, candidate, new Date().toISOString());
+        if (update) {
+          const { error } = await supabaseAdmin.from("mice_events").update(update).eq("id", old.id);
+          if (error) throw error;
+          if (links.length > old.source_links.length) merged++;
+          Object.assign(old, update);
+        }
+      } else {
+        const { data: inserted, error } = await supabaseAdmin.from("mice_events").upsert(event, { onConflict: "source_url" }).select("*").single();
+        if (error) throw error;
+        if (inserted) existing.push(inserted as unknown as MiceEvent);
+      }
+      kept++;
+    }
+    await supabaseAdmin.from("mice_ingestion_runs").update({ status: "ok", found: raw.length, kept, merged, finished_at: new Date().toISOString() }).eq("id", run.id);
+    return { source: source.label, found: raw.length, kept, merged };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await supabaseAdmin.from("mice_ingestion_runs").update({ status: "error", error: message.slice(0, 500), finished_at: new Date().toISOString() }).eq("id", run.id);
+    return { source: source.label, error: message };
+  }
+}
