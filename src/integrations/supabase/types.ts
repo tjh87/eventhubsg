@@ -235,6 +235,93 @@ export type Database = {
         }
         Relationships: []
       }
+      mice_events: {
+        Row: {
+          address: string | null
+          created_at: string
+          date_only: boolean
+          description: string | null
+          end_time: string | null
+          id: string
+          image_url: string | null
+          source_links: Json
+          source_url: string
+          start_time: string
+          ticket_price: string | null
+          title: string
+          updated_at: string
+          venue_name: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          date_only?: boolean
+          description?: string | null
+          end_time?: string | null
+          id?: string
+          image_url?: string | null
+          source_links?: Json
+          source_url: string
+          start_time: string
+          ticket_price?: string | null
+          title: string
+          updated_at?: string
+          venue_name: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          date_only?: boolean
+          description?: string | null
+          end_time?: string | null
+          id?: string
+          image_url?: string | null
+          source_links?: Json
+          source_url?: string
+          start_time?: string
+          ticket_price?: string | null
+          title?: string
+          updated_at?: string
+          venue_name?: string
+        }
+        Relationships: []
+      }
+      mice_ingestion_runs: {
+        Row: {
+          error: string | null
+          finished_at: string | null
+          found: number
+          id: string
+          kept: number
+          merged: number
+          source_url: string
+          started_at: string
+          status: string
+        }
+        Insert: {
+          error?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: string
+          kept?: number
+          merged?: number
+          source_url: string
+          started_at?: string
+          status?: string
+        }
+        Update: {
+          error?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: string
+          kept?: number
+          merged?: number
+          source_url?: string
+          started_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
       scheduler_config: {
         Row: {
           id: number
