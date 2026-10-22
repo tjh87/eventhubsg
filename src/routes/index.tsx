@@ -530,10 +530,12 @@ function Workspace() {
               </div>
             </Panel>
             <Handle />
-            <Panel defaultSize={32} minSize={24} className="overflow-y-auto bg-background">
+            <Panel defaultSize={32} minSize={24} className="min-h-0 bg-background">
+              <div className="h-full min-h-0 overflow-y-auto overscroll-contain" role="region" aria-label="Event details">
               <AnimatePresence mode="wait">
                 {active ? <Inspector key={active.id} e={active} attendance={attendance} /> : null}
               </AnimatePresence>
+              </div>
             </Panel>
           </PanelGroup>
         </Panel>
