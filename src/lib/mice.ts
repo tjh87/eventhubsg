@@ -38,7 +38,7 @@ export function miceIdentity(e: Pick<MiceEvent, "title" | "start_time" | "venue_
 }
 export function normalizeMiceEvents(input: unknown, source: string, now: number): Omit<MiceEvent, "id" | "created_at" | "updated_at">[] {
   const rows = Array.isArray(input) ? input : input && typeof input === "object" ? Object.values(input).find(Array.isArray) ?? [] : [];
-  const text = (v: unknown) => typeof v === "string" && v.trim() ? v.trim() : null;
+  const text = (v: unknown) => typeof v === "string" && v.trim() && !/^(?:null|undefined|n\/?a|tba|tbd)$/i.test(v.trim()) ? v.trim() : null;
   const https = (v: unknown) => { try { const u = new URL(String(v)); return u.protocol === "https:" ? u.href : null; } catch { return null; } };
   const date = (v: unknown) => { const s = text(v); if (!s || !/^\d{4}-\d{2}-\d{2}(?:$|T.*(?:Z|[+-]\d{2}:\d{2})$)/.test(s)) return null; const t = Date.parse(s.length === 10 ? `${s}T00:00:00+08:00` : s); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
   return rows.flatMap((raw) => {
@@ -47,7 +47,7 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
     const title = text(r["title"]); const start_time = date(r["start_time"]);
     const venue_name = miceVenue(`${text(r["venue_name"]) ?? ""} ${text(r["address"]) ?? ""}`);
     const source_url = https(r["source_url"]);
-    if (!title || !start_time || !venue_name || !source_url || r["is_mice"] !== true) return [];
+    if (!title || !isMiceTitle(title) || !start_time || !venue_name || !source_url || r["is_mice"] !== true) return [];
     const end = date(r["end_time"]);
     const end_time = end && Date.parse(end) > Date.parse(start_time) ? end : null;
     const date_only = r["date_only"] === true || /^\d{4}-\d{2}-\d{2}$/.test(String(r["start_time"]));
@@ -55,4 +55,8 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
       address: text(r["address"]), description: text(r["description"]), image_url: https(r["image_url"]), ticket_price: text(r["ticket_price"]) };
     return miceActive(event, now) ? [event] : [];
   });
+}
+export function isMiceTitle(title: string): boolean {
+  return /\b(?:expo|exhibitions?|trade (?:show|fair)|fairs?|conferences?|summits?|conventions?|forums?|congress|symposium|tradeshow|show)\b/i.test(title)
+    && !/\b(?:general events|lunchtime workshops?|get healthy|fitness|piloxing)\b/i.test(title);
 }

@@ -29,3 +29,9 @@ test("same convention on multiple sources has one venue-and-date identity", () =
   const b = normalizeMiceEvents([{ ...raw, title: "Trade Expo!", source_url: "https://10times.com/trade-expo" }], "https://10times.com", now)[0];
   assert.ok(a); assert.ok(b); assert.equal(miceIdentity(a), miceIdentity(b));
 });
+test("non-MICE venue activities and placeholder prices are not imported", () => {
+  for (const title of ["Get Healthy at Home", "Lunchtime Workshops", "KpopX Fitness & Piloxing", "General Events - Week of 19 Oct"]) {
+    assert.equal(normalizeMiceEvents([{ ...raw, title }], source, now).length, 0);
+  }
+  assert.equal(normalizeMiceEvents([{ ...raw, ticket_price: "null" }], source, now)[0]?.ticket_price, null);
+});

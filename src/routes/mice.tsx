@@ -9,7 +9,7 @@ import { TimeRange } from "@/components/EventBits";
 import { useNow } from "@/components/Countdown";
 import { miceQuery } from "@/lib/mice-query";
 import { getMiceStatus } from "@/lib/mice-status.functions";
-import { miceActive, type MiceEvent } from "@/lib/mice";
+import { isMiceTitle, miceActive, type MiceEvent } from "@/lib/mice";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/event-hub-sg-mark-transparent.png";
 
@@ -31,7 +31,7 @@ function MiceWorkspace() {
   const [query, setQuery] = useState(""); const [venue, setVenue] = useState<string | null>(null); const [selected, setSelected] = useState<string | null>(null);
   const getStatus = useServerFn(getMiceStatus);
   const status = useQuery({ queryKey: ["mice-status"], queryFn: () => getStatus(), refetchInterval: 60_000 });
-  const active = useMemo(() => data.filter((e) => miceActive(e, now)), [data, now]);
+  const active = useMemo(() => data.filter((e) => isMiceTitle(e.title) && miceActive(e, now)), [data, now]);
   const venues = [...new Set(active.map((e) => e.venue_name))].sort();
   const filtered = active.filter((e) => (!venue || e.venue_name === venue) && `${e.title} ${e.description ?? ""} ${e.venue_name}`.toLowerCase().includes(query.toLowerCase()));
   const event = filtered.find((e) => e.id === selected) ?? filtered[0];
