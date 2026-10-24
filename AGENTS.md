@@ -11,7 +11,7 @@
 
 - Ingestion (Firecrawl scrape → AI classify → dedupe → upsert) lives in src/lib/ingest.server.ts, triggered only via the cron-authenticated route /api/public/hooks/ingest — keeps AI/scrape spend off public entry points while TinyFish is unavailable.
 - Calendar feed is /api/public/calendar/feed.ics, built by src/lib/ics.server.ts and always returns a valid calendar (falls back to last good/empty) — subscribed calendars must never break.
-- MICE uses separate public event storage and private per-source import runs, with one authenticated scheduled callback per supplied URL; this preserves the tech feed taxonomy, isolates failures and bounds outbound concurrency. Date-only MICE entries never display invented clock times.
+- MICE uses separate public event storage and private per-source import runs, with one authenticated scheduled callback per supplied URL staggered one minute apart from 07:00 SGT; this preserves the tech feed taxonomy, isolates failures and keeps Firecrawl under its per-minute rate limit. Date-only MICE entries never display invented clock times. Cross-source duplicates merge by detail URL or by same Singapore day and venue with equal or contained title keys (years stripped, shorter key needs 3+ tokens).
 - Resizable panels keep their library-owned overflow hidden; scrollable content lives in a height-constrained inner region so detail panes scroll reliably.
 
 - The interface uses separate mobile and desktop workspace compositions, with theme state applied via `data-theme`; this prevents resizable desktop panes from degrading the phone experience.
