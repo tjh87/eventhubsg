@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { MICE_SOURCES, miceActive, miceIdentity, normalizeMiceEvents } from "./mice";
+import { MICE_SOURCES, miceActive, miceIdentity, miceSameEvent, normalizeMiceEvents } from "./mice";
 const now = Date.parse("2026-10-22T00:05:00Z");
 const source = "https://www.singaporeexpo.com.sg/what-s-on/events-expo";
 const raw = { title: "Trade Expo", start_time: "2026-10-23", end_time: null, venue_name: "Singapore EXPO", source_url: "https://www.singaporeexpo.com.sg/events/trade-expo", is_mice: true };
@@ -28,6 +28,18 @@ test("same convention on multiple sources has one venue-and-date identity", () =
   const a = normalizeMiceEvents([raw], source, now)[0];
   const b = normalizeMiceEvents([{ ...raw, title: "Trade Expo!", source_url: "https://10times.com/trade-expo" }], "https://10times.com", now)[0];
   assert.ok(a); assert.ok(b); assert.equal(miceIdentity(a), miceIdentity(b));
+});
+test("year and acronym title variants of the same convention merge, unrelated titles do not", () => {
+  const a = normalizeMiceEvents([raw], source, now)[0]; assert.ok(a);
+  const yearVariant = { ...a, title: "Trade Expo 2026" };
+  const acronym = { ...a, title: "ACES - Asia Clean Energy Summit 2026" };
+  const acronymBase = { ...a, title: "Asia Clean Energy Summit" };
+  const otherVenue = { ...acronymBase, venue_name: "Suntec Singapore" };
+  const shortTitle = { ...a, title: "Expo" };
+  assert.equal(miceSameEvent(a, yearVariant), true);
+  assert.equal(miceSameEvent(acronym, acronymBase), true);
+  assert.equal(miceSameEvent(acronym, otherVenue), false);
+  assert.equal(miceSameEvent(a, shortTitle), false);
 });
 test("non-MICE venue activities and placeholder prices are not imported", () => {
   for (const title of ["Get Healthy at Home", "Lunchtime Workshops", "KpopX Fitness & Piloxing", "General Events - Week of 19 Oct"]) {

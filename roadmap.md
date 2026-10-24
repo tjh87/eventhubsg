@@ -10,7 +10,7 @@
 - [x] Fix intermittent thumbnail loading across event cards and details; verify real images and failure recovery.
 - [x] Make all logo lockups return to the main feed and include all published event locations in venue analytics.
 - [x] Apply all-source archive coverage and truthful shared counting rules to every analytics panel, KPI and drilldown; test and verify.
-- [ ] Fix desktop event detail scrolling and verify mouse-wheel scrolling in both directions.
-- [ ] Add a separate Singapore MICE section, import the supplied venue/directory pages daily alongside existing schedules, and test Firecrawl ingestion.
+- [x] Fix desktop event detail scrolling and verify mouse-wheel scrolling in both directions.
+- [x] Add a separate Singapore MICE section, import the supplied venue/directory pages daily alongside existing schedules, and test Firecrawl ingestion.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
 - [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).

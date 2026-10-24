@@ -33,8 +33,19 @@ export function miceActive(e: Pick<MiceEvent, "start_time" | "end_time" | "date_
   const end = e.end_time ? Date.parse(e.end_time) : NaN;
   return Number.isFinite(start) && (Number.isFinite(end) ? end : e.date_only ? start + 86400_000 : start + 2.5 * 3600_000) > now;
 }
+export function miceTitleKey(title: string): string {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b20\d{2}\b/g, " ").replace(/\s+/g, " ").trim();
+}
 export function miceIdentity(e: Pick<MiceEvent, "title" | "start_time" | "venue_name">): string {
-  return `${e.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}|${new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10)}|${e.venue_name.toLowerCase()}`;
+  return `${miceTitleKey(e.title)}|${new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10)}|${e.venue_name.toLowerCase()}`;
+}
+export function miceSameEvent(a: Pick<MiceEvent, "title" | "start_time" | "venue_name">, b: Pick<MiceEvent, "title" | "start_time" | "venue_name">): boolean {
+  const day = (e: Pick<MiceEvent, "start_time">) => new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10);
+  if (day(a) !== day(b) || a.venue_name.toLowerCase() !== b.venue_name.toLowerCase()) return false;
+  const ta = miceTitleKey(a.title); const tb = miceTitleKey(b.title);
+  if (ta === tb) return true;
+  const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+  return short.split(" ").length >= 3 && long.includes(short);
 }
 export function normalizeMiceEvents(input: unknown, source: string, now: number): Omit<MiceEvent, "id" | "created_at" | "updated_at">[] {
   const rows = Array.isArray(input) ? input : input && typeof input === "object" ? Object.values(input).find(Array.isArray) ?? [] : [];

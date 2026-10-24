@@ -1,4 +1,4 @@
-import { MICE_SOURCES, miceIdentity, normalizeMiceEvents, type MiceEvent } from "./mice";
+import { MICE_SOURCES, miceSameEvent, normalizeMiceEvents, type MiceEvent } from "./mice";
 import { eventUpdate } from "./event-changes";
 
 export async function runMiceIngestion(sourceId: string) {
@@ -31,7 +31,7 @@ export async function runMiceIngestion(sourceId: string) {
     const existing = (data ?? []) as unknown as MiceEvent[];
     let kept = 0; let merged = 0;
     for (const event of raw) {
-      const old = existing.find((e) => e.source_url === event.source_url || miceIdentity(e) === miceIdentity(event));
+      const old = existing.find((e) => e.source_url === event.source_url || miceSameEvent(e, event));
       if (old) {
         const links = [...new Set([...old.source_links, ...event.source_links])].sort();
         const candidate = { ...event, source_url: old.source_url, source_links: links,
