@@ -32,12 +32,13 @@ test("same convention on multiple sources has one venue-and-date identity", () =
 test("year and acronym title variants of the same convention merge, unrelated titles do not", () => {
   const a = normalizeMiceEvents([raw], source, now)[0]; assert.ok(a);
   const yearVariant = { ...a, title: "Trade Expo 2026" };
-  const acronymVariant = { ...a, title: "TE - Trade Expo" };
-  const otherVenue = { ...a, venue_name: "Suntec Singapore" };
+  const acronym = { ...a, title: "ACES - Asia Clean Energy Summit 2026" };
+  const acronymBase = { ...a, title: "Asia Clean Energy Summit" };
+  const otherVenue = { ...acronymBase, venue_name: "Suntec Singapore" };
   const shortTitle = { ...a, title: "Expo" };
   assert.equal(miceSameEvent(a, yearVariant), true);
-  assert.equal(miceSameEvent(a, acronymVariant), true);
-  assert.equal(miceSameEvent(a, otherVenue), false);
+  assert.equal(miceSameEvent(acronym, acronymBase), true);
+  assert.equal(miceSameEvent(acronym, otherVenue), false);
   assert.equal(miceSameEvent(a, shortTitle), false);
 });
 test("non-MICE venue activities and placeholder prices are not imported", () => {
