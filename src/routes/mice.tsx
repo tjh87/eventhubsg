@@ -9,7 +9,7 @@ import { TimeRange } from "@/components/EventBits";
 import { useNow } from "@/components/Countdown";
 import { miceQuery } from "@/lib/mice-query";
 import { getMiceStatus } from "@/lib/mice-status.functions";
-import { miceActive, type MiceEvent } from "@/lib/mice";
+import { isMiceTitle, miceActive, type MiceEvent } from "@/lib/mice";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/event-hub-sg-mark-transparent.png";
 
@@ -31,7 +31,7 @@ function MiceWorkspace() {
   const [query, setQuery] = useState(""); const [venue, setVenue] = useState<string | null>(null); const [selected, setSelected] = useState<string | null>(null);
   const getStatus = useServerFn(getMiceStatus);
   const status = useQuery({ queryKey: ["mice-status"], queryFn: () => getStatus(), refetchInterval: 60_000 });
-  const active = useMemo(() => data.filter((e) => miceActive(e, now)), [data, now]);
+  const active = useMemo(() => data.filter((e) => isMiceTitle(e.title) && miceActive(e, now)), [data, now]);
   const venues = [...new Set(active.map((e) => e.venue_name))].sort();
   const filtered = active.filter((e) => (!venue || e.venue_name === venue) && `${e.title} ${e.description ?? ""} ${e.venue_name}`.toLowerCase().includes(query.toLowerCase()));
   const event = filtered.find((e) => e.id === selected) ?? filtered[0];
@@ -53,7 +53,7 @@ function MiceWorkspace() {
           <div className="mt-2 flex items-center justify-between gap-2"><span className="font-mono text-[10px] text-muted-foreground">{e.ticket_price ?? "Price unannounced"}</span><Button asChild size="sm" variant="outline"><a href={e.source_url} target="_blank" rel="noreferrer">Event website<ArrowUpRight/></a></Button></div>
           {selected === e.id && <div className="mt-3 border-t border-border pt-3 md:hidden"><p className="whitespace-pre-line text-sm leading-relaxed">{e.description ?? "Description not published."}</p><div className="mt-2 text-xs text-muted-foreground">{e.address}</div></div>}
         </article>)}</div>
-        <details className="mt-4 border-t border-border pt-3"><summary className="cursor-pointer font-mono text-xs text-muted-foreground">Import status · daily 07:00 SGT</summary><div className="mt-2 divide-y divide-border">{status.data?.map((s) => <div key={s.id} className="flex flex-wrap justify-between gap-1 py-1.5 font-mono text-[10px]"><a href={s.url} target="_blank" rel="noreferrer" className="text-primary">{s.label}</a><span className="text-muted-foreground">{s.status} · {s.kept} events{s.finished_at ? ` · ${new Date(s.finished_at).toLocaleString("en-SG", { timeZone: "Asia/Singapore" })}` : ""}</span></div>)}{status.isError && <p className="text-xs text-muted-foreground">Import status temporarily unavailable.</p>}</div></details>
+        <details className="mt-4 border-t border-border pt-3"><summary className="cursor-pointer font-mono text-xs text-muted-foreground">Import status · daily from 07:00 SGT</summary><div className="mt-2 divide-y divide-border">{status.data?.map((s) => <div key={s.id} className="flex flex-wrap justify-between gap-1 py-1.5 font-mono text-[10px]"><a href={s.url} target="_blank" rel="noreferrer" className="text-primary">{s.label}</a><span className="text-muted-foreground">{s.status} · {s.kept} events{s.finished_at ? ` · ${new Date(s.finished_at).toLocaleString("en-SG", { timeZone: "Asia/Singapore" })}` : ""}</span></div>)}{status.isError && <p className="text-xs text-muted-foreground">Import status temporarily unavailable.</p>}</div></details>
       </main>
       <aside className="hidden min-h-0 overflow-y-auto overscroll-contain border-l border-border p-4 md:block" aria-label="MICE event details">
         {event ? <div key={event.id}>{event.image_url && <EventImage src={event.image_url} alt={event.title} className="mb-3 aspect-video w-full rounded"/>}<h2 className="text-xl font-semibold">{event.title}</h2><div className="mt-2 font-mono text-xs text-muted-foreground">{dateLabel(event)}{!event.date_only && <div className="mt-1"><TimeRange start={event.start_time} end={event.end_time}/></div>}</div><div className="my-3 flex items-center gap-2 text-sm"><MapPin className="size-4 text-primary"/>{event.venue_name}</div>{event.address && <p className="mb-3 text-xs text-muted-foreground">{event.address}</p>}<Button asChild className="mb-4 w-full"><a href={event.source_url} target="_blank" rel="noreferrer">Event website<ArrowUpRight/></a></Button><p className="whitespace-pre-line text-sm leading-relaxed">{event.description ?? "Description not published."}</p><h3 className="mb-2 mt-5 text-xs font-semibold uppercase text-muted-foreground">Listed on</h3><div className="flex flex-col gap-1">{event.source_links.map((url) => <Button key={url} asChild variant="link" className="h-auto justify-start whitespace-normal p-0 text-left text-xs"><a href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}<ArrowUpRight className="size-3"/></a></Button>)}</div></div> : <div className="py-12 text-center text-sm text-muted-foreground">No event selected.</div>}

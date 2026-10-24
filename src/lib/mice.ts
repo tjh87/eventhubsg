@@ -33,12 +33,23 @@ export function miceActive(e: Pick<MiceEvent, "start_time" | "end_time" | "date_
   const end = e.end_time ? Date.parse(e.end_time) : NaN;
   return Number.isFinite(start) && (Number.isFinite(end) ? end : e.date_only ? start + 86400_000 : start + 2.5 * 3600_000) > now;
 }
+export function miceTitleKey(title: string): string {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b20\d{2}\b/g, " ").replace(/\s+/g, " ").trim();
+}
 export function miceIdentity(e: Pick<MiceEvent, "title" | "start_time" | "venue_name">): string {
-  return `${e.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()}|${new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10)}|${e.venue_name.toLowerCase()}`;
+  return `${miceTitleKey(e.title)}|${new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10)}|${e.venue_name.toLowerCase()}`;
+}
+export function miceSameEvent(a: Pick<MiceEvent, "title" | "start_time" | "venue_name">, b: Pick<MiceEvent, "title" | "start_time" | "venue_name">): boolean {
+  const day = (e: Pick<MiceEvent, "start_time">) => new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10);
+  if (day(a) !== day(b) || a.venue_name.toLowerCase() !== b.venue_name.toLowerCase()) return false;
+  const ta = miceTitleKey(a.title); const tb = miceTitleKey(b.title);
+  if (ta === tb) return true;
+  const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+  return short.split(" ").length >= 3 && long.includes(short);
 }
 export function normalizeMiceEvents(input: unknown, source: string, now: number): Omit<MiceEvent, "id" | "created_at" | "updated_at">[] {
   const rows = Array.isArray(input) ? input : input && typeof input === "object" ? Object.values(input).find(Array.isArray) ?? [] : [];
-  const text = (v: unknown) => typeof v === "string" && v.trim() ? v.trim() : null;
+  const text = (v: unknown) => typeof v === "string" && v.trim() && !/^(?:null|undefined|n\/?a|tba|tbd)$/i.test(v.trim()) ? v.trim() : null;
   const https = (v: unknown) => { try { const u = new URL(String(v)); return u.protocol === "https:" ? u.href : null; } catch { return null; } };
   const date = (v: unknown) => { const s = text(v); if (!s || !/^\d{4}-\d{2}-\d{2}(?:$|T.*(?:Z|[+-]\d{2}:\d{2})$)/.test(s)) return null; const t = Date.parse(s.length === 10 ? `${s}T00:00:00+08:00` : s); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
   return rows.flatMap((raw) => {
@@ -47,7 +58,7 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
     const title = text(r["title"]); const start_time = date(r["start_time"]);
     const venue_name = miceVenue(`${text(r["venue_name"]) ?? ""} ${text(r["address"]) ?? ""}`);
     const source_url = https(r["source_url"]);
-    if (!title || !start_time || !venue_name || !source_url || r["is_mice"] !== true) return [];
+    if (!title || !isMiceTitle(title) || !start_time || !venue_name || !source_url || r["is_mice"] !== true) return [];
     const end = date(r["end_time"]);
     const end_time = end && Date.parse(end) > Date.parse(start_time) ? end : null;
     const date_only = r["date_only"] === true || /^\d{4}-\d{2}-\d{2}$/.test(String(r["start_time"]));
@@ -55,4 +66,8 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
       address: text(r["address"]), description: text(r["description"]), image_url: https(r["image_url"]), ticket_price: text(r["ticket_price"]) };
     return miceActive(event, now) ? [event] : [];
   });
+}
+export function isMiceTitle(title: string): boolean {
+  return /\b(?:expo|exhibitions?|trade (?:show|fair)|fairs?|conferences?|summits?|conventions?|forums?|congress|symposium|tradeshow|show)\b/i.test(title)
+    && !/\b(?:general events|lunchtime workshops?|get healthy|fitness|piloxing)\b/i.test(title);
 }
