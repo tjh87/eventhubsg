@@ -2076,6 +2076,50 @@ function Telemetry() {
             </div>
           </div>
         ))}
+        {(() => {
+          const status = miceRows.some((r) => r.status === "error" || r.status === "timed out")
+            ? "error"
+            : miceRows.some((r) => r.status === "running")
+              ? "running"
+              : miceRows.length
+                ? "ok"
+                : "idle";
+          const kept = miceRows.reduce((n, r) => n + r.kept, 0);
+          const lastRun = miceRows.map((r) => r.finished_at).filter((v): v is string => !!v).sort().at(-1) ?? null;
+          return (
+            <div className="bg-background p-3">
+              <div className="flex items-center gap-1.5">
+                <Building2 className="size-3 text-muted-foreground" />
+                <span>MICE</span>
+                <span
+                  className={cn(
+                    "ml-auto rounded-sm px-1 text-[9px] uppercase",
+                    status === "ok"
+                      ? "bg-primary/15 text-primary"
+                      : status === "error"
+                        ? "bg-destructive/15 text-destructive"
+                        : status === "running"
+                          ? "bg-warn/15 text-warn"
+                          : "text-muted-foreground",
+                  )}
+                >
+                  {status}
+                </span>
+              </div>
+              <div className="mt-2 space-y-0.5 text-muted-foreground">
+                <div>
+                  last run {ago(lastRun)}
+                  {lastRun
+                    ? ` · ${new Date(lastRun).toLocaleString("en-SG", { timeZone: "Asia/Singapore", dateStyle: "medium", timeStyle: "short" })}`
+                    : ""}
+                </div>
+                <div className="text-foreground">
+                  {kept} kept across {miceRows.length} sources · Saturdays 07:00 SGT
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
       <AiUsagePanel />
     </div>
