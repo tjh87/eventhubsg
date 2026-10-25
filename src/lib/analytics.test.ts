@@ -160,4 +160,13 @@ describe("Singapore analytics rules", () => {
     assert.equal(panels.weekly_momentum.find((p) => p.label === "Next week")?.value, 1);
     assert.equal(panels.domain_breakdown[0]?.secondaryValue, 100);
   });
+});test("month and week buckets use Singapore calendar boundaries", () => {
+  const rows = [
+    event("sat-night", "2026-10-31T16:30:00Z"),
+    event("sun-morning", "2026-11-01T01:00:00Z"),
+    event("sun-late", "2026-11-01T15:59:59Z"),
+  ];
+  const panels = analyticsPanels(rows, Date.parse("2026-10-24T00:00:00Z"));
+  assert.deepEqual(panels.by_month.map((p) => [p.id, p.value]), [["2026-11", 3]]);
+  assert.deepEqual(panels.by_week.map((p) => [p.id, p.value]), [["2026-10-26", 3]]);
 });
