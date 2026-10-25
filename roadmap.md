@@ -13,4 +13,4 @@
 - [x] Fix desktop event detail scrolling and verify mouse-wheel scrolling in both directions.
 - [x] Add a separate Singapore MICE section, import the supplied venue/directory pages daily alongside existing schedules, and test Firecrawl ingestion.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
-- [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).
+- [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).- [x] Reschedule MICE imports to Saturdays 07:00-07:15 SGT, add per-panel date ranges and month/week panels to analytics, show overall MICE status in the main telemetry, highlight MICE events starting within a week, and default the main feed to AI/Tech/Finance with Show all.
