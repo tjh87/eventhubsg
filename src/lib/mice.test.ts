@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { MICE_SOURCES, miceActive, miceIdentity, miceSameEvent, normalizeMiceEvents } from "./mice";
+import { MICE_SOURCES, miceActive, miceIdentity, miceSameEvent, miceWithinWeek, normalizeMiceEvents } from "./mice";
 const now = Date.parse("2026-10-22T00:05:00Z");
 const source = "https://www.singaporeexpo.com.sg/what-s-on/events-expo";
 const raw = { title: "Trade Expo", start_time: "2026-10-23", end_time: null, venue_name: "Singapore EXPO", source_url: "https://www.singaporeexpo.com.sg/events/trade-expo", is_mice: true };
@@ -46,4 +46,10 @@ test("non-MICE venue activities and placeholder prices are not imported", () => 
     assert.equal(normalizeMiceEvents([{ ...raw, title }], source, now).length, 0);
   }
   assert.equal(normalizeMiceEvents([{ ...raw, ticket_price: "null" }], source, now)[0]?.ticket_price, null);
+});test("events starting within seven days get the this-week highlight", () => {
+  const at = Date.parse("2026-10-24T00:00:00Z");
+  assert.equal(miceWithinWeek({ start_time: "2026-10-26T01:00:00Z" }, at), true);
+  assert.equal(miceWithinWeek({ start_time: "2026-10-31T00:00:00Z" }, at), false);
+  assert.equal(miceWithinWeek({ start_time: "2026-10-20T01:00:00Z" }, at), false);
+  assert.equal(miceWithinWeek({ start_time: "not-a-date" }, at), false);
 });

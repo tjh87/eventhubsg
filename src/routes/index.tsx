@@ -34,6 +34,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { getAiUsage, getScrapeStatus } from "@/lib/status.functions";
+import { getMiceStatus } from "@/lib/mice-status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
@@ -108,7 +109,7 @@ function Workspace() {
     () => filterTimeWindow(retainedEvents, "upcoming", workspaceNow),
     [retainedEvents, workspaceNow],
   );
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(["cat:AI", "cat:Tech", "cat:Finance"]));
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState<WhenFilter>(EMPTY_WHEN);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -2013,6 +2014,12 @@ function Telemetry() {
     queryFn: () => fetchStatus(),
     refetchInterval: 30_000,
   });
+  const fetchMiceStatus = useServerFn(getMiceStatus);
+  const { data: miceRows = [] } = useQuery({
+    queryKey: ["mice-status"],
+    queryFn: () => fetchMiceStatus(),
+    refetchInterval: 60_000,
+  });
   const now = useNow(30_000);
   const ago = (iso: string | null) => agoStr(now, iso);
   const total = rows.reduce((n, r) => n + r.events, 0);
@@ -2030,7 +2037,7 @@ function Telemetry() {
           {" · "}{total} upcoming
         </span>
       </div>
-      <div className="grid flex-1 grid-cols-1 gap-px overflow-y-auto bg-border sm:grid-cols-3">
+      <div className="grid flex-1 grid-cols-1 gap-px overflow-y-auto bg-border sm:grid-cols-2 xl:grid-cols-4">
         {rows.map((r) => (
           <div key={r.platform} className="bg-background p-3">
             <div className="flex items-center gap-1.5">
@@ -2069,6 +2076,50 @@ function Telemetry() {
             </div>
           </div>
         ))}
+        {(() => {
+          const status = miceRows.some((r) => r.status === "error" || r.status === "timed out")
+            ? "error"
+            : miceRows.some((r) => r.status === "running")
+              ? "running"
+              : miceRows.length
+                ? "ok"
+                : "idle";
+          const kept = miceRows.reduce((n, r) => n + r.kept, 0);
+          const lastRun = miceRows.map((r) => r.finished_at).filter((v): v is string => !!v).sort().at(-1) ?? null;
+          return (
+            <div className="bg-background p-3">
+              <div className="flex items-center gap-1.5">
+                <Building2 className="size-3 text-muted-foreground" />
+                <span>MICE</span>
+                <span
+                  className={cn(
+                    "ml-auto rounded-sm px-1 text-[9px] uppercase",
+                    status === "ok"
+                      ? "bg-primary/15 text-primary"
+                      : status === "error"
+                        ? "bg-destructive/15 text-destructive"
+                        : status === "running"
+                          ? "bg-warn/15 text-warn"
+                          : "text-muted-foreground",
+                  )}
+                >
+                  {status}
+                </span>
+              </div>
+              <div className="mt-2 space-y-0.5 text-muted-foreground">
+                <div>
+                  last run {ago(lastRun)}
+                  {lastRun
+                    ? ` · ${new Date(lastRun).toLocaleString("en-SG", { timeZone: "Asia/Singapore", dateStyle: "medium", timeStyle: "short" })}`
+                    : ""}
+                </div>
+                <div className="text-foreground">
+                  {kept} kept across {miceRows.length} sources · Saturdays 07:00 SGT
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
       <AiUsagePanel />
     </div>
