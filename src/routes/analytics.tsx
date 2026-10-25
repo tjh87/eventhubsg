@@ -7,7 +7,7 @@ import { AnalyticsChart } from "@/components/AnalyticsChart";
 import { HelpHint } from "@/components/HelpHint";
 import { analyticsQuery } from "@/lib/analytics-query";
 import { PANELS, analyticsPanels, filterAnalyticsScope, audienceStats, reportedRsvps, eventSources, isActiveEvent, eventVenue, eventVenueKey, type ChartType, type DataPoint, type PanelId, type TimeWindow } from "@/lib/analytics";
-import { CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
+import { CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { useNow } from "@/components/Countdown";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/event-hub-sg-mark-transparent.png";
@@ -36,6 +36,8 @@ const PANEL_HINTS: Record<PanelId, string> = {
   top_venues: "The six busiest published locations across all sources in your current scope. Uses addresses when names are missing; merged events count once.",
   crowd_tiers: "Groups use available source-reported RSVPs, not attendance or ticket sales. Stored zeroes cannot distinguish missing data from reported zero.",
   weekly_momentum: "Future event starts by Singapore calendar week. Week 4+ includes all later weeks.",
+  by_month: "Event starts grouped by Singapore calendar month. Use the date range to focus on a period.",
+  by_week: "Event starts grouped by Singapore week, Monday to Sunday. Use the date range to focus on a period.",
 };
 const WINDOW_HINTS: Record<TimeWindow, string> = {
   all: "All retained records, including ended events.",
@@ -58,7 +60,19 @@ function AnalyticsStudio() {
   const [venue, setVenue] = useState<string | null>(null);
   const [selection, setSelection] = useState<{ panel: PanelId; point: DataPoint } | null>(null);
   const filtered = useMemo(() => filterAnalyticsScope(events, { window, now, category, source, venue }), [events, window, now, category, source, venue]);
-  const datasets = useMemo(() => analyticsPanels(filtered, now), [filtered, now]);
+  const [ranges, setRanges] = useState<Partial<Record<PanelId, { from: string; to: string }>>>({});
+  const datasets = useMemo(() => {
+    const inRange = (e: EventRow, from?: string, to?: string) => {
+      if (!Number.isFinite(Date.parse(e.start_time))) return false;
+      const day = new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10);
+      return (!from || day >= from) && (!to || day <= to);
+    };
+    return Object.fromEntries(PANELS.map((panel) => {
+      const range = ranges[panel.id];
+      const scoped = range?.from || range?.to ? filtered.filter((e) => inRange(e, range.from, range.to)) : filtered;
+      return [panel.id, analyticsPanels(scoped, now)[panel.id]];
+    })) as Record<PanelId, DataPoint[]>;
+  }, [filtered, ranges, now]);
   const active = events.filter((e) => isActiveEvent(e, now)).length;
   const past = events.filter((e) => Number.isFinite(Date.parse(e.start_time)) && !isActiveEvent(e, now)).length;
   const audience = audienceStats(filtered);
@@ -100,6 +114,12 @@ function AnalyticsStudio() {
         {PANELS.filter((p) => !maximized || p.id === maximized).map((panel, index) => <article key={panel.id} className="min-w-0 rounded-md border border-border bg-card p-2" aria-label={panel.title}>
           <div className="mb-1.5 flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-mono text-[9px] uppercase text-muted-foreground">Dimension {String(PANELS.indexOf(panel) + 1).padStart(2, "0")}</div><div className="flex items-center gap-1"><h2 className="mt-0.5 text-sm font-semibold">{panel.title}</h2><HelpHint label={panel.title}>{PANEL_HINTS[panel.id]}</HelpHint></div></div><Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" title={maximized ? "Restore panels" : `Maximize ${panel.title}`} aria-label={maximized ? "Restore panels" : `Maximize ${panel.title}`} onClick={() => setMaximized(maximized ? null : panel.id)}>{maximized ? <Minimize2/> : <Maximize2/>}</Button></div>
           <div className="mb-1.5 flex flex-wrap gap-1 border-b border-border pb-1">{panel.availableTypes.map((type) => { const Icon = MODES[type].icon; return <Button key={type} variant={modes[panel.id] === type ? "secondary" : "ghost"} size="icon" className="h-7 w-7" aria-label={`${panel.title}: ${MODES[type].label}`} title={MODES[type].label} onClick={() => setModes((old) => ({ ...old, [panel.id]: type }))}><Icon/></Button>; })}</div>
+          <div className="mb-1.5 flex items-center gap-1 border-b border-border pb-1 font-mono text-[9px] text-muted-foreground">
+            <input type="date" aria-label={`${panel.title} from date`} value={ranges[panel.id]?.from ?? ""} onChange={(ev) => setRanges((old) => ({ ...old, [panel.id]: { from: ev.target.value, to: old[panel.id]?.to ?? "" } }))} className="h-6 w-[7rem] rounded border border-border bg-background px-1 text-[10px] text-foreground"/>
+            <span>→</span>
+            <input type="date" aria-label={`${panel.title} to date`} value={ranges[panel.id]?.to ?? ""} onChange={(ev) => setRanges((old) => ({ ...old, [panel.id]: { from: old[panel.id]?.from ?? "", to: ev.target.value } }))} className="h-6 w-[7rem] rounded border border-border bg-background px-1 text-[10px] text-foreground"/>
+            {(ranges[panel.id]?.from || ranges[panel.id]?.to) && <button aria-label={`Clear ${panel.title} date range`} onClick={() => setRanges((old) => { const next = { ...old }; delete next[panel.id]; return next; })} className="ml-auto hover:text-foreground"><X className="size-3"/></button>}
+          </div>
           <AnalyticsChart data={datasets[panel.id]} type={modes[panel.id]} onSelect={(point) => select(panel.id, point)} selected={selection?.panel === panel.id ? selection.point.id : undefined}/>
           <div className="mt-1 border-t border-border pt-1 font-mono text-[9px] text-muted-foreground">{panel.id === "weekly_momentum" ? "Scheduled starts · calendar weeks in SGT" : panel.id === "crowd_tiers" ? "Available RSVP figures · zeroes unverified" : panel.id === "source_platforms" ? "All source links · merged events counted once" : `${datasets[panel.id].reduce((n, p) => n + p.value, 0)} events · available reported RSVPs`}</div>
         </article>)}

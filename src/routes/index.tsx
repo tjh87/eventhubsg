@@ -34,6 +34,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { getAiUsage, getScrapeStatus } from "@/lib/status.functions";
+import { getMiceStatus } from "@/lib/mice-status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
@@ -108,7 +109,7 @@ function Workspace() {
     () => filterTimeWindow(retainedEvents, "upcoming", workspaceNow),
     [retainedEvents, workspaceNow],
   );
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(["cat:AI", "cat:Tech", "cat:Finance"]));
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState<WhenFilter>(EMPTY_WHEN);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -2013,6 +2014,12 @@ function Telemetry() {
     queryFn: () => fetchStatus(),
     refetchInterval: 30_000,
   });
+  const fetchMiceStatus = useServerFn(getMiceStatus);
+  const { data: miceRows = [] } = useQuery({
+    queryKey: ["mice-status"],
+    queryFn: () => fetchMiceStatus(),
+    refetchInterval: 60_000,
+  });
   const now = useNow(30_000);
   const ago = (iso: string | null) => agoStr(now, iso);
   const total = rows.reduce((n, r) => n + r.events, 0);
@@ -2030,7 +2037,7 @@ function Telemetry() {
           {" · "}{total} upcoming
         </span>
       </div>
-      <div className="grid flex-1 grid-cols-1 gap-px overflow-y-auto bg-border sm:grid-cols-3">
+      <div className="grid flex-1 grid-cols-1 gap-px overflow-y-auto bg-border sm:grid-cols-2 xl:grid-cols-4">
         {rows.map((r) => (
           <div key={r.platform} className="bg-background p-3">
             <div className="flex items-center gap-1.5">

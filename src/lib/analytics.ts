@@ -2,7 +2,7 @@ import type { EventRow } from "./events";
 
 export type TimeWindow = "all" | "upcoming" | "past" | "7d" | "14d" | "30d";
 export type ChartType = "bar_v" | "bar_h" | "pie" | "donut" | "line" | "table";
-export type PanelId = "source_platforms" | "domain_breakdown" | "time_slots" | "peak_days" | "ticket_access" | "top_venues" | "crowd_tiers" | "weekly_momentum";
+export type PanelId = "source_platforms" | "domain_breakdown" | "time_slots" | "peak_days" | "ticket_access" | "top_venues" | "crowd_tiers" | "weekly_momentum" | "by_month" | "by_week";
 export interface DataPoint { id: string; label: string; value: number; secondaryValue: number; percentage: number; color: string; eventIds: string[]; }
 export interface PanelConfig { id: PanelId; title: string; chartType: ChartType; availableTypes: ChartType[]; }
 export const PANELS: PanelConfig[] = [
@@ -14,6 +14,8 @@ export const PANELS: PanelConfig[] = [
   { id: "top_venues", title: "Top Singapore venues", chartType: "bar_h", availableTypes: ["bar_h", "bar_v", "table"] },
   { id: "crowd_tiers", title: "Audience scale tiers", chartType: "bar_v", availableTypes: ["bar_v", "bar_h", "donut", "table"] },
   { id: "weekly_momentum", title: "Upcoming calendar momentum", chartType: "line", availableTypes: ["line", "bar_v", "table"] },
+  { id: "by_month", title: "Events by month", chartType: "bar_v", availableTypes: ["bar_v", "line", "bar_h", "table"] },
+  { id: "by_week", title: "Events by week", chartType: "bar_v", availableTypes: ["bar_v", "line", "bar_h", "table"] },
 ];
 
 export function eventEndMs(e: Pick<EventRow, "start_time" | "end_time">): number {
@@ -35,6 +37,21 @@ export function filterTimeWindow(events: EventRow[], window: TimeWindow, now: nu
   });
 }
 function singaporeDate(iso: string): Date { return new Date(Date.parse(iso) + 8 * 3600_000); }
+/** Singapore calendar month key, e.g. "2026-10"; null when the start is unannounced. */
+export function monthKey(iso: string): string | null {
+  if (!Number.isFinite(Date.parse(iso))) return null;
+  return singaporeDate(iso).toISOString().slice(0, 7);
+}
+/** Singapore week key = the Monday (SGT) of the event's week, e.g. "2026-10-26". */
+export function weekKey(iso: string): string | null {
+  if (!Number.isFinite(Date.parse(iso))) return null;
+  const d = singaporeDate(iso);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthLabel = (key: string) => `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
+const weekLabel = (key: string) => `${Number(key.slice(8, 10))} ${MONTHS[Number(key.slice(5, 7)) - 1]}`;
 export function timeSlot(iso: string): string {
   if (!Number.isFinite(Date.parse(iso))) return "unknown";
   const d = singaporeDate(iso);
@@ -132,6 +149,9 @@ export function analyticsPanels(events: EventRow[], now: number): Record<PanelId
   const date = singaporeDate(new Date(now).toISOString());
   const monday = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   const momentumEvents = events.filter((e) => Date.parse(e.start_time) >= now);
+  const monthKeys = [...new Set(events.map((e) => monthKey(e.start_time)).filter((k): k is string => k !== null))].sort();
+  const weekKeys = [...new Set(events.map((e) => weekKey(e.start_time)).filter((k): k is string => k !== null))].sort();
+  const undated = events.some((e) => !Number.isFinite(Date.parse(e.start_time)));
   return {
     source_platforms: group(events, [
       ...ANALYTICS_SOURCES.map((id) => ({ id, label: id === "luma" ? "Luma only" : id === "meetup" ? "Meetup only" : "Eventbrite only", color: `var(--analytics-${id})` })),
@@ -150,5 +170,7 @@ export function analyticsPanels(events: EventRow[], now: number): Record<PanelId
     top_venues: group(events, venueBuckets, (e) => eventVenueKey(e) ?? ""),
     crowd_tiers: group(events, [{ id: "intimate", label: "Intimate · <50" }, { id: "medium", label: "Medium · 50–99" }, { id: "large", label: "Large · 100–199" }, { id: "mega", label: "Mega · 200+" }, { id: "unknown", label: "Not reported / zero unverified" }], (e) => crowdTier(reportedRsvps(e))),
     weekly_momentum: group(momentumEvents, ["This week", "Next week", "Week 3", "Week 4+"].map((label, i) => ({ id: String(i), label })), (e) => String(Math.min(3, Math.floor((singaporeDate(e.start_time).getTime() - monday) / (7 * 86400_000))))),
+    by_month: group(events, [...monthKeys.map((k) => ({ id: k, label: monthLabel(k) })), ...(undated ? [{ id: "unknown", label: "Start unannounced" }] : [])], (e) => monthKey(e.start_time) ?? "unknown"),
+    by_week: group(events, [...weekKeys.map((k) => ({ id: k, label: weekLabel(k) })), ...(undated ? [{ id: "unknown", label: "Start unannounced" }] : [])], (e) => weekKey(e.start_time) ?? "unknown"),
   };
 }
