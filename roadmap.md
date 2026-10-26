@@ -1,5 +1,5 @@
 - [x] Tighten ticket inventory extraction to source-published figures only.
-- [ ] Separate analytics event formats, exclude online-only/generic Singapore venues, and verify physical venue drilldowns.
+- [x] Separate analytics event formats, exclude online-only/generic Singapore venues, and verify physical venue drilldowns.
 - [x] Blend and resize the logo; make every new-event entry open the complete new/updated feed; enforce chronological ordering.
 - [x] Tidy narrow-screen header layout while keeping the globe clear.
 - [x] Preserve update timestamps on unchanged scrapes and repeated merges; test actual change detection.
