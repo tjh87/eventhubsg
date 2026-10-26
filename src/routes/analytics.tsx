@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { AnalyticsChart } from "@/components/AnalyticsChart";
 import { HelpHint } from "@/components/HelpHint";
 import { analyticsQuery } from "@/lib/analytics-query";
-import { PANELS, analyticsPanels, filterAnalyticsScope, audienceStats, reportedRsvps, eventSources, isActiveEvent, eventVenue, eventVenueKey, type ChartType, type DataPoint, type PanelId, type TimeWindow } from "@/lib/analytics";
-import { CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
+import { PANELS, analyticsPanels, filterAnalyticsScope, filterAnalyticsDateRange, venueCoverage, rawVenueLabel, audienceStats, reportedRsvps, eventSources, isActiveEvent, eventVenue, eventVenueKey, type ChartType, type DataPoint, type PanelId, type TimeWindow } from "@/lib/analytics";
+import { CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
 import { useNow } from "@/components/Countdown";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/event-hub-sg-mark-transparent.png";
@@ -33,7 +33,7 @@ const PANEL_HINTS: Record<PanelId, string> = {
   time_slots: "Events grouped by start time in Singapore. Select a window to see its events.",
   peak_days: "Event starts by weekday in Singapore, not import activity.",
   ticket_access: "Published ticket prices and approval requirements. Unannounced prices are not assumed free.",
-  top_venues: "The six busiest physical locations. Online-only events and generic Singapore entries are excluded; hybrid events need a published physical venue.",
+  top_venues: "Shares use all announced physical-location events, not just the top six. Coverage excludes online-only events; private/TBA includes missing locations.",
   event_format: "Published attendance format: in-person, online or hybrid. Percentages use all events in this panel's date range; missing formats remain unannounced.",
   crowd_tiers: "Groups use available source-reported RSVPs, not attendance or ticket sales. Stored zeroes cannot distinguish missing data from reported zero.",
   weekly_momentum: "Future event starts by Singapore calendar week. Week 4+ includes all later weeks.",
@@ -62,26 +62,27 @@ function AnalyticsStudio() {
   const [selection, setSelection] = useState<{ panel: PanelId; point: DataPoint } | null>(null);
   const filtered = useMemo(() => filterAnalyticsScope(events, { window, now, category, source, venue }), [events, window, now, category, source, venue]);
   const [ranges, setRanges] = useState<Partial<Record<PanelId, { from: string; to: string }>>>({});
+  const venueScope = useMemo(() => filterAnalyticsDateRange(filtered, ranges.top_venues), [filtered, ranges.top_venues]);
+  const coverage = useMemo(() => venueCoverage(venueScope), [venueScope]);
   const datasets = useMemo(() => {
-    const inRange = (e: EventRow, from?: string, to?: string) => {
-      if (!Number.isFinite(Date.parse(e.start_time))) return false;
-      const day = new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10);
-      return (!from || day >= from) && (!to || day <= to);
-    };
     return Object.fromEntries(PANELS.map((panel) => {
       const range = ranges[panel.id];
-      const scoped = range?.from || range?.to ? filtered.filter((e) => inRange(e, range.from, range.to)) : filtered;
+      const scoped = filterAnalyticsDateRange(filtered, range);
       return [panel.id, analyticsPanels(scoped, now)[panel.id]];
     })) as Record<PanelId, DataPoint[]>;
   }, [filtered, ranges, now]);
   const active = events.filter((e) => isActiveEvent(e, now)).length;
   const past = events.filter((e) => Number.isFinite(Date.parse(e.start_time)) && !isActiveEvent(e, now)).length;
   const audience = audienceStats(filtered);
-  const selectedIds = selection ? new Set(datasets[selection.panel].find((p) => p.id === selection.point.id)?.eventIds ?? []) : null;
+  const selectedIds = selection ? new Set(selection.panel === "top_venues" && selection.point.id === "unannounced" ? coverage.unannounced.eventIds : datasets[selection.panel].find((p) => p.id === selection.point.id)?.eventIds ?? []) : null;
   const listing = filtered.filter((e) => !selectedIds || selectedIds.has(e.id)).sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
   function select(panel: PanelId, point: DataPoint) {
     if (panel === "domain_breakdown" && ["AI", "Tech", "Finance"].includes(point.id)) { setCategory((old) => old === point.id ? null : point.id as Category); setSelection(null); }
-    else if (panel === "top_venues") { setVenue((old) => old === point.id ? null : point.id); setSelection(null); }
+    else if (panel === "top_venues") {
+      const same = selection?.panel === panel && selection.point.id === point.id;
+      setVenue(point.id === "unannounced" || same ? null : point.id);
+      setSelection(same ? null : { panel, point });
+    }
     else setSelection((old) => old?.panel === panel && old.point.id === point.id ? null : { panel, point });
   }
   function preset(type: ChartType | "reset") {
@@ -122,12 +123,17 @@ function AnalyticsStudio() {
             {(ranges[panel.id]?.from || ranges[panel.id]?.to) && <Button variant="ghost" size="icon" aria-label={`Clear ${panel.title} date range`} onClick={() => setRanges((old) => { const next = { ...old }; delete next[panel.id]; return next; })} className="ml-auto size-6"><X className="size-3"/></Button>}
           </div>
           <AnalyticsChart data={datasets[panel.id]} type={modes[panel.id]} onSelect={(point) => select(panel.id, point)} selected={selection?.panel === panel.id ? selection.point.id : undefined}/>
+          {panel.id === "top_venues" && <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-border pt-1">
+            <span className="max-w-full rounded-full bg-secondary px-2 py-1 font-mono text-[10px] text-secondary-foreground">{coverage.percentage.toFixed(1)}% venues announced ({coverage.announced}/{coverage.total} events) · {coverage.unannounced.percentage.toFixed(1)}% private/TBA</span>
+            <HelpHint label="Venue coverage">Coverage excludes online-only events and includes hybrid events. Private/TBA includes all missing physical locations; shares use the panel date range.</HelpHint>
+            <Button size="sm" variant={selection?.panel === "top_venues" && selection.point.id === "unannounced" ? "secondary" : "ghost"} aria-pressed={selection?.panel === "top_venues" && selection.point.id === "unannounced"} onClick={() => select("top_venues", coverage.unannounced)}>View unannounced ({coverage.unannounced.value})</Button>
+          </div>}
           <div className="mt-1 border-t border-border pt-1 font-mono text-[9px] text-muted-foreground">{panel.id === "weekly_momentum" ? "Scheduled starts · calendar weeks in SGT" : panel.id === "crowd_tiers" ? "Available RSVP figures · zeroes unverified" : panel.id === "source_platforms" ? "All source links · merged events counted once" : `${datasets[panel.id].reduce((n, p) => n + p.value, 0)} events · available reported RSVPs`}</div>
         </article>)}
       </div>
       <section className="mt-3 border-t border-border pt-2" aria-label="Filtered events"><div className="mb-1.5 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">{selection ? selection.point.label : "Events in scope"} <span className="font-mono text-xs text-muted-foreground">/ {listing.length}</span></h2><span className="font-mono text-[10px] uppercase text-muted-foreground">Earliest first · Singapore time</span></div>
         {!listing.length && <p className="py-6 text-center text-sm text-muted-foreground">No events match these filters.</p>}
-        <div className="divide-y divide-border">{listing.map((e) => <div key={e.id} className="grid gap-1 py-1.5 sm:grid-cols-[160px_minmax(0,1fr)_auto]"><div className="font-mono text-xs text-muted-foreground">{Number.isFinite(Date.parse(e.start_time)) ? new Date(e.start_time).toLocaleString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "Start unannounced"}</div><div className="min-w-0"><Button asChild variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left text-sm"><Link to="/events/$id" params={{ id: e.id }}>{e.title}<ArrowUpRight/></Link></Button><div className="mt-1 text-xs text-muted-foreground">{eventVenue(e) || "Venue unannounced"} · {CATEGORY_LABEL[e.category] ?? "Not classified"} · {eventSources(e).map((source) => SOURCE_LABEL[source]).join(" + ") || "Source unannounced"}</div></div><div className="font-mono text-xs text-muted-foreground">{reportedRsvps(e)?.toLocaleString() ?? "—"} reported RSVPs</div></div>)}</div>
+        <div className="divide-y divide-border">{listing.map((e) => <div key={e.id} className="grid gap-1 py-1.5 sm:grid-cols-[160px_minmax(0,1fr)_auto]"><div className="font-mono text-xs text-muted-foreground">{Number.isFinite(Date.parse(e.start_time)) ? new Date(e.start_time).toLocaleString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "Start unannounced"}</div><div className="min-w-0"><Button asChild variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left text-sm"><Link to="/events/$id" params={{ id: e.id }}>{e.title}<ArrowUpRight/></Link></Button><div className="mt-1 text-xs text-muted-foreground" title={rawVenueLabel(e)}>{eventVenue(e) || "Venue unannounced"} · {CATEGORY_LABEL[e.category] ?? "Not classified"} · {eventSources(e).map((source) => SOURCE_LABEL[source]).join(" + ") || "Source unannounced"}</div></div><div className="font-mono text-xs text-muted-foreground">{reportedRsvps(e)?.toLocaleString() ?? "—"} reported RSVPs</div></div>)}</div>
       </section>
     </main>
   </div>;

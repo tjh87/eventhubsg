@@ -3,7 +3,7 @@ import type { EventRow } from "./events";
 export type TimeWindow = "all" | "upcoming" | "past" | "7d" | "14d" | "30d";
 export type ChartType = "bar_v" | "bar_h" | "pie" | "donut" | "line" | "table";
 export type PanelId = "source_platforms" | "domain_breakdown" | "time_slots" | "peak_days" | "ticket_access" | "top_venues" | "event_format" | "crowd_tiers" | "weekly_momentum" | "by_month" | "by_week";
-export interface DataPoint { id: string; label: string; value: number; secondaryValue: number; percentage: number; color: string; eventIds: string[]; }
+export interface DataPoint { id: string; label: string; value: number; secondaryValue: number; percentage: number; color: string; eventIds: string[]; tooltip?: string; }
 export interface PanelConfig { id: PanelId; title: string; chartType: ChartType; availableTypes: ChartType[]; }
 export const PANELS: PanelConfig[] = [
   { id: "source_platforms", title: "Ingestion platforms", chartType: "donut", availableTypes: ["donut", "pie", "bar_h", "bar_v", "table"] },
@@ -82,11 +82,21 @@ export type EventFormat = "in-person" | "online" | "hybrid" | "unknown";
 const ONLINE_LOCATION = /\b(?:online|virtual|zoom|google\s+meet|livestream|live\s+stream|webinar|microsoft\s+teams)\b|(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com)/i;
 function publishedVenue(e: Pick<EventRow, "venue_name" | "address">): string | null {
   for (const value of [e.venue_name, e.address]) {
-    const location = value?.trim().replace(/\s+/g, " ");
+    const location = value ? normalizeVenueName(value) : "";
     if (location && !ONLINE_LOCATION.test(location) && !/^(?:singapore|sg|tba|tbd|n\/?a|unknown|venue (?:unannounced|tba)|not (?:listed|announced))$/i.test(location)
-      && !/\b(?:tba|tbd|unspecified|unannounced|upon registration|not (?:listed|announced))\b/i.test(location)) return location;
+      && !/\b(?:tba|tbd|private|undisclosed|unspecified|unannounced|upon registration|not (?:listed|announced))\b/i.test(location)) return location;
   }
   return null;
+}
+export function normalizeVenueName(value: string): string {
+  const clean = value.trim().replace(/\s+/g, " ");
+  if (/\bgoogle developer space\b/i.test(clean)) return "Google Developer Space";
+  if (/\blorong ai\b/i.test(clean) && /\bone[- ]north\b/i.test(clean)) return "Lorong AI (One-North)";
+  if (/\b(?:aws|amazon web services)\b/i.test(clean) && /\bcapital square\b/i.test(clean)) return "AWS Office (Capital Square)";
+  return clean.replace(/(?:[\s,;/]+Singapore(?:\s+\d{6})?)+[\s,;/.]*$/i, "").replace(/[,\s]+\d{6}[\s,;.]*$/, "").trim();
+}
+export function rawVenueLabel(e: Pick<EventRow, "venue_name" | "address">): string {
+  return [...new Set([e.venue_name, e.address].filter((v): v is string => Boolean(v?.trim())))].join(" · ");
 }
 /** Location/format metadata takes precedence over incidental topic mentions in prose. */
 export function eventFormat(e: FormatFields): EventFormat {
@@ -104,6 +114,24 @@ export function eventVenue(e: FormatFields): string | null {
 }
 export function eventVenueKey(e: FormatFields): string | null {
   return eventVenue(e)?.toLocaleLowerCase("en-SG") ?? null;
+}
+/** Unknown locations remain drillable; online-only events are not private physical venues. */
+export function venueCoverage(rows: EventRow[]) {
+  const eligible = analyticsEvents(rows).filter((e) => eventFormat(e) !== "online");
+  const announced = eligible.filter((e) => eventVenueKey(e) !== null);
+  const unannounced = eligible.filter((e) => eventVenueKey(e) === null);
+  const total = eligible.length;
+  const percentage = total ? announced.length / total * 100 : 0;
+  const point: DataPoint = { id: "unannounced", label: "Venue unannounced", value: unannounced.length, secondaryValue: audienceStats(unannounced).total, percentage: total ? unannounced.length / total * 100 : 0, color: "var(--muted-foreground)", eventIds: unannounced.map((e) => e.id) };
+  return { total, announced: announced.length, percentage, unannounced: point };
+}
+export function filterAnalyticsDateRange(events: EventRow[], range?: { from: string; to: string }): EventRow[] {
+  if (!range?.from && !range?.to) return events;
+  return events.filter((e) => {
+    if (!Number.isFinite(Date.parse(e.start_time))) return false;
+    const day = singaporeDate(e.start_time).toISOString().slice(0, 10);
+    return (!range.from || day >= range.from) && (!range.to || day <= range.to);
+  });
 }
 export const ANALYTICS_SOURCES = ["luma", "meetup", "eventbrite"] as const;
 export function eventSources(e: Pick<EventRow, "primary_source" | "additional_links">): EventRow["primary_source"][] {
@@ -185,7 +213,7 @@ export function analyticsPanels(events: EventRow[], now: number): Record<PanelId
     time_slots: group(events, [{ id: "morning", label: "Morning · 08–12" }, { id: "afternoon", label: "Afternoon · 12–17" }, { id: "evening", label: "Evening · 17–20:30" }, { id: "night", label: "Night · 20:30–24" }, { id: "early", label: "Early · 00–08" }, ...(events.some((e) => !Number.isFinite(Date.parse(e.start_time))) ? [{ id: "unknown", label: "Start unannounced" }] : [])], (e) => timeSlot(e.start_time)),
     peak_days: group(events, [...["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((label, i) => ({ id: String(i), label })), ...(events.some((e) => !Number.isFinite(Date.parse(e.start_time))) ? [{ id: "unknown", label: "Start unannounced" }] : [])], (e) => Number.isFinite(Date.parse(e.start_time)) ? String((singaporeDate(e.start_time).getUTCDay() + 6) % 7) : "unknown"),
     ticket_access: group(events, [{ id: "free", label: "Free open RSVP" }, { id: "approval", label: "Free · host approval" }, { id: "paid", label: "Paid / ticketed" }, { id: "approval_unknown", label: "Approval · price unknown" }, { id: "unknown", label: "Price unannounced" }], ticketAccess),
-    top_venues: group(events, venueBuckets, (e) => eventVenueKey(e) ?? ""),
+    top_venues: group(events.filter((e) => eventVenueKey(e) !== null), venueBuckets, (e) => eventVenueKey(e) ?? "").map((point) => ({ ...point, tooltip: [...new Set(events.filter((e) => point.eventIds.includes(e.id)).map(rawVenueLabel))].join("\n") })),
     event_format: group(events, [{ id: "in-person", label: "In-person" }, { id: "online", label: "Online" }, { id: "hybrid", label: "Hybrid" }, ...(events.some((e) => eventFormat(e) === "unknown") ? [{ id: "unknown", label: "Format unannounced" }] : [])], eventFormat),
     crowd_tiers: group(events, [{ id: "intimate", label: "Intimate · <50" }, { id: "medium", label: "Medium · 50–99" }, { id: "large", label: "Large · 100–199" }, { id: "mega", label: "Mega · 200+" }, { id: "unknown", label: "Not reported / zero unverified" }], (e) => crowdTier(reportedRsvps(e))),
     weekly_momentum: group(momentumEvents, ["This week", "Next week", "Week 3", "Week 4+"].map((label, i) => ({ id: String(i), label })), (e) => String(Math.min(3, Math.floor((singaporeDate(e.start_time).getTime() - monday) / (7 * 86400_000))))),

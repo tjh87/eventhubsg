@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { analyticsEvents, analyticsPanels, audienceStats, eventFormat, eventVenueKey, eventSources, filterAnalyticsScope, crowdTier, filterTimeWindow, isActiveEvent, ticketAccess, timeSlot } from "./analytics";
+import { analyticsEvents, analyticsPanels, audienceStats, eventFormat, eventVenue, eventVenueKey, venueCoverage, rawVenueLabel, filterAnalyticsDateRange, eventSources, filterAnalyticsScope, crowdTier, filterTimeWindow, isActiveEvent, ticketAccess, timeSlot } from "./analytics";
 import type { EventRow } from "./events";
 const now = Date.parse("2026-10-17T00:21:00Z");
 const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): EventRow => ({
@@ -10,6 +10,49 @@ const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): E
   rsvp_count: 50, confidence: null, created_at: new Date(now).toISOString(), updated_at: null, image_url: null, ...extra,
 });
 describe("Singapore analytics rules", () => {
+  test("venue labels strip trailing Singapore and postcode redundancy", () => {
+    for (const venue_name of ["Shared Hall, Singapore", "Shared Hall, Singapore 123456", "Shared Hall, Singapore, Singapore 123456", "Shared Hall, 123456"]) assert.equal(eventVenue(event("clean", "2026-10-20T02:00:00Z", { venue_name })), "Shared Hall");
+  });
+  test("Google Developer Space variants have one venue identity and retain raw addresses", () => {
+    const row = event("google", "2026-10-20T02:00:00Z", { venue_name: "Google Developer Space, 80 Pasir Panjang Rd, Singapore 117372", address: "80 Pasir Panjang Rd, Singapore 117372" });
+    assert.equal(eventVenue(row), "Google Developer Space");
+    assert.equal(eventVenueKey(row), "google developer space");
+    assert.equal(row.address, "80 Pasir Panjang Rd, Singapore 117372");
+    assert.ok(rawVenueLabel(row).includes("80 Pasir Panjang Rd, Singapore 117372"));
+    assert.ok(analyticsPanels([row], now).top_venues[0]?.tooltip?.includes(row.address ?? "missing"));
+  });
+  test("Lorong AI One-North variants collapse to their canonical location", () => {
+    for (const venue_name of ["Lorong AI @ One-North, Singapore", "Lorong AI (One-North)"]) assert.equal(eventVenue(event("lorong", "2026-10-20T02:00:00Z", { venue_name })), "Lorong AI (One-North)");
+  });
+  test("AWS Capital Square variants collapse without merging other AWS offices", () => {
+    assert.equal(eventVenue(event("aws", "2026-10-20T02:00:00Z", { venue_name: "AWS Singapore / Capital Square, Singapore" })), "AWS Office (Capital Square)");
+    assert.equal(eventVenue(event("other", "2026-10-20T02:00:00Z", { venue_name: "AWS Office (Other Building)" })), "AWS Office (Other Building)");
+  });
+  test("venue shares use every announced physical event, including venues below the top six", () => {
+    const rows = Array.from({ length: 8 }, (_, i) => event(String(i), "2026-10-20T02:00:00Z", { venue_name: `Hall ${i}` }));
+    rows.push(event("tba", rows[0]?.start_time ?? "", { venue_name: "TBA" }), event("online", "2026-10-20T02:00:00Z", { venue_name: "Online" }));
+    const points = analyticsPanels(rows, now).top_venues;
+    assert.equal(points.length, 6);
+    assert.equal(points[0]?.percentage, 12.5);
+    assert.equal(points.reduce((n, p) => n + p.percentage, 0), 75);
+  });
+  test("coverage excludes online-only events and keeps private/TBA missing venues drillable", () => {
+    const rows = [event("physical", "2026-10-20T02:00:00Z"), event("hybrid", "2026-10-20T02:00:00Z", { tags: ["hybrid"] }), ...[null, "Venue unannounced", "TBD", "TBA", "Private venue"].map((venue_name, i) => event(`missing${i}`, "2026-10-20T02:00:00Z", { venue_name })), event("online", "2026-10-20T02:00:00Z", { venue_name: "Zoom" })];
+    const coverage = venueCoverage(rows);
+    assert.equal(coverage.total, 7);
+    assert.equal(coverage.announced, 2);
+    assert.equal(coverage.percentage, 2 / 7 * 100);
+    assert.equal(coverage.unannounced.percentage, 5 / 7 * 100);
+    assert.deepEqual(coverage.unannounced.eventIds, ["missing0", "missing1", "missing2", "missing3", "missing4"]);
+    assert.equal(analyticsPanels(rows, now).top_venues.length, 1);
+  });
+  test("coverage and unannounced drilldown respect inclusive Singapore panel dates", () => {
+    const rows = [event("before", "2026-10-19T15:59:59Z", { venue_name: "TBA" }), event("inside", "2026-10-19T16:00:00Z", { venue_name: "TBA" }), event("after", "2026-10-20T16:00:00Z", { venue_name: "TBA" })];
+    const coverage = venueCoverage(filterAnalyticsDateRange(rows, { from: "2026-10-20", to: "2026-10-20" }));
+    assert.equal(coverage.total, 1);
+    assert.deepEqual(coverage.unannounced.eventIds, ["inside"]);
+    assert.equal(venueCoverage([]).percentage, 0);
+  });
   test("online location markers identify virtual attendance rather than physical venues", () => {
     for (const venue_name of ["Online event", "Virtual", "Zoom", "Google Meet", "Livestream", "https://meet.google.com/abc-def-ghi"]) {
       const row = event("virtual", "2026-10-20T02:00:00Z", { venue_name, address: "12 Science Park Drive" });
