@@ -1,4 +1,5 @@
 - [x] Tighten ticket inventory extraction to source-published figures only.
+- [ ] Normalize venue labels, add announced/private-TBA coverage and drilldown, and verify physical-only percentage baselines and raw-address hints.
 - [x] Separate analytics event formats, exclude online-only/generic Singapore venues, and verify physical venue drilldowns.
 - [x] Blend and resize the logo; make every new-event entry open the complete new/updated feed; enforce chronological ordering.
 - [x] Tidy narrow-screen header layout while keeping the globe clear.
