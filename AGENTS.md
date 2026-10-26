@@ -19,7 +19,7 @@
 - Main and fresh feeds share chronological event ordering; all fresh-entry controls open the same unfiltered fresh workspace, with badges rather than separate category groups to preserve global chronology.
 - Ingestion compares stored source fields before writing; unchanged scrapes retain timestamps and AI enrichment, and repeat merges are no-ops — freshness must describe real event or source-link changes.
 - Analytics lives at /analytics with pure SVG charts, paginated archive reads and shared pure aggregation functions — avoids chart dependencies and keeps all historical records available without changing upcoming queries.
-- Venue analytics, venue filters and venue KPIs share a normalized name-or-address key; unknown locations are excluded from rankings so every source uses the same counting and drilldown rules.
+- Venue analytics, venue filters and venue KPIs share a format-aware normalized name-or-address key; online-only and unknown locations are excluded, while hybrid events require a published physical location. Format aggregation shares the pure metadata-based classifier and retains unknowns so missing data never becomes invented attendance format.
 - All analytics consumers share archive canonicalization, source-membership filters and reported-audience helpers; platform combinations are exclusive buckets and legacy zero RSVPs are unverified, preventing lost merged sources, double counting and fabricated averages.
 - Apply the shared active-event predicate before all workspace consumers and when rendering standalone event details; analytics reads the unmodified archive so expiry hides events without deleting history.
 - Paper is the default theme for first-time visitors; preserve any explicit theme saved on their device.
