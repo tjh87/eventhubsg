@@ -34,7 +34,7 @@ export function AnalyticsChart({ data, type, onSelect, selected }: {
       </svg>
       <div className="w-full min-w-0">{data.map((p) => <Button key={p.id} onClick={() => onSelect(p)} variant={selected === p.id ? "secondary" : "ghost"} className="h-auto w-full justify-between gap-2 px-1 py-0.5 text-xs">
         <span className="flex min-w-0 items-center gap-2"><svg width="8" height="8" className="shrink-0" aria-hidden="true"><circle cx="4" cy="4" r="4" fill={p.color}/></svg><span className="truncate">{p.label}</span></span>
-        <span className="shrink-0 text-right font-mono">{p.value}<span className="block text-[9px] text-muted-foreground">{p.secondaryValue.toLocaleString()} RSVPs</span></span>
+        <span className="shrink-0 text-right font-mono">{p.value} <span className="text-muted-foreground">/ {p.percentage.toFixed(1)}%</span><span className="block text-[9px] text-muted-foreground">{p.secondaryValue.toLocaleString()} RSVPs</span></span>
       </Button>)}</div>
     </div>;
   }

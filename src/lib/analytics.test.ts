@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { analyticsEvents, analyticsPanels, audienceStats, eventSources, filterAnalyticsScope, crowdTier, filterTimeWindow, isActiveEvent, ticketAccess, timeSlot } from "./analytics";
+import { analyticsEvents, analyticsPanels, audienceStats, eventFormat, eventVenueKey, eventSources, filterAnalyticsScope, crowdTier, filterTimeWindow, isActiveEvent, ticketAccess, timeSlot } from "./analytics";
 import type { EventRow } from "./events";
 const now = Date.parse("2026-10-17T00:21:00Z");
 const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): EventRow => ({
@@ -10,6 +10,27 @@ const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): E
   rsvp_count: 50, confidence: null, created_at: new Date(now).toISOString(), updated_at: null, image_url: null, ...extra,
 });
 describe("Singapore analytics rules", () => {
+  test("online location markers identify virtual attendance rather than physical venues", () => {
+    for (const venue_name of ["Online event", "Virtual", "Zoom", "Google Meet", "Livestream", "https://meet.google.com/abc-def-ghi"]) {
+      const row = event("virtual", "2026-10-20T02:00:00Z", { venue_name, address: "12 Science Park Drive" });
+      assert.equal(eventFormat(row), "online");
+      assert.equal(eventVenueKey(row), null);
+    }
+  });
+  test("format buckets count in-person, online and hybrid once with truthful percentages", () => {
+    const rows = [event("physical", "2026-10-20T02:00:00Z"), event("online", "2026-10-20T02:00:00Z", { venue_name: "Google Meet" }), event("hybrid", "2026-10-20T02:00:00Z", { tags: ["Hybrid"] }), event("unknown", "2026-10-20T02:00:00Z", { venue_name: "Singapore" })];
+    assert.deepEqual(analyticsPanels(rows, now).event_format.map((p) => [p.id, p.value, p.percentage]), [["in-person", 1, 25], ["online", 1, 25], ["hybrid", 1, 25], ["unknown", 1, 25]]);
+  });
+  test("venue drilldowns exclude online-only rows at the same physical address", () => {
+    const rows = [event("physical", "2026-10-20T02:00:00Z"), event("online", "2026-10-20T02:00:00Z", { tags: ["Virtual"] }), event("hybrid", "2026-10-20T02:00:00Z", { description: "Join in-person or online." }), event("generic", "2026-10-20T02:00:00Z", { venue_name: "Singapore" })];
+    assert.deepEqual(analyticsPanels(rows, now).top_venues[0]?.eventIds, ["physical", "hybrid"]);
+    assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, venue: "sginnovate" }).map((e) => e.id), ["physical", "hybrid"]);
+  });
+  test("incidental virtual topics do not override physical venues or invent unknown formats", () => {
+    assert.equal(eventFormat(event("topic", "2026-10-20T02:00:00Z", { description: "Discuss virtual reality and Zoom product design." })), "in-person");
+    assert.equal(eventFormat(event("missing", "2026-10-20T02:00:00Z", { venue_name: null })), "unknown");
+    assert.equal(eventFormat(event("remote", "2026-10-20T02:00:00Z", { venue_name: null, description: "This event is held online." })), "online");
+  });
   const allSources = () => [
     event("archived", "2026-10-01T10:00:00Z", { category: "Tech", rsvp_count: 49, ticket_price: "Free" }),
     event("meetup-future", "2026-10-20T02:00:00Z", { primary_source: "meetup", category: "Finance", rsvp_count: 100, ticket_price: "$25" }),

@@ -2,7 +2,7 @@ import type { EventRow } from "./events";
 
 export type TimeWindow = "all" | "upcoming" | "past" | "7d" | "14d" | "30d";
 export type ChartType = "bar_v" | "bar_h" | "pie" | "donut" | "line" | "table";
-export type PanelId = "source_platforms" | "domain_breakdown" | "time_slots" | "peak_days" | "ticket_access" | "top_venues" | "crowd_tiers" | "weekly_momentum" | "by_month" | "by_week";
+export type PanelId = "source_platforms" | "domain_breakdown" | "time_slots" | "peak_days" | "ticket_access" | "top_venues" | "event_format" | "crowd_tiers" | "weekly_momentum" | "by_month" | "by_week";
 export interface DataPoint { id: string; label: string; value: number; secondaryValue: number; percentage: number; color: string; eventIds: string[]; }
 export interface PanelConfig { id: PanelId; title: string; chartType: ChartType; availableTypes: ChartType[]; }
 export const PANELS: PanelConfig[] = [
@@ -11,7 +11,8 @@ export const PANELS: PanelConfig[] = [
   { id: "time_slots", title: "Networking windows", chartType: "bar_h", availableTypes: ["bar_h", "bar_v", "donut", "table"] },
   { id: "peak_days", title: "Day of week velocity", chartType: "bar_v", availableTypes: ["bar_v", "bar_h", "line", "table"] },
   { id: "ticket_access", title: "Access & ticket dynamics", chartType: "donut", availableTypes: ["donut", "pie", "bar_h", "table"] },
-  { id: "top_venues", title: "Top Singapore venues", chartType: "bar_h", availableTypes: ["bar_h", "bar_v", "table"] },
+  { id: "top_venues", title: "Top venues", chartType: "bar_h", availableTypes: ["bar_h", "bar_v", "table"] },
+  { id: "event_format", title: "Event format", chartType: "donut", availableTypes: ["donut", "pie", "bar_h", "table"] },
   { id: "crowd_tiers", title: "Audience scale tiers", chartType: "bar_v", availableTypes: ["bar_v", "bar_h", "donut", "table"] },
   { id: "weekly_momentum", title: "Upcoming calendar momentum", chartType: "line", availableTypes: ["line", "bar_v", "table"] },
   { id: "by_month", title: "Events by month", chartType: "bar_v", availableTypes: ["bar_v", "line", "bar_h", "table"] },
@@ -76,15 +77,32 @@ export function ticketAccess(e: Pick<EventRow, "ticket_price" | "is_approval_req
   return free ? "free" : "unknown";
 }
 const COLORS = ["var(--analytics-tech)", "var(--analytics-ai)", "var(--analytics-finance)", "var(--analytics-eventbrite)", "var(--analytics-luma)", "var(--analytics-meetup)", "var(--muted-foreground)"];
-export function eventVenue(e: Pick<EventRow, "venue_name" | "address">): string | null {
+type FormatFields = Pick<EventRow, "venue_name" | "address"> & Partial<Pick<EventRow, "tags" | "description" | "summary">>;
+export type EventFormat = "in-person" | "online" | "hybrid" | "unknown";
+const ONLINE_LOCATION = /\b(?:online|virtual|zoom|google\s+meet|livestream|live\s+stream|webinar|microsoft\s+teams)\b|(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com)/i;
+function publishedVenue(e: Pick<EventRow, "venue_name" | "address">): string | null {
   for (const value of [e.venue_name, e.address]) {
     const location = value?.trim().replace(/\s+/g, " ");
-    if (location && !/^(?:singapore|sg|tba|tbd|n\/?a|unknown|venue (?:unannounced|tba)|not (?:listed|announced)|online|virtual|zoom)$/i.test(location)
+    if (location && !ONLINE_LOCATION.test(location) && !/^(?:singapore|sg|tba|tbd|n\/?a|unknown|venue (?:unannounced|tba)|not (?:listed|announced))$/i.test(location)
       && !/\b(?:tba|tbd|unspecified|unannounced|upon registration|not (?:listed|announced))\b/i.test(location)) return location;
   }
   return null;
 }
-export function eventVenueKey(e: Pick<EventRow, "venue_name" | "address">): string | null {
+/** Location/format metadata takes precedence over incidental topic mentions in prose. */
+export function eventFormat(e: FormatFields): EventFormat {
+  const metadata = [e.venue_name, e.address, ...(e.tags ?? [])].filter(Boolean).join(" ");
+  const prose = [e.summary, e.description].filter(Boolean).join(" ");
+  const hybrid = /\bhybrid\b/i.test(metadata) || /\b(?:hybrid\s+(?:event|format|attendance)|(?:attend|join|participate)\b[^.!?\n]{0,70}\b(?:in[- ]person\s+(?:and|or)\s+online|online\s+(?:and|or)\s+in[- ]person))\b/i.test(prose);
+  if (hybrid) return "hybrid";
+  if (ONLINE_LOCATION.test([e.venue_name, e.address].filter(Boolean).join(" ")) || (e.tags ?? []).some((tag) => /^(?:online|virtual|zoom|google meet|livestream|webinar|online event|virtual event)$/i.test(tag.trim()))) return "online";
+  if (publishedVenue(e)) return "in-person";
+  if (/\b(?:held|hosted|attend|join|takes place)\b[^.!?\n]{0,40}\b(?:online|virtually|on zoom|via zoom|on google meet|via google meet|via livestream)\b/i.test(prose)) return "online";
+  return "unknown";
+}
+export function eventVenue(e: FormatFields): string | null {
+  return eventFormat(e) === "online" ? null : publishedVenue(e);
+}
+export function eventVenueKey(e: FormatFields): string | null {
   return eventVenue(e)?.toLocaleLowerCase("en-SG") ?? null;
 }
 export const ANALYTICS_SOURCES = ["luma", "meetup", "eventbrite"] as const;
@@ -168,6 +186,7 @@ export function analyticsPanels(events: EventRow[], now: number): Record<PanelId
     peak_days: group(events, [...["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((label, i) => ({ id: String(i), label })), ...(events.some((e) => !Number.isFinite(Date.parse(e.start_time))) ? [{ id: "unknown", label: "Start unannounced" }] : [])], (e) => Number.isFinite(Date.parse(e.start_time)) ? String((singaporeDate(e.start_time).getUTCDay() + 6) % 7) : "unknown"),
     ticket_access: group(events, [{ id: "free", label: "Free open RSVP" }, { id: "approval", label: "Free · host approval" }, { id: "paid", label: "Paid / ticketed" }, { id: "approval_unknown", label: "Approval · price unknown" }, { id: "unknown", label: "Price unannounced" }], ticketAccess),
     top_venues: group(events, venueBuckets, (e) => eventVenueKey(e) ?? ""),
+    event_format: group(events, [{ id: "in-person", label: "In-person" }, { id: "online", label: "Online" }, { id: "hybrid", label: "Hybrid" }, ...(events.some((e) => eventFormat(e) === "unknown") ? [{ id: "unknown", label: "Format unannounced" }] : [])], eventFormat),
     crowd_tiers: group(events, [{ id: "intimate", label: "Intimate · <50" }, { id: "medium", label: "Medium · 50–99" }, { id: "large", label: "Large · 100–199" }, { id: "mega", label: "Mega · 200+" }, { id: "unknown", label: "Not reported / zero unverified" }], (e) => crowdTier(reportedRsvps(e))),
     weekly_momentum: group(momentumEvents, ["This week", "Next week", "Week 3", "Week 4+"].map((label, i) => ({ id: String(i), label })), (e) => String(Math.min(3, Math.floor((singaporeDate(e.start_time).getTime() - monday) / (7 * 86400_000))))),
     by_month: group(events, [...monthKeys.map((k) => ({ id: k, label: monthLabel(k) })), ...(undated ? [{ id: "unknown", label: "Start unannounced" }] : [])], (e) => monthKey(e.start_time) ?? "unknown"),
