@@ -62,15 +62,15 @@ function AnalyticsStudio() {
   const [selection, setSelection] = useState<{ panel: PanelId; point: DataPoint } | null>(null);
   const filtered = useMemo(() => filterAnalyticsScope(events, { window, now, category, source, venue }), [events, window, now, category, source, venue]);
   const [ranges, setRanges] = useState<Partial<Record<PanelId, { from: string; to: string }>>>({});
-  const venueScope = useMemo(() => filterAnalyticsDateRange(filtered, ranges.top_venues), [filtered, ranges.top_venues]);
+  const venueScope = useMemo(() => filterAnalyticsDateRange(filterAnalyticsScope(events, { window, now, category, source }), ranges.top_venues), [events, window, now, category, source, ranges.top_venues]);
   const coverage = useMemo(() => venueCoverage(venueScope), [venueScope]);
   const datasets = useMemo(() => {
     return Object.fromEntries(PANELS.map((panel) => {
       const range = ranges[panel.id];
-      const scoped = filterAnalyticsDateRange(filtered, range);
+      const scoped = panel.id === "top_venues" ? venueScope : filterAnalyticsDateRange(filtered, range);
       return [panel.id, analyticsPanels(scoped, now)[panel.id]];
     })) as Record<PanelId, DataPoint[]>;
-  }, [filtered, ranges, now]);
+  }, [filtered, ranges, now, venueScope]);
   const active = events.filter((e) => isActiveEvent(e, now)).length;
   const past = events.filter((e) => Number.isFinite(Date.parse(e.start_time)) && !isActiveEvent(e, now)).length;
   const audience = audienceStats(filtered);
