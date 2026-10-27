@@ -16,11 +16,22 @@ export const MICE_SOURCES = [
   { id: "visitsingapore", label: "Visit Singapore · MICE", url: "https://visitsingapore.com/mice/en/event-listing/" },
   { id: "saceos", label: "SACEOS", url: "https://saceos.org.sg/directory-events/" },
 ] as const;
+export type MiceCategory = "AI" | "Tech" | "Finance";
 export type MiceEvent = {
   id: string; title: string; start_time: string; end_time: string | null; venue_name: string; address: string | null;
   description: string | null; image_url: string | null; source_url: string; source_links: string[]; ticket_price: string | null;
-  date_only: boolean; created_at: string; updated_at: string;
+  date_only: boolean; category: MiceCategory | null; created_at: string; updated_at: string;
 };
+/** Same keyword rules as the main feed's classifier; null = other industries (shown only under "All"). */
+const MICE_KW: Record<MiceCategory, RegExp> = {
+  AI: /\b(ai|a\.i\.|llms?|gpt|genai|generative|machine learning|ml|deep learning|agents?|agentic|robotics?|data science|neural|openai|anthropic|rag)\b/i,
+  Finance: /\b(fintech|finance|venture|vc|investors?|investing|angel|trading|crypto|web3|blockchain|defi|bitcoin|ethereum|payments?|banking|wealth)\b/i,
+  Tech: /\b(tech|software|developers?|devs?|engineering|engineers?|devops|cloud|startups?|founders?|product|design|ux|cyber|security|hackathon|coding|code|saas|api|open source|kubernetes|aws|python|javascript)\b/i,
+};
+export function miceCategory(title: string, description: string | null | undefined): MiceCategory | null {
+  const text = `${title} ${description ?? ""}`.slice(0, 1500);
+  return (["AI", "Finance", "Tech"] as const).find((c) => MICE_KW[c].test(text)) ?? null;
+}
 export function miceVenue(text: string): string | null {
   if (/singapore\s*expo|\bexpo\s*(?:hall|singapore)/i.test(text)) return "Singapore EXPO";
   if (/marina\s*bay\s*sands|sands\s*(?:expo|convention)/i.test(text)) return "Sands Expo & Convention Centre";
@@ -68,6 +79,7 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
     const end_time = end && Date.parse(end) > Date.parse(start_time) ? end : null;
     const date_only = r["date_only"] === true || /^\d{4}-\d{2}-\d{2}$/.test(String(r["start_time"]));
     const event = { title, start_time, end_time, venue_name, source_url, source_links: [...new Set([source, source_url])], date_only,
+      category: miceCategory(title, text(r["description"])),
       address: text(r["address"]), description: text(r["description"]), image_url: https(r["image_url"]), ticket_price: text(r["ticket_price"]) };
     return miceActive(event, now) ? [event] : [];
   });
