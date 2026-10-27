@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AnalyticsChart } from "@/components/AnalyticsChart";
 import { HelpHint } from "@/components/HelpHint";
 import { analyticsQuery } from "@/lib/analytics-query";
-import { PANELS, analyticsPanels, filterAnalyticsScope, filterAnalyticsDateRange, venueCoverage, rawVenueLabel, audienceStats, reportedRsvps, eventSources, isActiveEvent, eventVenue, eventVenueKey, type ChartType, type DataPoint, type PanelId, type TimeWindow } from "@/lib/analytics";
+import { PANELS, VENUE_CLUSTERS, venueClusterPoints, analyticsPanels, filterAnalyticsScope, filterAnalyticsDateRange, venueCoverage, rawVenueLabel, audienceStats, reportedRsvps, eventSources, isActiveEvent, eventVenue, eventVenueKey, type VenueCluster, type ChartType, type DataPoint, type PanelId, type TimeWindow } from "@/lib/analytics";
 import { CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
 import { useNow } from "@/components/Countdown";
 import { cn } from "@/lib/utils";
@@ -59,8 +59,10 @@ function AnalyticsStudio() {
   const [category, setCategory] = useState<Category | null>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [venue, setVenue] = useState<string | null>(null);
+  const [venueView, setVenueView] = useState<"venues" | "clusters">("venues");
+  const [cluster, setCluster] = useState<VenueCluster | null>(null);
   const [selection, setSelection] = useState<{ panel: PanelId; point: DataPoint } | null>(null);
-  const filtered = useMemo(() => filterAnalyticsScope(events, { window, now, category, source, venue }), [events, window, now, category, source, venue]);
+  const filtered = useMemo(() => filterAnalyticsScope(events, { window, now, category, source, venue, cluster }), [events, window, now, category, source, venue, cluster]);
   const [ranges, setRanges] = useState<Partial<Record<PanelId, { from: string; to: string }>>>({});
   const venueScope = useMemo(() => filterAnalyticsDateRange(filterAnalyticsScope(events, { window, now, category, source }), ranges.top_venues), [events, window, now, category, source, ranges.top_venues]);
   const coverage = useMemo(() => venueCoverage(venueScope), [venueScope]);
@@ -68,9 +70,9 @@ function AnalyticsStudio() {
     return Object.fromEntries(PANELS.map((panel) => {
       const range = ranges[panel.id];
       const scoped = panel.id === "top_venues" ? venueScope : filterAnalyticsDateRange(filtered, range);
-      return [panel.id, analyticsPanels(scoped, now)[panel.id]];
+      return [panel.id, panel.id === "top_venues" && venueView === "clusters" ? venueClusterPoints(scoped) : analyticsPanels(scoped, now)[panel.id]];
     })) as Record<PanelId, DataPoint[]>;
-  }, [filtered, ranges, now, venueScope]);
+  }, [filtered, ranges, now, venueScope, venueView]);
   const active = events.filter((e) => isActiveEvent(e, now)).length;
   const past = events.filter((e) => Number.isFinite(Date.parse(e.start_time)) && !isActiveEvent(e, now)).length;
   const audience = audienceStats(filtered);
@@ -80,7 +82,9 @@ function AnalyticsStudio() {
     if (panel === "domain_breakdown" && ["AI", "Tech", "Finance"].includes(point.id)) { setCategory((old) => old === point.id ? null : point.id as Category); setSelection(null); }
     else if (panel === "top_venues") {
       const same = selection?.panel === panel && selection.point.id === point.id;
-      setVenue(point.id === "unannounced" || same ? null : point.id);
+      const district = VENUE_CLUSTERS.find((item) => item.id === point.id);
+      setVenue(point.id === "unannounced" || same || venueView === "clusters" ? null : point.id);
+      setCluster(!same && venueView === "clusters" && district ? district.id : null);
       setSelection(same ? null : { panel, point });
     }
     else setSelection((old) => old?.panel === panel && old.point.id === point.id ? null : { panel, point });
@@ -108,7 +112,8 @@ function AnalyticsStudio() {
       <div className="mb-2 flex flex-wrap items-center gap-1 border-b border-border pb-1.5">
         {(["AI", "Tech", "Finance"] as Category[]).map((cat) => <Button key={cat} size="sm" variant={category === cat ? "secondary" : "ghost"} onClick={() => { setCategory(category === cat ? null : cat); setSelection(null); }} aria-pressed={category === cat}>{cat}</Button>)}<span className="mx-2 h-4 border-l border-border"/>
         {(["luma", "meetup", "eventbrite"] as Source[]).map((prov) => <Button key={prov} size="sm" variant={source === prov ? "secondary" : "ghost"} onClick={() => { setSource(source === prov ? null : prov); setSelection(null); }} aria-pressed={source === prov}>{SOURCE_LABEL[prov]}</Button>)}
-        {(category || source || venue || selection) && <Button variant="outline" size="sm" onClick={() => { setCategory(null); setSource(null); setVenue(null); setSelection(null); }}><X/>Clear filters</Button>}
+        {(category || source || venue || cluster || selection) && <Button variant="outline" size="sm" onClick={() => { setCategory(null); setSource(null); setVenue(null); setCluster(null); setSelection(null); }}><X/>Clear filters</Button>}
+        {cluster && <span className="max-w-full truncate font-mono text-xs text-primary">{VENUE_CLUSTERS.find((item) => item.id === cluster)?.label}</span>}
         {venue && <span className="max-w-full truncate font-mono text-xs text-primary">{events.map(eventVenue).find((label) => label?.toLocaleLowerCase("en-SG") === venue) ?? venue}</span>}
       </div>
       {maximized && <div className="mb-2 flex items-center justify-between border-b border-border pb-1.5"><span className="text-sm font-semibold">{PANELS.find((p) => p.id === maximized)?.title}</span><Button size="sm" variant="outline" onClick={() => setMaximized(null)}><Minimize2/>All panels</Button></div>}
@@ -116,6 +121,10 @@ function AnalyticsStudio() {
         {PANELS.filter((p) => !maximized || p.id === maximized).map((panel, index) => <article key={panel.id} className="min-w-0 rounded-md border border-border bg-card p-2" aria-label={panel.title}>
           <div className="mb-1.5 flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-mono text-[9px] uppercase text-muted-foreground">Dimension {String(PANELS.indexOf(panel) + 1).padStart(2, "0")}</div><div className="flex items-center gap-1"><h2 className="mt-0.5 text-sm font-semibold">{panel.title}</h2><HelpHint label={panel.title}>{PANEL_HINTS[panel.id]}</HelpHint></div></div><Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" title={maximized ? "Restore panels" : `Maximize ${panel.title}`} aria-label={maximized ? "Restore panels" : `Maximize ${panel.title}`} onClick={() => setMaximized(maximized ? null : panel.id)}>{maximized ? <Minimize2/> : <Maximize2/>}</Button></div>
           <div className="mb-1.5 flex flex-wrap gap-1 border-b border-border pb-1">{panel.availableTypes.map((type) => { const Icon = MODES[type].icon; return <Button key={type} variant={modes[panel.id] === type ? "secondary" : "ghost"} size="icon" className="h-7 w-7" aria-label={`${panel.title}: ${MODES[type].label}`} title={MODES[type].label} onClick={() => setModes((old) => ({ ...old, [panel.id]: type }))}><Icon/></Button>; })}</div>
+          {panel.id === "top_venues" && <div className="mb-1.5 flex gap-1" role="group" aria-label="Venue grouping">
+            {(["venues", "clusters"] as const).map((view) => <Button key={view} size="sm" variant={venueView === view ? "secondary" : "ghost"} aria-pressed={venueView === view} onClick={() => { setVenueView(view); setVenue(null); setCluster(null); if (selection?.panel === "top_venues") setSelection(null); }}>{view === "venues" ? "Venues" : "Clusters"}</Button>)}
+            <HelpHint label="Venue clusters">Districts use published venue and address clues. Other / Unclassified contains physical venues without a matching district; missing venues remain unannounced.</HelpHint>
+          </div>}
           <div className="mb-1.5 flex items-center gap-1 border-b border-border pb-1 font-mono text-[9px] text-muted-foreground">
             <input type="date" aria-label={`${panel.title} from date`} value={ranges[panel.id]?.from ?? ""} onChange={(ev) => setRanges((old) => ({ ...old, [panel.id]: { from: ev.target.value, to: old[panel.id]?.to ?? "" } }))} className="h-6 w-[7rem] rounded border border-border bg-background px-1 text-[10px] text-foreground"/>
             <span>→</span>

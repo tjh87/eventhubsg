@@ -115,6 +115,33 @@ export function eventVenue(e: FormatFields): string | null {
 export function eventVenueKey(e: FormatFields): string | null {
   return eventVenue(e)?.toLocaleLowerCase("en-SG") ?? null;
 }
+export const VENUE_CLUSTERS = [
+  { id: "one_north", label: "One-North / Buona Vista" },
+  { id: "downtown", label: "Downtown / CBD / Marina Bay" },
+  { id: "city_hall", label: "City Hall / Bugis" },
+  { id: "kent_ridge", label: "Kent Ridge / Science Park" },
+  { id: "east", label: "East / Changi" },
+  { id: "other", label: "Other / Unclassified" },
+] as const;
+export type VenueCluster = typeof VENUE_CLUSTERS[number]["id"];
+function addressCluster(value: string): VenueCluster | null {
+  if (/\b(?:one[- ]north|buona vista|launchpad|fusionopolis|biopolis|lorong ai|ayer rajah)\b/i.test(value)) return "one_north";
+  if (/\b(?:kent ridge|science park|pasir panjang|national university of singapore|nus|kent ridge crescent)\b/i.test(value)) return "kent_ridge";
+  if (/\b(?:suntec|smu|singapore management university|national design centre|city hall|bugis|bras basah|middle road|temasek boulevard)\b/i.test(value)) return "city_hall";
+  if (/\b(?:singapore expo|changi|expo convention|somapah|upper changi|expo drive)\b/i.test(value)) return "east";
+  if (/\b(?:mbs|marina bay|sands expo|raffles place|tanjong pagar|cbd|capital square|cecil street|cecil st|shenton way|bayfront)\b/i.test(value)) return "downtown";
+  return null;
+}
+/** Use raw location evidence, not event topics; specific addresses outrank brand defaults. */
+export function eventVenueCluster(e: FormatFields): VenueCluster | null {
+  if (!eventVenueKey(e)) return null;
+  return addressCluster(e.address ?? "") ?? addressCluster(e.venue_name ?? "")
+    ?? (/\bgoogle developer space\b/i.test(e.venue_name ?? "") ? "kent_ridge" : /\bwework\b/i.test(e.venue_name ?? "") ? "downtown" : "other");
+}
+export function venueClusterPoints(rows: EventRow[]): DataPoint[] {
+  const physical = analyticsEvents(rows).filter((e) => eventVenueKey(e) !== null);
+  return group(physical, [...VENUE_CLUSTERS], (e) => eventVenueCluster(e) ?? "other");
+}
 /** Unknown locations remain drillable; online-only events are not private physical venues. */
 export function venueCoverage(rows: EventRow[]) {
   const eligible = analyticsEvents(rows).filter((e) => eventFormat(e) !== "online");
@@ -169,9 +196,10 @@ export function analyticsEvents(rows: EventRow[]): EventRow[] {
   }
   return [...unique.values()];
 }
-export function filterAnalyticsScope(events: EventRow[], scope: { window: TimeWindow; now: number; category?: string | null; source?: string | null; venue?: string | null }): EventRow[] {
+export function filterAnalyticsScope(events: EventRow[], scope: { window: TimeWindow; now: number; category?: string | null; source?: string | null; venue?: string | null; cluster?: VenueCluster | null }): EventRow[] {
   return filterTimeWindow(events, scope.window, scope.now).filter((e) => (!scope.category || e.category === scope.category)
-    && (!scope.source || eventSources(e).some((source) => source === scope.source)) && (!scope.venue || eventVenueKey(e) === scope.venue));
+    && (!scope.source || eventSources(e).some((source) => source === scope.source)) && (!scope.venue || eventVenueKey(e) === scope.venue)
+    && (!scope.cluster || eventVenueCluster(e) === scope.cluster));
 }
 type Bucket = { id: string; label: string; color?: string };
 function group(events: EventRow[], buckets: Bucket[], key: (e: EventRow) => string): DataPoint[] {

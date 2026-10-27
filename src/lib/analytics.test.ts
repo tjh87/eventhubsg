@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { analyticsEvents, analyticsPanels, audienceStats, eventFormat, eventVenue, eventVenueKey, venueCoverage, rawVenueLabel, filterAnalyticsDateRange, eventSources, filterAnalyticsScope, crowdTier, filterTimeWindow, isActiveEvent, ticketAccess, timeSlot } from "./analytics";
+import { analyticsEvents, analyticsPanels, audienceStats, eventFormat, eventVenue, eventVenueKey, eventVenueCluster, venueClusterPoints, venueCoverage, rawVenueLabel, filterAnalyticsDateRange, eventSources, filterAnalyticsScope, crowdTier, filterTimeWindow, isActiveEvent, ticketAccess, timeSlot } from "./analytics";
 import type { EventRow } from "./events";
 const now = Date.parse("2026-10-17T00:21:00Z");
 const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): EventRow => ({
@@ -10,6 +10,35 @@ const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): E
   rsvp_count: 50, confidence: null, created_at: new Date(now).toISOString(), updated_at: null, image_url: null, ...extra,
 });
 describe("Singapore analytics rules", () => {
+  test("One-North cluster includes LaunchPad, Fusionopolis, Biopolis and Lorong AI", () => {
+    for (const venue_name of ["LaunchPad", "Fusionopolis", "Biopolis", "Lorong AI"]) assert.equal(eventVenueCluster(event("n", "2026-10-20T02:00:00Z", { venue_name })), "one_north");
+  });
+  test("Downtown cluster includes MBS, Raffles Place, Tanjong Pagar and WeWork", () => {
+    for (const venue_name of ["MBS", "Raffles Place", "Tanjong Pagar", "WeWork"]) assert.equal(eventVenueCluster(event("n", "2026-10-20T02:00:00Z", { venue_name })), "downtown");
+  });
+  test("City Hall cluster includes Suntec, SMU and National Design Centre", () => {
+    for (const venue_name of ["Suntec", "SMU", "National Design Centre"]) assert.equal(eventVenueCluster(event("n", "2026-10-20T02:00:00Z", { venue_name })), "city_hall");
+  });
+  test("Kent Ridge cluster includes NUS, Google Pasir Panjang and both Science Parks", () => {
+    for (const venue_name of ["NUS", "Google Pasir Panjang", "Science Park 1", "Science Park 2", "Google Developer Space"]) assert.equal(eventVenueCluster(event("n", "2026-10-20T02:00:00Z", { venue_name })), "kent_ridge");
+  });
+  test("East cluster includes Singapore EXPO and Changi Business Park", () => {
+    for (const venue_name of ["Singapore EXPO", "Changi Business Park"]) assert.equal(eventVenueCluster(event("n", "2026-10-20T02:00:00Z", { venue_name })), "east");
+  });
+  test("specific addresses override brand fallback; unmapped physical venues remain other", () => {
+    assert.equal(eventVenueCluster(event("n", "2026-10-20T02:00:00Z", { venue_name: "WeWork", address: "One-North" })), "one_north");
+    assert.equal(eventVenueCluster(event("n", "2026-10-20T02:00:00Z", { venue_name: "Neighbourhood Hall" })), "other");
+    assert.equal(eventVenueCluster(event("n", "2026-10-20T02:00:00Z", { venue_name: "TBA" })), null);
+    assert.equal(eventVenueCluster(event("n", "2026-10-20T02:00:00Z", { venue_name: "Zoom", address: "Suntec" })), null);
+  });
+  test("cluster drilldowns include all matching venues with shared source/category/date scope", () => {
+    const rows = [event("first", "2026-10-20T02:00:00Z", { venue_name: "Fusionopolis" }), event("second", "2026-10-20T02:00:00Z", { venue_name: "Biopolis", additional_links: { meetup: "https://meetup.com/e" } }), event("third", "2026-10-20T02:00:00Z", { venue_name: "Lorong AI", category: "Finance" }), event("outside", "2026-10-20T02:00:00Z", { venue_name: "Suntec" })];
+    const points = venueClusterPoints(rows);
+    assert.deepEqual(points.find((p) => p.id === "one_north")?.eventIds, ["first", "second", "third"]);
+    assert.equal(points.find((p) => p.id === "one_north")?.percentage, 75);
+    assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, cluster: "one_north", category: "AI", source: "meetup" }).map((e) => e.id), ["second"]);
+    assert.equal(venueClusterPoints(filterAnalyticsDateRange(rows, { from: "2026-10-21", to: "2026-10-21" })).reduce((sum, p) => sum + p.value, 0), 0);
+  });
   test("venue labels strip trailing Singapore and postcode redundancy", () => {
     for (const venue_name of ["Shared Hall, Singapore", "Shared Hall, Singapore 123456", "Shared Hall, Singapore, Singapore 123456", "Shared Hall, 123456"]) assert.equal(eventVenue(event("clean", "2026-10-20T02:00:00Z", { venue_name })), "Shared Hall");
   });
