@@ -24,3 +24,4 @@
 - [x] Verify the public calendar feed and retry a previously rate-limited MICE source (valid calendar with 118 entries; Suntec page 2 completed successfully with no qualifying listings).
 - [x] Auto-filter the MICE page to Tech/AI/Finance with an "All categories" pill to see everything, and classify stored events so the default view is populated.
 - [x] Match MICE browsing to the main events page: full-card selection, desktop detail panes, mobile detail/back navigation, combinable date filters, list/grid/calendar views, New view and themes; verified real event browsing on desktop and phone with 64 tests passing.
+- [x] Open MICE event details on the right, using the desktop sidebar and a scrollable narrow-screen drawer; verify close, Escape and preserved event-list state.
