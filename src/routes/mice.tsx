@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Building2, Search, RotateCcw, ArrowUpRight, MapPin, ArrowLeft, LayoutList, LayoutGrid, CalendarDays, SlidersHorizontal, Activity, Radio, Check, Sparkles, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EventImage } from "@/components/EventImage";
 import { TimeRange, CategoryPill, CAT_SOLID } from "@/components/EventBits";
 import { useNow } from "@/components/Countdown";
@@ -31,12 +32,14 @@ export const Route = createFileRoute("/mice")({
 });
 const dateLabel = (e: MiceEvent) => new Date(e.start_time).toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "short", day: "numeric", month: "short", year: "numeric" });
 type View = "list" | "grid" | "calendar";
-type MobileView = "feed" | "filters" | "calendar" | "status" | "detail";
+type MobileView = "feed" | "filters" | "calendar" | "status";
 function MiceWorkspace() {
   const { data, refetch, isFetching } = useSuspenseQuery({ ...miceQuery, refetchInterval: 180_000, refetchOnWindowFocus: true });
   const now = useNow();
   const mobile = useIsMobile();
   const searchRef = useRef<HTMLInputElement>(null);
+  const detailRef = useRef<HTMLElement>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [venues, setVenues] = useState<Set<string>>(() => new Set());
   const [categories, setCategories] = useState<Set<string>>(() => new Set(["AI", "Tech", "Finance"]));
@@ -55,7 +58,7 @@ function MiceWorkspace() {
   const event = displayed.find((e) => e.id === selected) ?? displayed[0] ?? null;
   const venueOptions = [...new Set(active.map((e) => e.venue_name))].sort();
   const toggle = (value: string, set: React.Dispatch<React.SetStateAction<Set<string>>>) => set((old) => { const next = new Set(old); if (next.has(value)) next.delete(value); else next.add(value); return next; });
-  const pick = (id: string) => { setSelected(id); if (mobile) setMobileView("detail"); };
+  const pick = (id: string) => { setSelected(id); if (mobile) setDetailOpen(true); detailRef.current?.scrollTo({ top: 0 }); };
   const clear = () => { setQuery(""); setCategories(new Set()); setVenues(new Set()); setWhen(EMPTY_MICE_WHEN); setSelectedDate(null); setFreshOnly(false); };
   const freshCount = active.filter((e) => miceFreshKind(e, now)).length;
   const openFresh = () => { clear(); setFreshOnly(true); setView("list"); setMobileView("feed"); };
