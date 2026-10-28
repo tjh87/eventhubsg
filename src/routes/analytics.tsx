@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AnalyticsChart } from "@/components/AnalyticsChart";
 import { HelpHint } from "@/components/HelpHint";
 import { analyticsQuery } from "@/lib/analytics-query";
-import { PANELS, VENUE_CLUSTERS, venueClusterPoints, analyticsPanels, filterAnalyticsScope, filterAnalyticsDateRange, venueCoverage, rawVenueLabel, audienceStats, reportedRsvps, eventSources, isActiveEvent, eventVenue, eventVenueKey, type VenueCluster, type ChartType, type DataPoint, type PanelId, type TimeWindow } from "@/lib/analytics";
+import { PANELS, VENUE_CLUSTERS, venueClusterPoints, analyticsPanels, filterAnalyticsScope, filterAnalyticsDateRange, venueCoverage, rawVenueLabel, audienceStats, reportedRsvps, eventSources, isActiveEvent, eventVenue, eventVenueKey, type VenueCluster, type ChartType, type DataPoint, type PanelId, type TimeWindow, type AnalyticsEvent } from "@/lib/analytics";
 import { CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
 import { useNow } from "@/components/Countdown";
 import { cn } from "@/lib/utils";
@@ -24,8 +24,8 @@ export const Route = createFileRoute("/analytics")({
   component: AnalyticsStudio,
 });
 const MODES = { bar_v: { label: "Vertical bars", icon: BarChart3 }, bar_h: { label: "Horizontal bars", icon: ChartBar }, pie: { label: "Pie", icon: PieChart }, donut: { label: "Donut", icon: CircleDot }, line: { label: "Line", icon: LineChart }, table: { label: "Data table", icon: Table2 } };
-type Category = "AI" | "Tech" | "Finance";
-type Source = "luma" | "meetup" | "eventbrite";
+type Category = AnalyticsEvent["category"];
+type Source = AnalyticsEvent["primary_source"];
 const initialModes = () => Object.fromEntries(PANELS.map((p) => [p.id, p.chartType])) as Record<PanelId, ChartType>;
 const PANEL_HINTS: Record<PanelId, string> = {
   source_platforms: "All published source links, grouped into exclusive platform combinations. Merged events count once; source filters include linked platforms.",
@@ -42,8 +42,8 @@ const PANEL_HINTS: Record<PanelId, string> = {
 };
 const WINDOW_HINTS: Record<TimeWindow, string> = {
   all: "All retained records, including ended events.",
-  upcoming: "Events that have not ended, including those in progress. Missing end times use 2.5 hours for this estimate.",
-  past: "Ended events retained for analysis. Missing end times use an estimated 2.5-hour duration.",
+  upcoming: "Events that have not ended, including those in progress. Missing timed ends use 2.5 hours; date-only events last through their published day.",
+  past: "Ended events retained for analysis. Missing timed ends use 2.5 hours; date-only events last through their published day.",
   "7d": "Event starts within the next 7 × 24 hours; displayed in Singapore time.",
   "14d": "Event starts within the next 14 × 24 hours; displayed in Singapore time.",
   "30d": "Event starts within the next 30 × 24 hours; displayed in Singapore time.",
@@ -110,8 +110,8 @@ function AnalyticsStudio() {
         </div>
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-1 border-b border-border pb-1.5">
-        {(["AI", "Tech", "Finance"] as Category[]).map((cat) => <Button key={cat} size="sm" variant={category === cat ? "secondary" : "ghost"} onClick={() => { setCategory(category === cat ? null : cat); setSelection(null); }} aria-pressed={category === cat}>{cat}</Button>)}<span className="mx-2 h-4 border-l border-border"/>
-        {(["luma", "meetup", "eventbrite"] as Source[]).map((prov) => <Button key={prov} size="sm" variant={source === prov ? "secondary" : "ghost"} onClick={() => { setSource(source === prov ? null : prov); setSelection(null); }} aria-pressed={source === prov}>{SOURCE_LABEL[prov]}</Button>)}
+        {(["AI", "Tech", "Finance", "Other"] as Category[]).map((cat) => <Button key={cat} size="sm" variant={category === cat ? "secondary" : "ghost"} onClick={() => { setCategory(category === cat ? null : cat); setSelection(null); }} aria-pressed={category === cat}>{cat}</Button>)}<span className="mx-2 h-4 border-l border-border"/>
+        {(["luma", "meetup", "eventbrite", "mice"] as Source[]).map((prov) => <Button key={prov} size="sm" variant={source === prov ? "secondary" : "ghost"} onClick={() => { setSource(source === prov ? null : prov); setSelection(null); }} aria-pressed={source === prov}>{SOURCE_LABEL[prov]}</Button>)}
         {(category || source || venue || cluster || selection) && <Button variant="outline" size="sm" onClick={() => { setCategory(null); setSource(null); setVenue(null); setCluster(null); setSelection(null); }}><X/>Clear filters</Button>}
         {cluster && <span className="max-w-full truncate font-mono text-xs text-primary">{VENUE_CLUSTERS.find((item) => item.id === cluster)?.label}</span>}
         {venue && <span className="max-w-full truncate font-mono text-xs text-primary">{events.map(eventVenue).find((label) => label?.toLocaleLowerCase("en-SG") === venue) ?? venue}</span>}
@@ -142,7 +142,7 @@ function AnalyticsStudio() {
       </div>
       <section className="mt-3 border-t border-border pt-2" aria-label="Filtered events"><div className="mb-1.5 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">{selection ? selection.point.label : "Events in scope"} <span className="font-mono text-xs text-muted-foreground">/ {listing.length}</span></h2><span className="font-mono text-[10px] uppercase text-muted-foreground">Earliest first · Singapore time</span></div>
         {!listing.length && <p className="py-6 text-center text-sm text-muted-foreground">No events match these filters.</p>}
-        <div className="divide-y divide-border">{listing.map((e) => <div key={e.id} className="grid gap-1 py-1.5 sm:grid-cols-[160px_minmax(0,1fr)_auto]"><div className="font-mono text-xs text-muted-foreground">{Number.isFinite(Date.parse(e.start_time)) ? new Date(e.start_time).toLocaleString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "Start unannounced"}</div><div className="min-w-0"><Button asChild variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left text-sm"><Link to="/events/$id" params={{ id: e.id }}>{e.title}<ArrowUpRight/></Link></Button><div className="mt-1 text-xs text-muted-foreground" title={rawVenueLabel(e)}>{eventVenue(e) || "Venue unannounced"} · {CATEGORY_LABEL[e.category] ?? "Not classified"} · {eventSources(e).map((source) => SOURCE_LABEL[source]).join(" + ") || "Source unannounced"}</div></div><div className="font-mono text-xs text-muted-foreground">{reportedRsvps(e)?.toLocaleString() ?? "—"} reported RSVPs</div></div>)}</div>
+        <div className="divide-y divide-border">{listing.map((e) => <div key={e.id} className="grid gap-1 py-1.5 sm:grid-cols-[160px_minmax(0,1fr)_auto]"><div className="font-mono text-xs text-muted-foreground">{Number.isFinite(Date.parse(e.start_time)) ? new Date(e.start_time).toLocaleString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", year: "numeric", ...(e.date_only ? {} : { hour: "numeric", minute: "2-digit" }) }) : "Start unannounced"}</div><div className="min-w-0"><Button asChild variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left text-sm">{e.primary_source === "mice" ? <a href={e.source_url} target="_blank" rel="noopener noreferrer">{e.title}<ArrowUpRight/></a> : <Link to="/events/$id" params={{ id: e.id }}>{e.title}<ArrowUpRight/></Link>}</Button><div className="mt-1 text-xs text-muted-foreground" title={rawVenueLabel(e)}>{eventVenue(e) || "Venue unannounced"} · {e.category === "Other" ? "Other" : CATEGORY_LABEL[e.category]} · {eventSources(e).map((source) => SOURCE_LABEL[source]).join(" + ") || "Source unannounced"}</div></div><div className="font-mono text-xs text-muted-foreground">{reportedRsvps(e)?.toLocaleString() ?? "—"} reported RSVPs</div></div>)}</div>
       </section>
     </main>
   </div>;

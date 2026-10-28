@@ -2,6 +2,8 @@ import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
 import { analyticsEvents, analyticsPanels, audienceStats, eventFormat, eventVenue, eventVenueKey, eventVenueCluster, venueClusterPoints, venueCoverage, rawVenueLabel, filterAnalyticsDateRange, eventSources, filterAnalyticsScope, crowdTier, filterTimeWindow, isActiveEvent, ticketAccess, timeSlot } from "./analytics";
 import type { EventRow } from "./events";
+import { combineAnalyticsArchive } from "./analytics-archive";
+import type { MiceEvent } from "./mice";
 const now = Date.parse("2026-10-17T00:21:00Z");
 const event = (id: string, start_time: string, extra: Partial<EventRow> = {}): EventRow => ({
   id, start_time, end_time: null, title: id, category: "AI", city: "Singapore", primary_source: "luma", source_url: `https://luma.com/${id}`,
@@ -262,4 +264,54 @@ describe("Singapore analytics rules", () => {
   const panels = analyticsPanels(rows, Date.parse("2026-10-24T00:00:00Z"));
   assert.deepEqual(panels.by_month.map((p) => [p.id, p.value]), [["2026-11", 3]]);
   assert.deepEqual(panels.by_week.map((p) => [p.id, p.value]), [["2026-10-26", 3]]);
+});
+
+const miceEvent = (id: string, extra: Partial<MiceEvent> = {}): MiceEvent => ({
+  id, title: `Tech Expo ${id}`, start_time: "2026-10-19T16:00:00Z", end_time: null,
+  date_only: true, category: "Tech", venue_name: "Singapore EXPO", address: null,
+  description: null, image_url: null, source_url: `https://example.com/${id}`, source_links: [],
+  ticket_price: null, created_at: "2026-10-01T00:00:00Z", updated_at: "2026-10-01T00:00:00Z", ...extra,
+});
+test("MICE contributes to all analytics dimensions without fabricated audience or times", () => {
+  const rows = combineAnalyticsArchive([], [miceEvent("future"), miceEvent("past", { start_time: "2026-09-01T16:00:00Z", category: null })]);
+  const panels = analyticsPanels(rows, now);
+  for (const id of ["source_platforms", "domain_breakdown", "time_slots", "peak_days", "ticket_access", "top_venues", "event_format", "crowd_tiers", "by_month", "by_week"] as const) {
+    assert.equal(panels[id].reduce((sum, p) => sum + p.value, 0), 2, id);
+  }
+  assert.equal(panels.weekly_momentum.reduce((sum, p) => sum + p.value, 0), 1);
+  assert.equal(panels.time_slots.find((p) => p.id === "early")?.value, 0);
+  assert.equal(panels.time_slots.find((p) => p.id === "unknown")?.value, 2);
+  assert.equal(panels.crowd_tiers.find((p) => p.id === "unknown")?.value, 2);
+  assert.deepEqual(audienceStats(rows), { total: 0, reported: 0, average: null });
+  assert.equal(filterAnalyticsScope(rows, { window: "all", now, source: "mice", category: "Other" }).length, 1);
+});
+test("MICE counts toward physical venue coverage and cluster drilldowns", () => {
+  const rows = combineAnalyticsArchive([event("private", "2026-10-20T01:00:00Z", { venue_name: "TBA" })], [miceEvent("expo"), miceEvent("sands", { venue_name: "Sands Expo & Convention Centre" }), miceEvent("suntec", { venue_name: "Suntec Singapore" })]);
+  const coverage = venueCoverage(rows);
+  assert.equal(coverage.total, 4);
+  assert.equal(coverage.announced, 3);
+  assert.equal(coverage.percentage, 75);
+  assert.equal(coverage.unannounced.percentage, 25);
+  assert.ok(Math.abs((analyticsPanels(rows, now).top_venues[0]?.percentage ?? 0) - 100 / 3) < 1e-10);
+  const clusters = venueClusterPoints(rows);
+  for (const id of ["east", "downtown", "city_hall"]) assert.equal(clusters.find((p) => p.id === id)?.value, 1);
+  assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, cluster: "east" }).map((e) => e.id), ["mice:expo"]);
+});
+test("main and MICE overlaps count once and keep main IDs and both source memberships", () => {
+  const main = event("main", "2026-10-20T02:00:00Z", { title: "Tech Expo overlap", venue_name: null });
+  const rows = combineAnalyticsArchive([main], [miceEvent("overlap", { title: "Tech Expo overlap 2026" })]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.id, "main");
+  assert.deepEqual(eventSources(rows[0] ?? main), ["luma", "mice"]);
+  assert.equal(venueCoverage(rows).announced, 1);
+  assert.deepEqual(analyticsPanels(rows, now).source_platforms.find((p) => p.id === "luma+mice")?.eventIds, ["main"]);
+  assert.equal(rows[0]?.date_only, false);
+  assert.equal(main.venue_name, null);
+});
+test("date-only MICE remains upcoming through the Singapore day without excluding history", () => {
+  const rows = combineAnalyticsArchive([], [miceEvent("day")]);
+  assert.equal(filterTimeWindow(rows, "upcoming", Date.parse("2026-10-20T15:59:59Z")).length, 1);
+  assert.equal(filterTimeWindow(rows, "past", Date.parse("2026-10-20T16:00:00Z")).length, 1);
+  assert.equal(filterTimeWindow(rows, "all", Date.parse("2026-10-20T16:00:00Z")).length, 1);
+  assert.equal(filterAnalyticsDateRange(rows, { from: "2026-10-20", to: "2026-10-20" }).length, 1);
 });
