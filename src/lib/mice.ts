@@ -26,7 +26,7 @@ export type MiceEvent = {
 const MICE_KW: Record<MiceCategory, RegExp> = {
   AI: /\b(ai|a\.i\.|llms?|gpt|genai|generative|machine learning|ml|deep learning|agents?|agentic|robotics?|data science|neural|openai|anthropic|rag|artificial intelligence)\b/i,
   Finance: /\b(fintech|financ\w*|bank\w*|invest\w*|venture|vc|angels?|trading|crypto|web3|blockchain|defi|bitcoin|ethereum|payments?|wealth|valuation|capital markets)\b/i,
-  Tech: /\b(tech|technolog\w*|edtech|edutech|software|developers?|devs?|engineer\w*|devops|cloud|startups?|founders?|product|design|ux|cyber\w*|security|hackathon|coding|code|saas|api|open source|kubernetes|aws|python|javascript|digital|innovat\w*|semiconductor|electronics?|telecom\w*|5g|6g|linux|red hat)\b/i,
+  Tech: /\b(tech|technolog\w*|edtech|edutech|software|developers?|devs?|engineer\w*|devops|cloud|startups?|founders?|product|design|ux|cyber\w*|security|hackathon|coding|code|saas|api|open source|kubernetes|aws|python|javascript|digital|semiconductor|electronics?|telecom\w*|5g|6g|linux|red hat)\b/i,
 };
 export function miceCategory(title: string, description: string | null | undefined): MiceCategory | null {
   const text = `${title} ${description ?? ""}`.slice(0, 1500);
