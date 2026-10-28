@@ -26,3 +26,4 @@
 - [x] Match MICE browsing to the main events page: full-card selection, desktop detail panes, mobile detail/back navigation, combinable date filters, list/grid/calendar views, New view and themes; verified real event browsing on desktop and phone with 64 tests passing.
 - [x] Open MICE event details on the right, using the desktop sidebar and a scrollable narrow-screen drawer; verify close, Escape and preserved event-list state.
 - [x] Add a MICE month calendar grouped by Singapore week and venue cluster; verified real-event month/week navigation, category/search filters, day drilldowns and desktop/mobile details; 47 tests passed.
+- [ ] Include MICE in the main feed/calendar with shared filters, truthful dates, countdowns and safe detail actions; test and verify.
