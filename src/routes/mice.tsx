@@ -7,8 +7,8 @@ import { Building2, Search, RotateCcw, ArrowUpRight, MapPin, ArrowLeft, LayoutLi
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EventImage } from "@/components/EventImage";
+import { Countdown, useNow } from "@/components/Countdown";
 import { TimeRange, CategoryPill, CAT_SOLID } from "@/components/EventBits";
-import { useNow } from "@/components/Countdown";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MiceCalendar } from "@/components/MiceCalendar";
 import { MiceDateFilters } from "@/components/MiceDateFilters";
