@@ -1,11 +1,13 @@
 import { Lock, Flame, ExternalLink, TicketCheck, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
+import type { FeedEvent } from "@/lib/workspace-events";
 
 export const CAT_CLASS = {
   AI: "text-cat-ai border-cat-ai/40 bg-cat-ai/15",
   Tech: "text-cat-tech border-cat-tech/40 bg-cat-tech/15",
   Finance: "text-cat-finance border-cat-finance/40 bg-cat-finance/15",
+  Other: "text-muted-foreground border-border bg-secondary",
 } as const;
 
 export const CAT_SOLID = {
@@ -47,9 +49,10 @@ export const SRC_DOT = {
   luma: "bg-src-luma",
   eventbrite: "bg-src-eventbrite",
   meetup: "bg-src-meetup",
+  mice: "bg-go",
 } as const;
 
-export function CategoryPill({ c }: { c: EventRow["category"] }) {
+export function CategoryPill({ c }: { c: FeedEvent["category"] }) {
   return (
     <span
       className={cn(
@@ -91,7 +94,7 @@ export function RsvpSignal({ n }: { n: number }) {
   );
 }
 
-export function SourceStamp({ e, compact = false }: { e: EventRow; compact?: boolean }) {
+export function SourceStamp({ e, compact = false }: { e: FeedEvent; compact?: boolean }) {
   const all = [[e.primary_source, e.source_url], ...Object.entries(e.additional_links ?? {})] as [
     keyof typeof SOURCE_LABEL,
     string,

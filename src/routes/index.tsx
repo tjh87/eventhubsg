@@ -36,7 +36,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { getAiUsage, getScrapeStatus } from "@/lib/status.functions";
 import { getMiceStatus } from "@/lib/mice-status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
+import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
+import { miceQuery } from "@/lib/mice-query";
+import { combineWorkspaceEvents, feedHasSource, feedMatchesWhen, isActiveFeedEvent, type FeedEvent as EventRow } from "@/lib/workspace-events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
 import {
   ApprovalPill,
@@ -58,7 +60,7 @@ import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
-import { filterTimeWindow, isActiveEvent } from "@/lib/analytics";
+import { miceWithinWeek } from "@/lib/mice";
 import { BarChart3 } from "lucide-react";
 import { isEventToday } from "@/lib/event-today";
 import { EventImage } from "@/components/EventImage";
@@ -87,7 +89,7 @@ export const Route = createFileRoute("/")({
   component: Workspace,
 });
 
-const CAT_DOT = { AI: "bg-cat-ai", Tech: "bg-cat-tech", Finance: "bg-cat-finance" } as const;
+const CAT_DOT = { AI: "bg-cat-ai", Tech: "bg-cat-tech", Finance: "bg-cat-finance", Other: "bg-muted-foreground" } as const;
 type Theme = "carbon" | "paper" | "cobalt";
 type MobileView = "feed" | "filters" | "calendar" | "status" | "detail";
 type WorkspaceView = "list" | "grid" | "calendar";
@@ -99,15 +101,17 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
 
 function Workspace() {
   const workspaceNow = useNow();
-  const { data: retainedEvents = [], isLoading } = useQuery({
+  const { data: retainedEvents = [], isLoading: mainLoading } = useQuery({
     ...eventsQuery,
     refetchInterval: 3 * 60_000,
     refetchOnWindowFocus: true,
   });
+  const { data: miceEvents = [], isLoading: miceLoading, isError: miceError } = useQuery({ ...miceQuery, refetchInterval: 3 * 60_000, refetchOnWindowFocus: true });
+  const isLoading = mainLoading || miceLoading;
   // Apply expiry before every workspace consumer, including badges and calendars.
   const events = useMemo(
-    () => filterTimeWindow(retainedEvents, "upcoming", workspaceNow),
-    [retainedEvents, workspaceNow],
+    () => combineWorkspaceEvents(retainedEvents, miceEvents, workspaceNow),
+    [retainedEvents, miceEvents, workspaceNow],
   );
   const [selected, setSelected] = useState<Set<string>>(() => new Set(["cat:AI", "cat:Tech", "cat:Finance"]));
   const [query, setQuery] = useState("");
@@ -171,10 +175,10 @@ function Workspace() {
       {
         id: "src",
         label: "Source",
-        children: (["luma", "eventbrite", "meetup"] as const).map((s) => ({
+        children: (["luma", "eventbrite", "meetup", "mice"] as const).map((s) => ({
           id: `src:${s}`,
           label: s === "luma" ? "Luma (member)" : SOURCE_LABEL[s],
-          count: count((e) => e.primary_source === s || !!e.additional_links?.[s]),
+          count: count((e) => feedHasSource(e, s)),
           dot: SRC_DOT[s],
         })),
       },
@@ -191,15 +195,15 @@ function Workspace() {
     const q = query.trim().toLowerCase();
     const rows = events.filter(
       (e) =>
-        isActiveEvent(e, workspaceNow) &&
+        isActiveFeedEvent(e, workspaceNow) &&
         (!confirmedOnly || attendance.confirmedIds.has(e.id)) &&
         (!cats.length || cats.includes(e.category)) &&
         (!cities.length || cities.includes(e.city)) &&
         matchesWhen(e, when) &&
         (!tags.length || tags.some((t) => (e.tags ?? []).some((x) => x.toLowerCase() === t))) &&
-        (!srcs.length || srcs.some((s) => e.primary_source === s || e.additional_links?.[s])) &&
+        (!srcs.length || srcs.some((s) => feedHasSource(e, s))) &&
         (!q ||
-          [e.title, e.summary, e.host_name, e.venue_name, ...(e.tags ?? [])]
+          [e.title, e.summary, e.description, e.host_name, e.venue_name, e.address, ...(e.tags ?? [])]
             .join(" ")
             .toLowerCase()
             .includes(q)),
@@ -769,7 +773,7 @@ function QuickFilters({
   onConfirmedOnly: (value: boolean) => void;
 }) {
   const cats = ["AI", "Tech", "Finance"] as const;
-  const sources = ["luma", "eventbrite", "meetup"] as const;
+  const sources = ["luma", "eventbrite", "meetup", "mice"] as const;
   const none = !cats.some((c) => selected.has(`cat:${c}`));
   const allSources = !sources.some((source) => selected.has(`src:${source}`));
   const base =
@@ -1484,7 +1488,7 @@ function EventCard({
           ? "border-primary/60 ring-1 ring-primary/30"
           : !mobile && "border-border hover:border-foreground/20",
         active && mobile && "border-l-primary bg-secondary/40",
-        isEventToday(e, now) && "bg-event-today active:bg-event-today",
+        (isEventToday(e, now) || (e.is_mice && miceWithinWeek(e, now))) && "bg-event-today active:bg-event-today",
       )}
     >
       <EventThumbnail e={e} />
@@ -1523,12 +1527,12 @@ function EventCard({
                 Registered on Luma
               </span>
             )}
-            {(confirmed || lumaRegistered) && (
+            {(confirmed || lumaRegistered || e.is_mice) && (
               <Countdown start={e.start_time} now={now} />
             )}
           </div>
           <span className="inline-flex items-center gap-1 font-mono text-[9px] text-muted-foreground">
-            {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · <TimeRange start={e.start_time} end={e.end_time} /> SGT
+            {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · <FeedTime e={e} /> SGT
           </span>
         </div>
         <div
@@ -1554,7 +1558,7 @@ function EventCard({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <SourceStamp e={e} compact />
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <Button
+            {e.primary_source !== "mice" && <Button
               size="sm"
               variant={confirmed ? "default" : "outline"}
               onClick={(event) => { event.stopPropagation(); onConfirm(); }}
@@ -1562,9 +1566,9 @@ function EventCard({
               aria-pressed={confirmed}
             >
               <BookmarkCheck className="size-3" /> {confirmed ? "Going" : "Confirm"}
-            </Button>
+            </Button>}
             <TicketAvailability e={e} compact />
-            <RsvpSignal n={e.rsvp_count} />
+            {e.primary_source !== "mice" && <RsvpSignal n={e.rsvp_count} />}
             {Object.keys(e.additional_links ?? {}).length > 0 && (
               <span
                 title="Duplicate listings on other sites were merged into this one"
@@ -1599,7 +1603,7 @@ function EventCard({
               className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary hover:bg-primary/25"
             >
               <Ticket className="size-3" />
-              Tickets
+              {e.primary_source === "mice" ? "Register" : "Tickets"}
             </a>
             <button
               type="button"
@@ -1622,7 +1626,7 @@ function EventCard({
               <EventImage src={e.image_url} className="aspect-[16/7] w-full rounded" />
             )}
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">When </span>
-              {d.fullDay} {d.date} · <TimeRange start={e.start_time} end={e.end_time} /> (SGT)</div>
+              {d.fullDay} {d.date} · <FeedTime e={e} /> (SGT)</div>
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">Venue </span>
               {[e.venue_name, e.address].filter(Boolean).join(", ") || "Not listed"}
               {(e.venue_name || e.address) && (
@@ -1658,6 +1662,9 @@ function EventCard({
   );
 }
 
+function FeedTime({ e }: { e: EventRow }) {
+  return e.date_only ? <span>Time unannounced</span> : <TimeRange start={e.start_time} end={e.end_time} />;
+}
 function EventThumbnail({ e }: { e: EventRow }) {
   return (
     <div className="relative aspect-square w-full shrink-0 overflow-hidden rounded border border-border bg-secondary bg-gridlines">
@@ -1698,25 +1705,25 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
         {e.title}
       </h2>
       <p className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">
-        {d.fullDay} {d.date} · <TimeRange start={e.start_time} end={e.end_time} />
+        {d.fullDay} {d.date} · <FeedTime e={e} />
         {e.ticket_price ? <> · {e.ticket_price}</> : null}
       </p>
       <div className="mt-3">
         <TicketAvailability e={e} />
-        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e)) && (
+        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e) || e.is_mice) && (
           <div className="mt-2">
             <Countdown start={e.start_time} now={now} className="text-[11px]" />
           </div>
         )}
       </div>
-      <Button
+      {e.primary_source !== "mice" && <Button
         variant={attendance.confirmedIds.has(e.id) ? "default" : "outline"}
         onClick={() => attendance.toggle(e.id)}
         className="mt-4 w-full"
       >
         <BookmarkCheck className="size-4" />
         {attendance.confirmedIds.has(e.id) ? "Confirmed — I’m attending" : "Mark as attending"}
-      </Button>
+      </Button>}
       <a
         href={e.source_url}
         target="_blank"
@@ -1726,7 +1733,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
           mobile ? "h-12 text-sm" : "h-10 text-[13px]",
         )}
       >
-        RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" />
+        {e.primary_source === "mice" ? "Register on event website" : `RSVP on ${SOURCE_LABEL[e.primary_source]}`} <ArrowUpRight className="size-4" />
       </a>
       <a
         href={e.source_url}
@@ -1768,7 +1775,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
           </div>
           <Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} />
           <Metric label="Events" value={e.host_event_count?.toString() ?? "—"} />
-          <Metric label="Going" value={e.rsvp_count.toString()} />
+          <Metric label="Going" value={e.primary_source === "mice" ? "—" : e.rsvp_count.toString()} />
         </div>
       </Section>
       <Section title="Venue">
@@ -2221,12 +2228,7 @@ function sgToday(offset = 0) {
   return sgParts(new Date(Date.now() + offset * 86400_000).toISOString()).date;
 }
 function matchesWhen(e: EventRow, w: WhenFilter) {
-  const { date, time } = sgParts(e.start_time);
-  if (w.from && date < w.from) return false;
-  if (w.to && date > w.to) return false;
-  if (w.timeFrom && time < w.timeFrom) return false;
-  if (w.timeTo && time > w.timeTo) return false;
-  return true;
+  return feedMatchesWhen(e, w);
 }
 const DATE_PRESETS = [
   { id: "today", label: "Today", range: () => [sgToday(), sgToday()] },

@@ -60,7 +60,7 @@ export function dedupeEvents(rows: EventRow[]) {
   });
 }
 
-export const SOURCE_LABEL = { luma: "Luma", eventbrite: "Eventbrite", meetup: "Meetup" } as const;
+export const SOURCE_LABEL = { luma: "Luma", eventbrite: "Eventbrite", meetup: "Meetup", mice: "MICE" } as const;
 export const CATEGORY_LABEL = {
   AI: "Artificial Intelligence",
   Tech: "Tech & Engineering",
