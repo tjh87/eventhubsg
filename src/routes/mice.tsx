@@ -29,11 +29,12 @@ function MiceWorkspace() {
   const { data, refetch, isFetching } = useSuspenseQuery({ ...miceQuery, refetchInterval: 180_000 });
   const now = useNow();
   const [query, setQuery] = useState(""); const [venue, setVenue] = useState<string | null>(null); const [selected, setSelected] = useState<string | null>(null);
+  const [catFilter, setCatFilter] = useState<Set<string>>(() => new Set(["AI", "Tech", "Finance"]));
   const getStatus = useServerFn(getMiceStatus);
   const status = useQuery({ queryKey: ["mice-status"], queryFn: () => getStatus(), refetchInterval: 60_000 });
   const active = useMemo(() => data.filter((e) => isMiceTitle(e.title) && miceActive(e, now)), [data, now]);
   const venues = [...new Set(active.map((e) => e.venue_name))].sort();
-  const filtered = active.filter((e) => (!venue || e.venue_name === venue) && `${e.title} ${e.description ?? ""} ${e.venue_name}`.toLowerCase().includes(query.toLowerCase()));
+  const filtered = active.filter((e) => (!venue || e.venue_name === venue) && (!catFilter.size || (e.category !== null && catFilter.has(e.category))) && `${e.title} ${e.description ?? ""} ${e.venue_name}`.toLowerCase().includes(query.toLowerCase()));
   const event = filtered.find((e) => e.id === selected) ?? filtered[0];
   return <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">

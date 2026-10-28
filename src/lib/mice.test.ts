@@ -53,3 +53,14 @@ test("non-MICE venue activities and placeholder prices are not imported", () => 
   assert.equal(miceWithinWeek({ start_time: "2026-10-20T01:00:00Z" }, at), false);
   assert.equal(miceWithinWeek({ start_time: "not-a-date" }, at), false);
 });
+test("imports classify Tech/AI/Finance from title and description, leaving other industries unclassified", () => {
+  assert.equal(miceCategory("Asia AI Expo 2026", null), "AI");
+  assert.equal(miceCategory("Medtech Manufacturing", "Machine learning in diagnostics"), "AI");
+  assert.equal(miceCategory("Global Fintech Summit", "Payments and banking leaders"), "Finance");
+  assert.equal(miceCategory("Cloud & Developer Conference", "Software engineering, DevOps"), "Tech");
+  assert.equal(miceCategory("Asia Pacific Food Expo", "Food and beverage trade fair"), null);
+  const classified = normalizeMiceEvents([{ ...raw, title: "AI Infrastructure Expo", description: "GPU clusters and agentic workflows" }], source, now)[0];
+  assert.equal(classified?.category, "AI");
+  const unclassified = normalizeMiceEvents([raw], source, now)[0];
+  assert.equal(unclassified?.category, null);
+});
