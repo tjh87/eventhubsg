@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Building2, Search, RotateCcw, ArrowUpRight, MapPin, X, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EventImage } from "@/components/EventImage";
-import { TimeRange } from "@/components/EventBits";
+import { TimeRange, CategoryPill } from "@/components/EventBits";
 import { useNow } from "@/components/Countdown";
 import { miceQuery } from "@/lib/mice-query";
 import { getMiceStatus } from "@/lib/mice-status.functions";
