@@ -25,4 +25,4 @@
 - [x] Auto-filter the MICE page to Tech/AI/Finance with an "All categories" pill to see everything, and classify stored events so the default view is populated.
 - [x] Match MICE browsing to the main events page: full-card selection, desktop detail panes, mobile detail/back navigation, combinable date filters, list/grid/calendar views, New view and themes; verified real event browsing on desktop and phone with 64 tests passing.
 - [x] Open MICE event details on the right, using the desktop sidebar and a scrollable narrow-screen drawer; verify close, Escape and preserved event-list state.
-- [ ] Add a MICE month calendar grouped by Singapore week and venue cluster; verify filters, navigation and detail opening.
+- [x] Add a MICE month calendar grouped by Singapore week and venue cluster; verified real-event month/week navigation, category/search filters, day drilldowns and desktop/mobile details; 47 tests passed.
