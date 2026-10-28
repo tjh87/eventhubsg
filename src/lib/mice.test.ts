@@ -55,10 +55,16 @@ test("non-MICE venue activities and placeholder prices are not imported", () => 
 });
 test("imports classify Tech/AI/Finance from title and description, leaving other industries unclassified", () => {
   assert.equal(miceCategory("Asia AI Expo 2026", null), "AI");
-  assert.equal(miceCategory("Medtech Manufacturing", "Machine learning in diagnostics"), "AI");
+  assert.equal(miceCategory("Healthcare Summit", "Machine learning in diagnostics"), "AI");
   assert.equal(miceCategory("Global Fintech Summit", "Payments and banking leaders"), "Finance");
-  assert.equal(miceCategory("Cloud & Developer Conference", "Software engineering, DevOps"), "Tech");
+  assert.equal(miceCategory("Financial Crime Summit Singapore", null), "Finance");
+  assert.equal(miceCategory("IVAS-IVSC Business Valuation Conference", null), "Finance");
+  assert.equal(miceCategory("Singapore Week of Innovation & Technology", null), "Tech");
+  assert.equal(miceCategory("Red Hat Summit", null), "Tech");
+  assert.equal(miceCategory("EduTech Asia 2026", null), "Tech");
   assert.equal(miceCategory("Asia Pacific Food Expo", "Food and beverage trade fair"), null);
+  assert.equal(miceCategory("Teacher 2026 – International Teaching Conference", "A conference exploring innovative teaching methods and educational challenges."), null);
+  assert.equal(miceCategory("Asia Biologicals Summit 2026", "A gathering of industry leaders in the field of biological sciences and innovation."), null);
   const classified = normalizeMiceEvents([{ ...raw, title: "AI Infrastructure Expo", description: "GPU clusters and agentic workflows" }], source, now)[0];
   assert.equal(classified?.category, "AI");
   const unclassified = normalizeMiceEvents([raw], source, now)[0];
