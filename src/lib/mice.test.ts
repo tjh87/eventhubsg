@@ -53,6 +53,14 @@ test("non-MICE venue activities and placeholder prices are not imported", () => 
   assert.equal(miceWithinWeek({ start_time: "2026-10-20T01:00:00Z" }, at), false);
   assert.equal(miceWithinWeek({ start_time: "not-a-date" }, at), false);
 });
+test("MICE titles accept festivals, Conf abbreviations and tech/AI/finance names, and still reject venue fluff", () => {
+  assert.equal(isMiceTitle("Singapore Fintech Festival 2026"), true);
+  assert.equal(isMiceTitle("STRA Int Conf on Engineering & Technology, 27-28 Nov 2026"), true);
+  assert.equal(isMiceTitle("EduTech Asia 2026"), true);
+  assert.equal(isMiceTitle("Asia Pacific Food Expo"), true);
+  assert.equal(isMiceTitle("KpopX Fitness & Piloxing"), false);
+  assert.equal(isMiceTitle("General Events - Week of 19 Oct"), false);
+});
 test("imports classify Tech/AI/Finance from title and description, leaving other industries unclassified", () => {
   assert.equal(miceCategory("Asia AI Expo 2026", null), "AI");
   assert.equal(miceCategory("Healthcare Summit", "Machine learning in diagnostics"), "AI");
