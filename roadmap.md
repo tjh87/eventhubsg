@@ -16,8 +16,10 @@
 - [x] Fix desktop event detail scrolling and verify mouse-wheel scrolling in both directions.
 - [x] Add a separate Singapore MICE section, import the supplied venue/directory pages daily alongside existing schedules, and test Firecrawl ingestion.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
-- [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).- [x] Reschedule MICE imports to Saturdays 07:00-07:15 SGT, add per-panel date ranges and month/week panels to analytics, show overall MICE status in the main telemetry, highlight MICE events starting within a week, and default the main feed to AI/Tech/Finance with Show all.
+- [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no signed-up app user; Calendar connection setup declined).
+- [x] Reschedule MICE imports to Saturdays 07:00-07:15 SGT, add per-panel date ranges and month/week panels to analytics, show overall MICE status in the main telemetry, highlight MICE events starting within a week, and default the main feed to AI/Tech/Finance with Show all.
 
 - [x] Re-link Firecrawl after the workspace move: gateway connection linked, and both the user's own key and the managed connection scrape successfully.
-- [ ] Re-check the AI sorting key, scheduler token and calendar/Luma secrets in the new workspace, and verify one test scrape end to end.
+- [x] Re-check the AI sorting key, scheduler token and calendar/Luma secrets in the new workspace, and verify one test scrape end to end (Eventbrite: 10 found, 8 kept, 1 merged in 94 seconds; app status and AI usage read back successfully).
+- [x] Verify the public calendar feed and retry a previously rate-limited MICE source (valid calendar with 118 entries; Suntec page 2 completed successfully with no qualifying listings).
 - [x] Auto-filter the MICE page to Tech/AI/Finance with an "All categories" pill to see everything, and classify stored events so the default view is populated.
