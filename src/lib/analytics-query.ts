@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { EventRow } from "./events";
 import { combineAnalyticsArchive } from "./analytics-archive";
-import { miceQuery } from "./mice-query";
+import type { MiceEvent } from "./mice";
 
 /** Read the complete retained archive, not the upcoming feed's capped subset. */
 export const analyticsQuery = queryOptions({
@@ -16,7 +16,13 @@ export const analyticsQuery = queryOptions({
       rows.push(...(data ?? []) as unknown as EventRow[]);
       if (!data || data.length < 1000) break;
     }
-    const mice = await miceQuery.queryFn();
+    const mice: MiceEvent[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase.from("mice_events").select("*").order("id").range(offset, offset + 999);
+      if (error) throw error;
+      mice.push(...(data ?? []) as unknown as MiceEvent[]);
+      if (!data || data.length < 1000) break;
+    }
     return combineAnalyticsArchive(rows, mice);
   },
 });
