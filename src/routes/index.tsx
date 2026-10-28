@@ -70,17 +70,17 @@ type AttendanceState = ReturnType<typeof useAttendance>;
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Event Hub SG — Tech, AI & Finance events from Luma, Eventbrite, Meetup" },
+      { title: "Event Hub SG — Tech, AI, Finance & Singapore MICE Events" },
       {
         name: "description",
         content:
-          "AI-curated tech, AI and finance events aggregated from Luma, Eventbrite and Meetup, deduplicated, with a live calendar feed.",
+          "Browse Singapore tech, AI, finance and MICE events from Luma, Eventbrite, Meetup and convention centres in one filtered feed and calendar.",
       },
       { property: "og:title", content: "Event Hub SG — curated tech, AI & finance events" },
       {
         property: "og:description",
         content:
-          "One deduplicated feed of tech, AI and finance events from Luma, Eventbrite and Meetup, synced to your calendar.",
+          "One chronological Singapore feed and calendar for tech, AI, finance and MICE events, with shared filters and countdowns.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -1999,6 +1999,8 @@ function lastScrapeAt(rows: { started_at: string | null }[]) {
 
 /** One-line scrape freshness shown at the top of the page (mobile + desktop). */
 function LastScraped() {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { setHydrated(true); }, []);
   const fetchStatus = useServerFn(getScrapeStatus);
   const { data: rows = [] } = useQuery({
     queryKey: ["scrape-status"],
@@ -2010,8 +2012,7 @@ function LastScraped() {
   const next = nextRefreshMs(now);
   return (
     <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
-      scraped {agoStr(now, last)}
-      {next !== null ? ` · next ${fmtIn(next)}` : ""}
+      {hydrated ? <>scraped {agoStr(now, last)}{next !== null ? ` · next ${fmtIn(next)}` : ""}</> : "Scrape status…"}
     </span>
   );
 }
