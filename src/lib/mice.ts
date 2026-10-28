@@ -24,9 +24,9 @@ export type MiceEvent = {
 };
 /** Same keyword rules as the main feed's classifier; null = other industries (shown only under "All"). */
 const MICE_KW: Record<MiceCategory, RegExp> = {
-  AI: /\b(ai|a\.i\.|llms?|gpt|genai|generative|machine learning|ml|deep learning|agents?|agentic|robotics?|data science|neural|openai|anthropic|rag)\b/i,
-  Finance: /\b(fintech|finance|venture|vc|investors?|investing|angel|trading|crypto|web3|blockchain|defi|bitcoin|ethereum|payments?|banking|wealth)\b/i,
-  Tech: /\b(tech|software|developers?|devs?|engineering|engineers?|devops|cloud|startups?|founders?|product|design|ux|cyber|security|hackathon|coding|code|saas|api|open source|kubernetes|aws|python|javascript)\b/i,
+  AI: /\b(ai|a\.i\.|llms?|gpt|genai|generative|machine learning|ml|deep learning|agents?|agentic|robotics?|data science|neural|openai|anthropic|rag|artificial intelligence)\b/i,
+  Finance: /\b(fintech|financ\w*|bank\w*|invest\w*|venture|vc|angels?|trading|crypto|web3|blockchain|defi|bitcoin|ethereum|payments?|wealth|valuation|capital markets)\b/i,
+  Tech: /\b(tech|technolog\w*|edtech|edutech|software|developers?|devs?|engineer\w*|devops|cloud|startups?|founders?|product|design|ux|cyber\w*|security|hackathon|coding|code|saas|api|open source|kubernetes|aws|python|javascript|digital|semiconductor|electronics?|telecom\w*|5g|6g|linux|red hat)\b/i,
 };
 export function miceCategory(title: string, description: string | null | undefined): MiceCategory | null {
   const text = `${title} ${description ?? ""}`.slice(0, 1500);
@@ -85,6 +85,7 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
   });
 }
 export function isMiceTitle(title: string): boolean {
-  return /\b(?:expo|exhibitions?|trade (?:show|fair)|fairs?|conferences?|summits?|conventions?|forums?|congress|symposium|tradeshow|show)\b/i.test(title)
-    && !/\b(?:general events|lunchtime workshops?|get healthy|fitness|piloxing)\b/i.test(title);
+  const showType = /\b(?:expo|exhibitions?|trade (?:show|fair)|fairs?|conferences?|summits?|conventions?|forums?|congress|symposium|tradeshow|show|festivals?|conf)\b/i.test(title);
+  if (!showType) return !!miceCategory(title, "");
+  return !/\b(?:general events|lunchtime workshops?|get healthy|fitness|piloxing)\b/i.test(title);
 }
