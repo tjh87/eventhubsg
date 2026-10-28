@@ -292,7 +292,7 @@ test("MICE counts toward physical venue coverage and cluster drilldowns", () => 
   assert.equal(coverage.announced, 3);
   assert.equal(coverage.percentage, 75);
   assert.equal(coverage.unannounced.percentage, 25);
-  assert.equal(analyticsPanels(rows, now).top_venues[0]?.percentage, 100 / 3);
+  assert.ok(Math.abs((analyticsPanels(rows, now).top_venues[0]?.percentage ?? 0) - 100 / 3) < 1e-10);
   const clusters = venueClusterPoints(rows);
   for (const id of ["east", "downtown", "city_hall"]) assert.equal(clusters.find((p) => p.id === id)?.value, 1);
   assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, cluster: "east" }).map((e) => e.id), ["mice:expo"]);
