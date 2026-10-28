@@ -119,7 +119,7 @@ export function SourceStamp({ e, compact = false }: { e: FeedEvent; compact?: bo
   );
 }
 
-export function TicketAvailability({ e, compact = false }: { e: EventRow; compact?: boolean }) {
+export function TicketAvailability({ e, compact = false }: { e: Pick<EventRow, "tickets_remaining" | "tickets_sold">; compact?: boolean }) {
   const remaining = e.tickets_remaining;
   const sold = e.tickets_sold;
   if (remaining === null && sold === null) return null;

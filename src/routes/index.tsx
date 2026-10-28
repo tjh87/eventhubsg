@@ -294,6 +294,7 @@ function Workspace() {
           freshActive={freshOnly}
           onFresh={openFresh}
         />
+        {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
         <main className="min-h-0 flex-1 overflow-y-auto pb-20">
           <AnimatePresence mode="wait" initial={false}>
             {mobileView === "feed" && (
@@ -421,6 +422,7 @@ function Workspace() {
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
+      {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
       <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link to="/" reloadDocument aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-2.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
@@ -1009,7 +1011,7 @@ function freshKind(e: EventRow, cutoff: number): "new" | "updated" | null {
 function freshEvents(events: EventRow[], limit = 12): { e: EventRow; kind: "new" | "updated" }[] {
   const cutoff = Date.now() - 48 * 3600_000;
   return events
-    .filter((e) => isActiveEvent(e, Date.now()))
+    .filter((e) => isActiveFeedEvent(e, Date.now()))
     .map((e) => ({ e, kind: freshKind(e, cutoff) }))
     .filter((x): x is { e: EventRow; kind: "new" | "updated" } => x.kind !== null)
     .sort((a, b) => Date.parse(a.e.start_time) - Date.parse(b.e.start_time))
