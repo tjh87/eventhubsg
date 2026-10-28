@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { MICE_SOURCES, miceActive, miceCategory, miceIdentity, miceSameEvent, miceWithinWeek, normalizeMiceEvents } from "./mice";
+import { MICE_SOURCES, isMiceTitle, miceActive, miceCategory, miceIdentity, miceSameEvent, miceWithinWeek, normalizeMiceEvents } from "./mice";
 const now = Date.parse("2026-10-22T00:05:00Z");
 const source = "https://www.singaporeexpo.com.sg/what-s-on/events-expo";
 const raw = { title: "Trade Expo", start_time: "2026-10-23", end_time: null, venue_name: "Singapore EXPO", source_url: "https://www.singaporeexpo.com.sg/events/trade-expo", is_mice: true };

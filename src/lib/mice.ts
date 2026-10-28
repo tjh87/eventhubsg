@@ -85,6 +85,7 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
   });
 }
 export function isMiceTitle(title: string): boolean {
-  return /\b(?:expo|exhibitions?|trade (?:show|fair)|fairs?|conferences?|summits?|conventions?|forums?|congress|symposium|tradeshow|show)\b/i.test(title)
-    && !/\b(?:general events|lunchtime workshops?|get healthy|fitness|piloxing)\b/i.test(title);
+  const showType = /\b(?:expo|exhibitions?|trade (?:show|fair)|fairs?|conferences?|summits?|conventions?|forums?|congress|symposium|tradeshow|show|festivals?|conf)\b/i.test(title);
+  if (!showType) return !!miceCategory(title, "");
+  return !/\b(?:general events|lunchtime workshops?|get healthy|fitness|piloxing)\b/i.test(title);
 }
