@@ -1,4 +1,4 @@
-import { miceActive, type MiceEvent } from "./mice";
+import { isMiceTitle, miceActive, type MiceEvent } from "./mice";
 
 export type MiceWhen = { from: string; to: string; timeFrom: string; timeTo: string; preset: string };
 export const EMPTY_MICE_WHEN: MiceWhen = { from: "", to: "", timeFrom: "", timeTo: "", preset: "" };
@@ -11,7 +11,7 @@ export function singaporeDay(now: number, offset = 0) { return singaporeParts(ne
 export function filterMiceEvents(events: MiceEvent[], filters: { query: string; categories: Set<string>; venues: Set<string>; when: MiceWhen; freshOnly?: boolean }, now: number) {
   const q = filters.query.trim().toLowerCase();
   return events.filter((e) => {
-    if (!miceActive(e, now)) return false;
+    if (!isMiceTitle(e.title) || !miceActive(e, now)) return false;
     if (filters.categories.size && (!e.category || !filters.categories.has(e.category))) return false;
     if (filters.venues.size && !filters.venues.has(e.venue_name)) return false;
     if (q && ![e.title, e.description, e.venue_name, e.address].join(" ").toLowerCase().includes(q)) return false;

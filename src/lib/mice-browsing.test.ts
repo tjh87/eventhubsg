@@ -29,3 +29,6 @@ test("MICE browsing is earliest first and excludes expired entries without alter
   assert.deepEqual(filterMiceEvents(rows, filters, now).map((e) => e.id), ["1", "2"]);
   assert.equal(rows.length, 3);
 });
+test("MICE browsing retains the venue-activity exclusion", () => {
+  assert.equal(filterMiceEvents([{ ...base, title: "KpopX Fitness & Piloxing (October)" }], { ...filters, categories: new Set() }, now).length, 0);
+});
