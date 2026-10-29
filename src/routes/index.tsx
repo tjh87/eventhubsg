@@ -461,8 +461,8 @@ function Workspace() {
           <ThemeMenu theme={theme} setTheme={setTheme} />
         </div>
       </header>
-      <PanelGroup direction="vertical" className="min-h-0 flex-1">
-        <Panel defaultSize={84} minSize={45}>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1">
           <PanelGroup direction="horizontal" autoSaveId="hs-main">
             <Panel
               defaultSize={20}
@@ -547,12 +547,11 @@ function Workspace() {
               </div>
             </Panel>
           </PanelGroup>
-        </Panel>
-        <PanelResizeHandle className="h-px bg-border transition-colors hover:bg-primary data-[resize-handle-state=drag]:bg-primary" />
-        <Panel defaultSize={16} minSize={9} className="overflow-hidden">
+        </div>
+        <div className="max-h-[40vh] shrink-0 overflow-y-auto border-t border-border">
           <Telemetry />
-        </Panel>
-      </PanelGroup>
+        </div>
+      </div>
     </div>
   );
 }
