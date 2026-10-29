@@ -61,7 +61,6 @@ import { Button } from "@/components/ui/button";
 import { AnalyticsMark, MiceMark } from "@/components/Marks";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceWithinWeek } from "@/lib/mice";
-import { BarChart3 } from "lucide-react";
 import { isEventToday } from "@/lib/event-today";
 import { EventImage } from "@/components/EventImage";
 
@@ -442,17 +441,17 @@ function Workspace() {
           <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1">
-          <Button asChild variant="ghost" size="icon" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
-          <Button asChild variant="ghost" size="icon" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="size-8 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="size-8 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
           <div className="flex items-center rounded border border-border bg-secondary/40 p-0.5">
-            <IconBtn label="List view" onClick={() => setView("list")}>
-              <LayoutList className={cn("size-4", view === "list" && "text-primary")} />
+            <IconBtn label="List view" active={view === "list"} className="text-cat-tech hover:bg-cat-tech/10 hover:text-cat-tech" onClick={() => setView("list")}>
+              <LayoutList className="size-4" />
             </IconBtn>
-            <IconBtn label="Grid view" onClick={() => setView("grid")}>
-              <LayoutGrid className={cn("size-4", view === "grid" && "text-primary")} />
+            <IconBtn label="Grid view" active={view === "grid"} className="text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" onClick={() => setView("grid")}>
+              <LayoutGrid className="size-4" />
             </IconBtn>
-            <IconBtn label="Calendar view" onClick={() => setView("calendar")}>
-              <CalendarDays className={cn("size-4", view === "calendar" && "text-primary")} />
+            <IconBtn label="Calendar view" active={view === "calendar"} className="text-go hover:bg-go/10 hover:text-go" onClick={() => setView("calendar")}>
+              <CalendarDays className="size-4" />
             </IconBtn>
           </div>
           <FreshButton count={unseenCount} active={freshOnly} onClick={openFresh} />
@@ -676,8 +675,8 @@ function MobileHeader({
           <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground min-[380px]:inline">LIVE</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button asChild variant="ghost" size="icon" className="h-7 w-7" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
-          <Button asChild variant="ghost" size="icon" className="h-7 w-7" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} compact />
@@ -1436,17 +1435,22 @@ function IconBtn({
   children,
   label,
   onClick,
+  active,
+  className,
 }: {
   children: React.ReactNode;
   label: string;
   onClick: () => void;
+  active?: boolean;
+  className?: string;
 }) {
   return (
     <Button variant="ghost" size="icon"
       aria-label={label}
+      aria-pressed={active}
       title={label}
       onClick={onClick}
-      className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className={cn("grid size-8 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring", className, active && "bg-current/10 ring-1 ring-current")}
     >
       {children}
     </Button>
