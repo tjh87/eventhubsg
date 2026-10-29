@@ -29,7 +29,6 @@ import {
   LogIn,
   ChevronDown,
   Sparkles,
-  Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -59,6 +58,7 @@ import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
+import { AnalyticsMark, MiceMark } from "@/components/Marks";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceWithinWeek } from "@/lib/mice";
 import { BarChart3 } from "lucide-react";
@@ -442,7 +442,7 @@ function Workspace() {
           <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1">
-          <Button asChild variant="ghost" size="icon" aria-label="Singapore MICE events"><Link to="/mice"><Building2/></Link></Button>
+          <Button asChild variant="ghost" size="icon" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
           <div className="flex items-center rounded border border-border bg-secondary/40 p-0.5">
             <IconBtn label="List view" onClick={() => setView("list")}>
@@ -676,7 +676,7 @@ function MobileHeader({
           <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground min-[380px]:inline">LIVE</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button asChild variant="ghost" size="icon" className="h-7 w-7" aria-label="Singapore MICE events"><Link to="/mice"><Building2/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
@@ -868,12 +868,27 @@ function QuickFilters({
                   : "border-border bg-card text-muted-foreground",
               )}
             >
-              <span className={cn("size-1.5 rounded-full", SRC_DOT[source])} />
+              {source === "mice" ? (
+                <MiceMark className="size-3.5" />
+              ) : (
+                <span className={cn("size-1.5 rounded-full", SRC_DOT[source])} />
+              )}
               {SOURCE_LABEL[source]}
               {on && <Check className="size-3" />}
             </button>
           );
         })}
+        <Link
+          to="/analytics"
+          title="Analytics studio"
+          className={cn(
+            base,
+            "ml-auto border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+          )}
+        >
+          <AnalyticsMark className="size-3.5 text-primary" />
+          Analytics
+        </Link>
       </div>
     </div>
   );
@@ -1500,7 +1515,11 @@ function EventCard({
               title={`Imported from ${SOURCE_LABEL[e.primary_source]}${Object.keys(e.additional_links ?? {}).length ? ` · also on ${Object.keys(e.additional_links).map((k) => SOURCE_LABEL[k as keyof typeof SOURCE_LABEL] ?? k).join(", ")}` : ""}`}
               className="inline-flex items-center gap-1 rounded-sm border border-border bg-secondary px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-wider text-foreground"
             >
-              <span className={cn("size-1.5 rounded-full", SRC_DOT[e.primary_source])} />
+              {e.primary_source === "mice" ? (
+                <MiceMark className="size-3" />
+              ) : (
+                <span className={cn("size-1.5 rounded-full", SRC_DOT[e.primary_source])} />
+              )}
               {SOURCE_LABEL[e.primary_source]}
               {Object.keys(e.additional_links ?? {}).length > 0 && (
                 <span className="font-normal text-muted-foreground">+{Object.keys(e.additional_links).length}</span>
@@ -2098,7 +2117,7 @@ function Telemetry() {
           return (
             <div className="bg-background p-3">
               <div className="flex items-center gap-1.5">
-                <Building2 className="size-3 text-muted-foreground" />
+                <MiceMark className="size-3.5 text-muted-foreground" />
                 <span>MICE</span>
                 <span
                   className={cn(

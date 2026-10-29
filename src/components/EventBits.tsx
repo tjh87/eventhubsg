@@ -1,6 +1,7 @@
 import { Lock, Flame, ExternalLink, TicketCheck, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
+import { MiceMark } from "@/components/Marks";
 import type { FeedEvent } from "@/lib/workspace-events";
 
 export const CAT_CLASS = {
@@ -110,7 +111,11 @@ export function SourceStamp({ e, compact = false }: { e: FeedEvent; compact?: bo
           onClick={(ev) => ev.stopPropagation()}
           className="group inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-px font-mono text-[10px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
         >
-          <span className={cn("size-1.5 rounded-full", SRC_DOT[s])} />
+          {s === "mice" ? (
+            <MiceMark className="size-3" />
+          ) : (
+            <span className={cn("size-1.5 rounded-full", SRC_DOT[s])} />
+          )}
           {SOURCE_LABEL[s]}
           <ExternalLink className="size-2.5 opacity-0 transition-opacity group-hover:opacity-100" />
         </a>

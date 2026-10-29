@@ -11,6 +11,7 @@ import { CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
 import { useNow } from "@/components/Countdown";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/event-hub-sg-mark-transparent.png";
+import { AnalyticsMark } from "@/components/Marks";
 
 export const Route = createFileRoute("/analytics")({
   head: () => ({ meta: [
@@ -95,7 +96,7 @@ function AnalyticsStudio() {
   const windows: { id: TimeWindow; label: string }[] = [{ id: "all", label: "All metadata" }, { id: "upcoming", label: `Upcoming (${active})` }, { id: "past", label: `Past (${past})` }, { id: "7d", label: "7d" }, { id: "14d", label: "14d" }, { id: "30d", label: "30d" }];
   return <div className="h-dvh overflow-y-auto bg-background text-foreground">
     <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/95 px-3 py-2 backdrop-blur sm:px-4">
-      <Link to="/" aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-3 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><img src={logo} alt="Event Hub SG" className="h-10 w-12 shrink-0 object-contain"/><div><div className="text-sm font-semibold">Event Hub SG</div><div className="font-mono text-[10px] uppercase text-muted-foreground">Analytics studio / Singapore</div></div></Link>
+      <Link to="/" aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-3 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><img src={logo} alt="Event Hub SG" className="h-10 w-12 shrink-0 object-contain"/><div><div className="text-sm font-semibold">Event Hub SG</div><div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-muted-foreground"><AnalyticsMark className="size-3 text-primary" />Analytics studio / Singapore</div></div></Link>
       <div className="flex gap-1"><Button variant="ghost" size="icon" aria-label="Refresh analytics" title="Refresh analytics" onClick={() => void refetch()}><RotateCcw className={cn(isFetching && "animate-spin")}/></Button><Button asChild variant="outline" size="sm"><Link to="/"><ArrowLeft/>Events</Link></Button></div>
     </header>
     <main className="mx-auto max-w-[1600px] px-3 py-3 sm:px-4">
