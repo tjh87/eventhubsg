@@ -24,7 +24,7 @@ export async function runMiceIngestion(sourceId: string) {
     });
     // Firecrawl rate limits per minute; wait out the window and retry instead of failing.
     let response = await scrape();
-    for (let attempt = 0; response.status === 429 && attempt < 3; attempt++) {
+    for (let attempt = 0; (response.status === 429 || response.status === 408) && attempt < 3; attempt++) {
       await new Promise((r) => setTimeout(r, 62_000 + Math.random() * 15_000));
       response = await scrape();
     }

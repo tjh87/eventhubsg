@@ -2047,7 +2047,7 @@ function Telemetry() {
           {" · "}{total} upcoming
         </span>
       </div>
-      <div className="grid flex-1 grid-cols-1 gap-px overflow-y-auto bg-border sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 content-start gap-px overflow-y-auto bg-border sm:grid-cols-2 xl:grid-cols-4">
         {rows.map((r) => (
           <div key={r.platform} className="bg-background p-3">
             <div className="flex items-center gap-1.5">
