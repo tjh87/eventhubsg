@@ -28,3 +28,4 @@
 - [x] Add a MICE month calendar grouped by Singapore week and venue cluster; verified real-event month/week navigation, category/search filters, day drilldowns and desktop/mobile details; 47 tests passed.
 - [x] Include MICE in the main feed/calendar with shared filters, truthful dates, countdowns and safe detail actions; 51 tests passed; real desktop/phone browsing and calendar day selection verified without page errors.
 - [x] Include retained MICE in all analytics charts, KPIs, clusters and drilldowns; preserve date-only starts and main overlap IDs. Verified 42 MICE memberships (one main overlap), district drilldowns and 11 archived MICE events; 50 tests passed.
+- [x] Add section marks: MICE hall mark in every MICE pill/chip/header and an Analytics pill in the filter bar's empty space; verified on desktop and phone.
