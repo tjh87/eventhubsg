@@ -2034,7 +2034,7 @@ function Telemetry() {
   const total = rows.reduce((n, r) => n + r.events, 0);
   const last = lastScrapeAt(rows);
   return (
-    <div className="flex h-full flex-col font-mono text-[11px]">
+    <div className="flex flex-col font-mono text-[11px]">
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground">
         <Activity className="size-3" /> Scrape status
         <span className="ml-auto">
