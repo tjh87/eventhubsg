@@ -2312,10 +2312,10 @@ function WhenFilterPanel({
 }) {
   const chip = (on: boolean) =>
     cn(
-      "h-7 rounded border px-2 font-mono text-[10px] uppercase tracking-wide transition-colors",
+      "rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide transition-colors",
       on
         ? "border-primary bg-primary text-primary-foreground"
-        : "border-border text-muted-foreground hover:text-foreground",
+        : "border-border/70 bg-card/60 text-muted-foreground hover:border-foreground/25 hover:text-foreground",
     );
   const input =
     "h-8 w-full min-w-0 rounded border border-input bg-secondary/60 px-2 font-mono text-[11px] outline-none focus:border-ring";
