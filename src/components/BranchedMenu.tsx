@@ -15,20 +15,24 @@ type Props = {
   total: number;
 };
 
-const ROW = 28;
+const ROW = 26;
+
+const PILL =
+  "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 transition-colors";
+const PILL_ON = "border-primary/45 bg-accent text-accent-foreground";
+const PILL_OFF =
+  "border-border/70 bg-card/60 text-muted-foreground hover:border-foreground/25 hover:bg-secondary hover:text-foreground";
 
 export function BranchedMenu({ branches, selected, onToggle, onClear, total }: Props) {
   return (
     <nav className="space-y-4 font-mono text-[12px]">
       <button
         onClick={onClear}
-        className={cn(
-          "flex w-full items-center justify-between rounded px-2 py-1.5 transition-colors",
-          selected.size === 0 ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
-        )}
+        aria-pressed={selected.size === 0}
+        className={cn(PILL, selected.size === 0 ? PILL_ON : PILL_OFF)}
       >
         <span>All events</span>
-        <span className="tabular-nums opacity-70">{total}</span>
+        <span className="tabular-nums opacity-60">{total}</span>
       </button>
       {branches.map((b) => {
         const h = b.children.length * ROW;
@@ -57,19 +61,17 @@ export function BranchedMenu({ branches, selected, onToggle, onClear, total }: P
               {b.children.map((c) => {
                 const active = selected.has(c.id);
                 return (
-                  <button
-                    key={c.id}
-                    onClick={() => onToggle(c.id)}
-                    style={{ height: ROW }}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded px-2 text-left transition-colors",
-                      active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                    )}
-                  >
-                    {c.dot && <span className={cn("size-1.5 rounded-full", c.dot)} />}
-                    <span className="flex-1 truncate">{c.label}</span>
-                    <span className="tabular-nums opacity-60">{c.count}</span>
-                  </button>
+                  <div key={c.id} style={{ height: ROW }} className="flex items-center">
+                    <button
+                      onClick={() => onToggle(c.id)}
+                      aria-pressed={active}
+                      className={cn(PILL, active ? PILL_ON : PILL_OFF)}
+                    >
+                      {c.dot && <span className={cn("size-1.5 shrink-0 rounded-full", c.dot)} />}
+                      <span className="truncate">{c.label}</span>
+                      <span className="shrink-0 tabular-nums opacity-60">{c.count}</span>
+                    </button>
+                  </div>
                 );
               })}
             </div>
