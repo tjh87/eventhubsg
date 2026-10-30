@@ -1031,6 +1031,27 @@ function freshEvents(events: EventRow[], limit = 12): { e: EventRow; kind: "new"
     .slice(0, limit);
 }
 
+type FeedSource = EventRow["primary_source"];
+
+/** Per-platform split of the new/updated list, counted under each event's own listing source. */
+function freshBySource(fresh: { e: EventRow; kind: "new" | "updated" }[]) {
+  const rows = new Map<FeedSource, { new: number; updated: number }>();
+  for (const { e, kind } of fresh) {
+    const cur = rows.get(e.primary_source) ?? { new: 0, updated: 0 };
+    cur[kind] += 1;
+    rows.set(e.primary_source, cur);
+  }
+  return [...rows.entries()]
+    .map(([source, v]) => ({ source, ...v, total: v.new + v.updated }))
+    .sort((a, b) => b.total - a.total || a.source.localeCompare(b.source));
+}
+
+/** One-line source split used by the New & updated entry buttons. */
+function freshSummary(events: EventRow[]): string {
+  const parts = freshBySource(freshEvents(events, Infinity)).map((s) => `${SOURCE_LABEL[s.source]} ${s.total}`);
+  return parts.length ? `New & updated by source: ${parts.join(" · ")}.` : "";
+}
+
 /** Full page of every new, updated or merged event from the last 48h. */
 function FreshFeed({
   events,
