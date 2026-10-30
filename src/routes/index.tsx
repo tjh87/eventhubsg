@@ -323,7 +323,7 @@ function Workspace() {
                 ) : (
                   <>
                     {freshCount > 0 && (
-                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh}>
+                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh} tooltip={freshSummary(filtered)}>
                         <Sparkles className="size-4" /> New &amp; updated · {freshCount} <ArrowUpRight className="size-3" />
                       </Button>
                     )}
@@ -521,7 +521,7 @@ function Workspace() {
                 ) : (
                   <>
                     {freshCount > 0 && (
-                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh}>
+                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh} tooltip={freshSummary(filtered)}>
                         <Sparkles className="size-4" /> New &amp; updated · {freshCount} <ArrowUpRight className="size-3" />
                       </Button>
                     )}
@@ -1031,6 +1031,27 @@ function freshEvents(events: EventRow[], limit = 12): { e: EventRow; kind: "new"
     .slice(0, limit);
 }
 
+type FeedSource = EventRow["primary_source"];
+
+/** Per-platform split of the new/updated list, counted under each event's own listing source. */
+function freshBySource(fresh: { e: EventRow; kind: "new" | "updated" }[]) {
+  const rows = new Map<FeedSource, { new: number; updated: number }>();
+  for (const { e, kind } of fresh) {
+    const cur = rows.get(e.primary_source) ?? { new: 0, updated: 0 };
+    cur[kind] += 1;
+    rows.set(e.primary_source, cur);
+  }
+  return [...rows.entries()]
+    .map(([source, v]) => ({ source, ...v, total: v.new + v.updated }))
+    .sort((a, b) => b.total - a.total || a.source.localeCompare(b.source));
+}
+
+/** One-line source split used by the New & updated entry buttons. */
+function freshSummary(events: EventRow[]): string {
+  const parts = freshBySource(freshEvents(events, Infinity)).map((s) => `${SOURCE_LABEL[s.source]} ${s.total}`);
+  return parts.length ? `New & updated by source: ${parts.join(" · ")}.` : "";
+}
+
 /** Full page of every new, updated or merged event from the last 48h. */
 function FreshFeed({
   events,
@@ -1048,6 +1069,7 @@ function FreshFeed({
   attendance: AttendanceState;
 }) {
   const fresh = freshEvents(events, Infinity);
+  const bySource = freshBySource(fresh);
   return (
     <section className={cn(mobile && "px-3 py-3")}>
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -1062,6 +1084,21 @@ function FreshFeed({
           New &amp; updated · 48h · {fresh.length} · earliest first
         </span>
       </div>
+      {bySource.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-border bg-card px-2 py-1.5 font-mono text-[10px] uppercase tracking-wider">
+          <span className="text-muted-foreground">By source</span>
+          {bySource.map((s) => (
+            <span key={s.source} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-1.5 rounded-full", SRC_DOT[s.source])} />
+              <span className="text-foreground">{SOURCE_LABEL[s.source]}</span>
+              <span className="font-semibold text-foreground">{s.total}</span>
+              <span className="text-muted-foreground">
+                ({s.new} new · {s.updated} upd)
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
       {!fresh.length && (
         <p className="py-10 text-center font-mono text-xs text-muted-foreground">
           Nothing new or updated in the last 48 hours.
