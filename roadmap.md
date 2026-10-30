@@ -30,3 +30,4 @@
 - [x] Include retained MICE in all analytics charts, KPIs, clusters and drilldowns; preserve date-only starts and main overlap IDs. Verified 42 MICE memberships (one main overlap), district drilldowns and 11 archived MICE events; 50 tests passed.
 - [x] Add section marks: MICE hall mark in every MICE pill/chip/header and an Analytics pill in the filter bar's empty space; verified on desktop and phone.
 - [x] Keep MICE listings on the main page auto-filtered to AI/Tech/Finance even when the category pills are cleared; verified 27 -> 6 MICE cards with zero unclassified, 77 tests passed.
+- [x] State how many new & updated events came from each source: per-platform strip on the New & updated page plus a split in the entry button's tooltip; verified 52 = Luma 32, Eventbrite 13, MICE 5, Meetup 2.
