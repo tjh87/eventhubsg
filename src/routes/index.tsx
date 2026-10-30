@@ -1069,6 +1069,7 @@ function FreshFeed({
   attendance: AttendanceState;
 }) {
   const fresh = freshEvents(events, Infinity);
+  const bySource = freshBySource(fresh);
   return (
     <section className={cn(mobile && "px-3 py-3")}>
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -1083,6 +1084,21 @@ function FreshFeed({
           New &amp; updated · 48h · {fresh.length} · earliest first
         </span>
       </div>
+      {bySource.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-border bg-card px-2 py-1.5 font-mono text-[10px] uppercase tracking-wider">
+          <span className="text-muted-foreground">By source</span>
+          {bySource.map((s) => (
+            <span key={s.source} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-1.5 rounded-full", SRC_DOT[s.source])} />
+              <span className="text-foreground">{SOURCE_LABEL[s.source]}</span>
+              <span className="font-semibold text-foreground">{s.total}</span>
+              <span className="text-muted-foreground">
+                ({s.new} new · {s.updated} upd)
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
       {!fresh.length && (
         <p className="py-10 text-center font-mono text-xs text-muted-foreground">
           Nothing new or updated in the last 48 hours.
