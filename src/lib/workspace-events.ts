@@ -21,6 +21,10 @@ export function feedMatchesWhen(e: FeedEvent, w: { from: string; to: string; tim
     && !((w.timeFrom || w.timeTo) && e.date_only)
     && !(w.timeFrom && time < w.timeFrom) && !(w.timeTo && time > w.timeTo);
 }
+/** MICE listings only join the main workspace when their source text places them in AI, Tech or Finance. */
+export function miceInWorkspace(e: Pick<MiceEvent, "category">): boolean {
+  return e.category !== null;
+}
 export function combineWorkspaceEvents(events: EventRow[], mice: MiceEvent[], now: number): FeedEvent[] {
   const rows: FeedEvent[] = events.filter((e) => isActiveEvent(e, now)).map((e) => ({ ...e, additional_links: { ...e.additional_links } }));
   for (const e of mice.filter((e) => isMiceTitle(e.title) && miceActive(e, now))) {
@@ -31,6 +35,7 @@ export function combineWorkspaceEvents(events: EventRow[], mice: MiceEvent[], no
       duplicate.additional_links["mice"] = e.source_url;
       continue;
     }
+    if (!miceInWorkspace(e)) continue;
     rows.push({
       ...e, id: `mice:${e.id}`, category: e.category ?? "Other", primary_source: "mice", is_mice: true,
       summary: null, why_go: [], tags: ["MICE"], city: "Singapore", host_name: null,

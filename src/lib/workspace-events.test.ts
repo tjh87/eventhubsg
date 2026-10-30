@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { combineWorkspaceEvents, feedHasSource, feedMatchesWhen, isActiveFeedEvent } from "./workspace-events";
+import { combineWorkspaceEvents, feedHasSource, feedMatchesWhen, isActiveFeedEvent, miceInWorkspace } from "./workspace-events";
 import type { EventRow } from "./events";
 import type { MiceEvent } from "./mice";
 const now = Date.parse("2026-10-28T07:08:00Z");
