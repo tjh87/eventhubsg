@@ -323,7 +323,7 @@ function Workspace() {
                 ) : (
                   <>
                     {freshCount > 0 && (
-                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh}>
+                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh} tooltip={freshSummary(filtered)}>
                         <Sparkles className="size-4" /> New &amp; updated · {freshCount} <ArrowUpRight className="size-3" />
                       </Button>
                     )}
@@ -521,7 +521,7 @@ function Workspace() {
                 ) : (
                   <>
                     {freshCount > 0 && (
-                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh}>
+                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh} tooltip={freshSummary(filtered)}>
                         <Sparkles className="size-4" /> New &amp; updated · {freshCount} <ArrowUpRight className="size-3" />
                       </Button>
                     )}
