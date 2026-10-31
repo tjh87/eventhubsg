@@ -888,6 +888,17 @@ function QuickFilters({
           <AnalyticsMark className="size-3.5 text-primary" />
           Analytics
         </Link>
+        <Link
+          to="/archetypes"
+          title="Event archetypes field guide"
+          className={cn(
+            base,
+            "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+          )}
+        >
+          <ArchetypesMark className="size-3.5 text-cat-ai" />
+          Archetypes
+        </Link>
       </div>
     </div>
   );
