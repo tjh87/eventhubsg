@@ -451,6 +451,7 @@ function Workspace() {
         <div className="flex shrink-0 flex-wrap justify-end gap-1">
           <Button asChild variant="ghost" size="icon" className="size-8 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="size-8 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="size-8 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
           <div className="flex items-center rounded border border-border bg-secondary/40 p-0.5">
             <IconBtn label="List view" active={view === "list"} className="text-cat-tech hover:bg-cat-tech/10 hover:text-cat-tech" onClick={() => setView("list")}>
               <LayoutList className="size-4" />
@@ -686,6 +687,7 @@ function MobileHeader({
         <div className="flex shrink-0 items-center gap-1.5">
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} compact />
@@ -715,17 +717,51 @@ function SearchField({
         ref={searchRef}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search events, hosts, tags"
+        list="featured-orgs"
+        title="Searches titles, hosts, venues, tags and full descriptions — try a speaker or company"
+        placeholder="Search events, speakers, companies"
         className={cn(
           "w-full rounded border border-input bg-secondary/60 pl-9 pr-9 font-mono text-xs outline-none transition-colors placeholder:text-muted-foreground focus:border-ring",
           mobile ? "h-10" : "h-8",
         )}
       />
+      <datalist id="featured-orgs">
+        {FEATURED_ORGS.map((o) => <option key={o} value={o} />)}
+      </datalist>
       {!mobile && (
         <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
           /
         </kbd>
       )}
+    </div>
+  );
+}
+
+const FEATURED_ORGS = ["OpenAI", "Anthropic", "Google", "NVIDIA", "Microsoft", "AWS", "Meta", "ByteDance", "Grab", "Shopee", "Temasek", "GIC", "DBS", "OCBC", "MAS", "GovTech", "A*STAR", "NUS", "NTU", "SMU", "AI Singapore", "Antler", "Y Combinator"];
+
+function ClashBadge({ id }: { id: string }) {
+  const c = useClashes(id);
+  if (!c.length) return null;
+  return (
+    <span title={`Overlaps with ${c.map((x) => x.title).join(", ")}`} className="inline-flex items-center gap-1 rounded-sm border border-warn/40 bg-warn/10 px-1.5 py-px font-mono text-[9px] font-semibold uppercase text-warn">
+      <TriangleAlert className="size-3" /> Clash{c.length > 1 ? ` ×${c.length}` : ""}
+    </span>
+  );
+}
+
+function ClashCompare({ e }: { e: EventRow }) {
+  const c = useClashes(e.id);
+  if (!c.length) return null;
+  const row = (x: { title: string; start_time: string; end_time: string | null }, mine?: boolean) => (
+    <div className={cn("min-w-0 rounded border p-2", mine ? "border-warn/50" : "border-border")}>
+      <div className="truncate text-xs font-medium">{x.title}</div>
+      <div className="font-mono text-[10px] text-muted-foreground"><TimeRange start={x.start_time} end={x.end_time} /></div>
+    </div>
+  );
+  return (
+    <div className="mt-3 rounded border border-warn/40 bg-warn/5 p-2">
+      <div className="mb-1.5 flex items-center gap-1 font-mono text-[10px] font-semibold uppercase text-warn"><TriangleAlert className="size-3" /> Schedule clash · Singapore time{!e.end_time && " (end assumed +2h)"}</div>
+      {c.map((x) => <div key={x.id} className="mb-1 grid grid-cols-2 gap-1.5 last:mb-0">{row(e, true)}{row(x)}</div>)}
     </div>
   );
 }
@@ -1608,6 +1644,7 @@ function EventCard({
                 Registered on Luma
               </span>
             )}
+            <ClashBadge id={e.id} />
             {(confirmed || lumaRegistered || e.is_mice) && (
               <Countdown start={e.start_time} now={now} />
             )}
@@ -1791,6 +1828,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
       </p>
       <div className="mt-3">
         <TicketAvailability e={e} />
+        <ClashCompare e={e} />
         {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e) || e.is_mice) && (
           <div className="mt-2">
             <Countdown start={e.start_time} now={now} className="text-[11px]" />
