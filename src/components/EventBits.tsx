@@ -1,11 +1,14 @@
 import { Lock, Flame, ExternalLink, TicketCheck, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
+import { MiceMark } from "@/components/Marks";
+import type { FeedEvent } from "@/lib/workspace-events";
 
 export const CAT_CLASS = {
   AI: "text-cat-ai border-cat-ai/40 bg-cat-ai/15",
   Tech: "text-cat-tech border-cat-tech/40 bg-cat-tech/15",
   Finance: "text-cat-finance border-cat-finance/40 bg-cat-finance/15",
+  Other: "text-muted-foreground border-border bg-secondary",
 } as const;
 
 export const CAT_SOLID = {
@@ -47,9 +50,10 @@ export const SRC_DOT = {
   luma: "bg-src-luma",
   eventbrite: "bg-src-eventbrite",
   meetup: "bg-src-meetup",
+  mice: "bg-go",
 } as const;
 
-export function CategoryPill({ c }: { c: EventRow["category"] }) {
+export function CategoryPill({ c }: { c: FeedEvent["category"] }) {
   return (
     <span
       className={cn(
@@ -91,7 +95,7 @@ export function RsvpSignal({ n }: { n: number }) {
   );
 }
 
-export function SourceStamp({ e, compact = false }: { e: EventRow; compact?: boolean }) {
+export function SourceStamp({ e, compact = false }: { e: FeedEvent; compact?: boolean }) {
   const all = [[e.primary_source, e.source_url], ...Object.entries(e.additional_links ?? {})] as [
     keyof typeof SOURCE_LABEL,
     string,
@@ -107,7 +111,11 @@ export function SourceStamp({ e, compact = false }: { e: EventRow; compact?: boo
           onClick={(ev) => ev.stopPropagation()}
           className="group inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-px font-mono text-[10px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
         >
-          <span className={cn("size-1.5 rounded-full", SRC_DOT[s])} />
+          {s === "mice" ? (
+            <MiceMark className="size-3" />
+          ) : (
+            <span className={cn("size-1.5 rounded-full", SRC_DOT[s])} />
+          )}
           {SOURCE_LABEL[s]}
           <ExternalLink className="size-2.5 opacity-0 transition-opacity group-hover:opacity-100" />
         </a>
@@ -116,7 +124,7 @@ export function SourceStamp({ e, compact = false }: { e: EventRow; compact?: boo
   );
 }
 
-export function TicketAvailability({ e, compact = false }: { e: EventRow; compact?: boolean }) {
+export function TicketAvailability({ e, compact = false }: { e: Pick<EventRow, "tickets_remaining" | "tickets_sold">; compact?: boolean }) {
   const remaining = e.tickets_remaining;
   const sold = e.tickets_sold;
   if (remaining === null && sold === null) return null;

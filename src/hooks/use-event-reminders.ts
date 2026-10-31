@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import type { EventRow } from "@/lib/events";
+import type { FeedEvent as EventRow } from "@/lib/workspace-events";
 
 const SENT_KEY = "highsignal-reminders-sent";
 const STAGES = [

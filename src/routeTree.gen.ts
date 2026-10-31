@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as ArchetypesRouteImport } from './routes/archetypes'
 import { Route as MiceRouteImport } from './routes/mice'
 import { Route as EventsIdRouteImport } from './routes/events.$id'
 import { Route as ApiPublicCalendarConfirmedDoticsRouteImport } from './routes/api/public/calendar/confirmed[.]ics'
@@ -26,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const AnalyticsRoute = AnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArchetypesRoute = ArchetypesRouteImport.update({
+  id: '/archetypes',
+  path: '/archetypes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MiceRoute = MiceRouteImport.update({
@@ -65,6 +71,7 @@ const ApiPublicHooksMiceIngestRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
+  '/archetypes': typeof ArchetypesRoute
   '/mice': typeof MiceRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
+  '/archetypes': typeof ArchetypesRoute
   '/mice': typeof MiceRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/analytics': typeof AnalyticsRoute
+  '/archetypes': typeof ArchetypesRoute
   '/mice': typeof MiceRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/analytics'
+    | '/archetypes'
     | '/mice'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/analytics'
+    | '/archetypes'
     | '/mice'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/analytics'
+    | '/archetypes'
     | '/mice'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
@@ -129,6 +141,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnalyticsRoute: typeof AnalyticsRoute
+  ArchetypesRoute: typeof ArchetypesRoute
   MiceRoute: typeof MiceRoute
   EventsIdRoute: typeof EventsIdRoute
   ApiPublicCalendarConfirmedDoticsRoute: typeof ApiPublicCalendarConfirmedDoticsRoute
@@ -151,6 +164,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/archetypes': {
+      id: '/archetypes'
+      path: '/archetypes'
+      fullPath: '/archetypes'
+      preLoaderRoute: typeof ArchetypesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mice': {
@@ -201,6 +221,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnalyticsRoute: AnalyticsRoute,
+  ArchetypesRoute: ArchetypesRoute,
   MiceRoute: MiceRoute,
   EventsIdRoute: EventsIdRoute,
   ApiPublicCalendarConfirmedDoticsRoute: ApiPublicCalendarConfirmedDoticsRoute,

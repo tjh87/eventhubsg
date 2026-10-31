@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { EventRow } from "@/lib/events";
+import type { FeedEvent as EventRow } from "@/lib/workspace-events";
 
 const SEEN_KEY = "highsignal-seen-events";
 const ALERTS_KEY = "highsignal-alerts";

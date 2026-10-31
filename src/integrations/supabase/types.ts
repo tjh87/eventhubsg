@@ -238,6 +238,7 @@ export type Database = {
       mice_events: {
         Row: {
           address: string | null
+          category: string | null
           created_at: string
           date_only: boolean
           description: string | null
@@ -254,6 +255,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          category?: string | null
           created_at?: string
           date_only?: boolean
           description?: string | null
@@ -270,6 +272,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          category?: string | null
           created_at?: string
           date_only?: boolean
           description?: string | null

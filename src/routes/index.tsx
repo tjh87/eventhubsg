@@ -29,13 +29,16 @@ import {
   LogIn,
   ChevronDown,
   Sparkles,
-  Building2,
+  TriangleAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { getAiUsage, getScrapeStatus } from "@/lib/status.functions";
+import { getMiceStatus } from "@/lib/mice-status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL, type EventRow } from "@/lib/events";
+import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
+import { miceQuery } from "@/lib/mice-query";
+import { combineWorkspaceEvents, feedHasSource, feedMatchesWhen, isActiveFeedEvent, type FeedEvent as EventRow } from "@/lib/workspace-events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
 import {
   ApprovalPill,
@@ -56,9 +59,10 @@ import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
+import { AnalyticsMark, ArchetypesMark, MiceMark } from "@/components/Marks";
+import { ClashContext, findClashes, useClashes } from "@/lib/clashes";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
-import { filterTimeWindow, isActiveEvent } from "@/lib/analytics";
-import { BarChart3 } from "lucide-react";
+import { miceWithinWeek } from "@/lib/mice";
 import { isEventToday } from "@/lib/event-today";
 import { EventImage } from "@/components/EventImage";
 
@@ -67,17 +71,17 @@ type AttendanceState = ReturnType<typeof useAttendance>;
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Event Hub SG — Tech, AI & Finance events from Luma, Eventbrite, Meetup" },
+      { title: "Event Hub SG — Tech, AI, Finance & Singapore MICE Events" },
       {
         name: "description",
         content:
-          "AI-curated tech, AI and finance events aggregated from Luma, Eventbrite and Meetup, deduplicated, with a live calendar feed.",
+          "Browse Singapore tech, AI, finance and MICE events from Luma, Eventbrite, Meetup and convention centres in one filtered feed and calendar.",
       },
       { property: "og:title", content: "Event Hub SG — curated tech, AI & finance events" },
       {
         property: "og:description",
         content:
-          "One deduplicated feed of tech, AI and finance events from Luma, Eventbrite and Meetup, synced to your calendar.",
+          "One chronological Singapore feed and calendar for tech, AI, finance and MICE events, with shared filters and countdowns.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -86,7 +90,7 @@ export const Route = createFileRoute("/")({
   component: Workspace,
 });
 
-const CAT_DOT = { AI: "bg-cat-ai", Tech: "bg-cat-tech", Finance: "bg-cat-finance" } as const;
+const CAT_DOT = { AI: "bg-cat-ai", Tech: "bg-cat-tech", Finance: "bg-cat-finance", Other: "bg-muted-foreground" } as const;
 type Theme = "carbon" | "paper" | "cobalt";
 type MobileView = "feed" | "filters" | "calendar" | "status" | "detail";
 type WorkspaceView = "list" | "grid" | "calendar";
@@ -98,17 +102,19 @@ const THEMES: { id: Theme; label: string; swatch: string }[] = [
 
 function Workspace() {
   const workspaceNow = useNow();
-  const { data: retainedEvents = [], isLoading } = useQuery({
+  const { data: retainedEvents = [], isLoading: mainLoading } = useQuery({
     ...eventsQuery,
     refetchInterval: 3 * 60_000,
     refetchOnWindowFocus: true,
   });
+  const { data: miceEvents = [], isLoading: miceLoading, isError: miceError } = useQuery({ ...miceQuery, refetchInterval: 3 * 60_000, refetchOnWindowFocus: true });
+  const isLoading = mainLoading || miceLoading;
   // Apply expiry before every workspace consumer, including badges and calendars.
   const events = useMemo(
-    () => filterTimeWindow(retainedEvents, "upcoming", workspaceNow),
-    [retainedEvents, workspaceNow],
+    () => combineWorkspaceEvents(retainedEvents, miceEvents, workspaceNow),
+    [retainedEvents, miceEvents, workspaceNow],
   );
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(["cat:AI", "cat:Tech", "cat:Finance"]));
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState<WhenFilter>(EMPTY_WHEN);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -128,6 +134,10 @@ function Workspace() {
       setActiveId(id);
       if (isMobile) setMobileView("detail");
     },
+  );
+  const clashes = useMemo(
+    () => findClashes(events.filter((e) => attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e))),
+    [events, attendance],
   );
   const [confirmedOnly, setConfirmedOnly] = useState(false);
 
@@ -170,10 +180,10 @@ function Workspace() {
       {
         id: "src",
         label: "Source",
-        children: (["luma", "eventbrite", "meetup"] as const).map((s) => ({
+        children: (["luma", "eventbrite", "meetup", "mice"] as const).map((s) => ({
           id: `src:${s}`,
           label: s === "luma" ? "Luma (member)" : SOURCE_LABEL[s],
-          count: count((e) => e.primary_source === s || !!e.additional_links?.[s]),
+          count: count((e) => feedHasSource(e, s)),
           dot: SRC_DOT[s],
         })),
       },
@@ -190,15 +200,15 @@ function Workspace() {
     const q = query.trim().toLowerCase();
     const rows = events.filter(
       (e) =>
-        isActiveEvent(e, workspaceNow) &&
+        isActiveFeedEvent(e, workspaceNow) &&
         (!confirmedOnly || attendance.confirmedIds.has(e.id)) &&
         (!cats.length || cats.includes(e.category)) &&
         (!cities.length || cities.includes(e.city)) &&
         matchesWhen(e, when) &&
         (!tags.length || tags.some((t) => (e.tags ?? []).some((x) => x.toLowerCase() === t))) &&
-        (!srcs.length || srcs.some((s) => e.primary_source === s || e.additional_links?.[s])) &&
+        (!srcs.length || srcs.some((s) => feedHasSource(e, s))) &&
         (!q ||
-          [e.title, e.summary, e.host_name, e.venue_name, ...(e.tags ?? [])]
+          [e.title, e.summary, e.description, e.host_name, e.venue_name, e.address, ...(e.tags ?? [])]
             .join(" ")
             .toLowerCase()
             .includes(q)),
@@ -276,6 +286,7 @@ function Workspace() {
 
   if (isMobile) {
     return (
+      <ClashContext.Provider value={clashes}>
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <MobileHeader
           query={query}
@@ -289,6 +300,7 @@ function Workspace() {
           freshActive={freshOnly}
           onFresh={openFresh}
         />
+        {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
         <main className="min-h-0 flex-1 overflow-y-auto pb-20">
           <AnimatePresence mode="wait" initial={false}>
             {mobileView === "feed" && (
@@ -318,7 +330,7 @@ function Workspace() {
                 ) : (
                   <>
                     {freshCount > 0 && (
-                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh}>
+                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh} tooltip={freshSummary(filtered)}>
                         <Sparkles className="size-4" /> New &amp; updated · {freshCount} <ArrowUpRight className="size-3" />
                       </Button>
                     )}
@@ -411,11 +423,14 @@ function Workspace() {
           filterCount={selected.size + (hasWhenFilter(when) ? 1 : 0)}
         />
       </div>
+      </ClashContext.Provider>
     );
   }
 
   return (
+    <ClashContext.Provider value={clashes}>
     <div className="flex h-screen flex-col bg-background text-foreground">
+      {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
       <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link to="/" reloadDocument aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-2.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
@@ -435,17 +450,18 @@ function Workspace() {
           <SearchField query={query} setQuery={setQuery} searchRef={searchRef} />
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1">
-          <Button asChild variant="ghost" size="icon" aria-label="Singapore MICE events"><Link to="/mice"><Building2/></Link></Button>
-          <Button asChild variant="ghost" size="icon" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="size-8 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="size-8 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="size-8 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
           <div className="flex items-center rounded border border-border bg-secondary/40 p-0.5">
-            <IconBtn label="List view" onClick={() => setView("list")}>
-              <LayoutList className={cn("size-4", view === "list" && "text-primary")} />
+            <IconBtn label="List view" active={view === "list"} className="text-cat-tech hover:bg-cat-tech/10 hover:text-cat-tech" onClick={() => setView("list")}>
+              <LayoutList className="size-4" />
             </IconBtn>
-            <IconBtn label="Grid view" onClick={() => setView("grid")}>
-              <LayoutGrid className={cn("size-4", view === "grid" && "text-primary")} />
+            <IconBtn label="Grid view" active={view === "grid"} className="text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" onClick={() => setView("grid")}>
+              <LayoutGrid className="size-4" />
             </IconBtn>
-            <IconBtn label="Calendar view" onClick={() => setView("calendar")}>
-              <CalendarDays className={cn("size-4", view === "calendar" && "text-primary")} />
+            <IconBtn label="Calendar view" active={view === "calendar"} className="text-go hover:bg-go/10 hover:text-go" onClick={() => setView("calendar")}>
+              <CalendarDays className="size-4" />
             </IconBtn>
           </div>
           <FreshButton count={unseenCount} active={freshOnly} onClick={openFresh} />
@@ -454,8 +470,8 @@ function Workspace() {
           <ThemeMenu theme={theme} setTheme={setTheme} />
         </div>
       </header>
-      <PanelGroup direction="vertical" className="min-h-0 flex-1">
-        <Panel defaultSize={84} minSize={45}>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1">
           <PanelGroup direction="horizontal" autoSaveId="hs-main">
             <Panel
               defaultSize={20}
@@ -515,7 +531,7 @@ function Workspace() {
                 ) : (
                   <>
                     {freshCount > 0 && (
-                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh}>
+                      <Button variant="ghost" className="mb-2 gap-2 text-primary" onClick={openFresh} tooltip={freshSummary(filtered)}>
                         <Sparkles className="size-4" /> New &amp; updated · {freshCount} <ArrowUpRight className="size-3" />
                       </Button>
                     )}
@@ -540,13 +556,13 @@ function Workspace() {
               </div>
             </Panel>
           </PanelGroup>
-        </Panel>
-        <PanelResizeHandle className="h-px bg-border transition-colors hover:bg-primary data-[resize-handle-state=drag]:bg-primary" />
-        <Panel defaultSize={16} minSize={9} className="overflow-hidden">
+        </div>
+        <div className="max-h-[40vh] shrink-0 overflow-y-auto border-t border-border">
           <Telemetry />
-        </Panel>
-      </PanelGroup>
+        </div>
+      </div>
     </div>
+    </ClashContext.Provider>
   );
 }
 
@@ -670,8 +686,9 @@ function MobileHeader({
           <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground min-[380px]:inline">LIVE</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button asChild variant="ghost" size="icon" className="h-7 w-7" aria-label="Singapore MICE events"><Link to="/mice"><Building2/></Link></Button>
-          <Button asChild variant="ghost" size="icon" className="h-7 w-7" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><BarChart3/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} compact />
@@ -701,17 +718,51 @@ function SearchField({
         ref={searchRef}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search events, hosts, tags"
+        list="featured-orgs"
+        title="Searches titles, hosts, venues, tags and full descriptions — try a speaker or company"
+        placeholder="Search events, speakers, companies"
         className={cn(
           "w-full rounded border border-input bg-secondary/60 pl-9 pr-9 font-mono text-xs outline-none transition-colors placeholder:text-muted-foreground focus:border-ring",
           mobile ? "h-10" : "h-8",
         )}
       />
+      <datalist id="featured-orgs">
+        {FEATURED_ORGS.map((o) => <option key={o} value={o} />)}
+      </datalist>
       {!mobile && (
         <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
           /
         </kbd>
       )}
+    </div>
+  );
+}
+
+const FEATURED_ORGS = ["OpenAI", "Anthropic", "Google", "NVIDIA", "Microsoft", "AWS", "Meta", "ByteDance", "Grab", "Shopee", "Temasek", "GIC", "DBS", "OCBC", "MAS", "GovTech", "A*STAR", "NUS", "NTU", "SMU", "AI Singapore", "Antler", "Y Combinator"];
+
+function ClashBadge({ id }: { id: string }) {
+  const c = useClashes(id);
+  if (!c.length) return null;
+  return (
+    <span title={`Overlaps with ${c.map((x) => x.title).join(", ")}`} className="inline-flex items-center gap-1 rounded-sm border border-warn/40 bg-warn/10 px-1.5 py-px font-mono text-[9px] font-semibold uppercase text-warn">
+      <TriangleAlert className="size-3" /> Clash{c.length > 1 ? ` ×${c.length}` : ""}
+    </span>
+  );
+}
+
+function ClashCompare({ e }: { e: EventRow }) {
+  const c = useClashes(e.id);
+  if (!c.length) return null;
+  const row = (x: { title: string; start_time: string; end_time: string | null }, mine?: boolean) => (
+    <div className={cn("min-w-0 rounded border p-2", mine ? "border-warn/50" : "border-border")}>
+      <div className="truncate text-xs font-medium">{x.title}</div>
+      <div className="font-mono text-[10px] text-muted-foreground"><TimeRange start={x.start_time} end={x.end_time} /></div>
+    </div>
+  );
+  return (
+    <div className="mt-3 rounded border border-warn/40 bg-warn/5 p-2">
+      <div className="mb-1.5 flex items-center gap-1 font-mono text-[10px] font-semibold uppercase text-warn"><TriangleAlert className="size-3" /> Schedule clash · Singapore time{!e.end_time && " (end assumed +2h)"}</div>
+      {c.map((x) => <div key={x.id} className="mb-1 grid grid-cols-2 gap-1.5 last:mb-0">{row(e, true)}{row(x)}</div>)}
     </div>
   );
 }
@@ -768,7 +819,7 @@ function QuickFilters({
   onConfirmedOnly: (value: boolean) => void;
 }) {
   const cats = ["AI", "Tech", "Finance"] as const;
-  const sources = ["luma", "eventbrite", "meetup"] as const;
+  const sources = ["luma", "eventbrite", "meetup", "mice"] as const;
   const none = !cats.some((c) => selected.has(`cat:${c}`));
   const allSources = !sources.some((source) => selected.has(`src:${source}`));
   const base =
@@ -862,12 +913,38 @@ function QuickFilters({
                   : "border-border bg-card text-muted-foreground",
               )}
             >
-              <span className={cn("size-1.5 rounded-full", SRC_DOT[source])} />
+              {source === "mice" ? (
+                <MiceMark className="size-3.5" />
+              ) : (
+                <span className={cn("size-1.5 rounded-full", SRC_DOT[source])} />
+              )}
               {SOURCE_LABEL[source]}
               {on && <Check className="size-3" />}
             </button>
           );
         })}
+        <Link
+          to="/analytics"
+          title="Analytics studio"
+          className={cn(
+            base,
+            "ml-auto border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+          )}
+        >
+          <AnalyticsMark className="size-3.5 text-primary" />
+          Analytics
+        </Link>
+        <Link
+          to="/archetypes"
+          title="Event archetypes field guide"
+          className={cn(
+            base,
+            "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+          )}
+        >
+          <ArchetypesMark className="size-3.5 text-cat-ai" />
+          Archetypes
+        </Link>
       </div>
     </div>
   );
@@ -1004,11 +1081,32 @@ function freshKind(e: EventRow, cutoff: number): "new" | "updated" | null {
 function freshEvents(events: EventRow[], limit = 12): { e: EventRow; kind: "new" | "updated" }[] {
   const cutoff = Date.now() - 48 * 3600_000;
   return events
-    .filter((e) => isActiveEvent(e, Date.now()))
+    .filter((e) => isActiveFeedEvent(e, Date.now()))
     .map((e) => ({ e, kind: freshKind(e, cutoff) }))
     .filter((x): x is { e: EventRow; kind: "new" | "updated" } => x.kind !== null)
     .sort((a, b) => Date.parse(a.e.start_time) - Date.parse(b.e.start_time))
     .slice(0, limit);
+}
+
+type FeedSource = EventRow["primary_source"];
+
+/** Per-platform split of the new/updated list, counted under each event's own listing source. */
+function freshBySource(fresh: { e: EventRow; kind: "new" | "updated" }[]) {
+  const rows = new Map<FeedSource, { new: number; updated: number }>();
+  for (const { e, kind } of fresh) {
+    const cur = rows.get(e.primary_source) ?? { new: 0, updated: 0 };
+    cur[kind] += 1;
+    rows.set(e.primary_source, cur);
+  }
+  return [...rows.entries()]
+    .map(([source, v]) => ({ source, ...v, total: v.new + v.updated }))
+    .sort((a, b) => b.total - a.total || a.source.localeCompare(b.source));
+}
+
+/** One-line source split used by the New & updated entry buttons. */
+function freshSummary(events: EventRow[]): string {
+  const parts = freshBySource(freshEvents(events, Infinity)).map((s) => `${SOURCE_LABEL[s.source]} ${s.total}`);
+  return parts.length ? `New & updated by source: ${parts.join(" · ")}.` : "";
 }
 
 /** Full page of every new, updated or merged event from the last 48h. */
@@ -1028,6 +1126,7 @@ function FreshFeed({
   attendance: AttendanceState;
 }) {
   const fresh = freshEvents(events, Infinity);
+  const bySource = freshBySource(fresh);
   return (
     <section className={cn(mobile && "px-3 py-3")}>
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -1042,6 +1141,21 @@ function FreshFeed({
           New &amp; updated · 48h · {fresh.length} · earliest first
         </span>
       </div>
+      {bySource.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-border bg-card px-2 py-1.5 font-mono text-[10px] uppercase tracking-wider">
+          <span className="text-muted-foreground">By source</span>
+          {bySource.map((s) => (
+            <span key={s.source} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-1.5 rounded-full", SRC_DOT[s.source])} />
+              <span className="text-foreground">{SOURCE_LABEL[s.source]}</span>
+              <span className="font-semibold text-foreground">{s.total}</span>
+              <span className="text-muted-foreground">
+                ({s.new} new · {s.updated} upd)
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
       {!fresh.length && (
         <p className="py-10 text-center font-mono text-xs text-muted-foreground">
           Nothing new or updated in the last 48 hours.
@@ -1415,17 +1529,22 @@ function IconBtn({
   children,
   label,
   onClick,
+  active,
+  className,
 }: {
   children: React.ReactNode;
   label: string;
   onClick: () => void;
+  active?: boolean;
+  className?: string;
 }) {
   return (
     <Button variant="ghost" size="icon"
       aria-label={label}
+      aria-pressed={active}
       title={label}
       onClick={onClick}
-      className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className={cn("grid size-8 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring", className, active && "bg-current/10 ring-1 ring-current")}
     >
       {children}
     </Button>
@@ -1483,7 +1602,7 @@ function EventCard({
           ? "border-primary/60 ring-1 ring-primary/30"
           : !mobile && "border-border hover:border-foreground/20",
         active && mobile && "border-l-primary bg-secondary/40",
-        isEventToday(e, now) && "bg-event-today active:bg-event-today",
+        (isEventToday(e, now) || (e.is_mice && miceWithinWeek(e, now))) && "bg-event-today active:bg-event-today",
       )}
     >
       <EventThumbnail e={e} />
@@ -1494,7 +1613,11 @@ function EventCard({
               title={`Imported from ${SOURCE_LABEL[e.primary_source]}${Object.keys(e.additional_links ?? {}).length ? ` · also on ${Object.keys(e.additional_links).map((k) => SOURCE_LABEL[k as keyof typeof SOURCE_LABEL] ?? k).join(", ")}` : ""}`}
               className="inline-flex items-center gap-1 rounded-sm border border-border bg-secondary px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-wider text-foreground"
             >
-              <span className={cn("size-1.5 rounded-full", SRC_DOT[e.primary_source])} />
+              {e.primary_source === "mice" ? (
+                <MiceMark className="size-3" />
+              ) : (
+                <span className={cn("size-1.5 rounded-full", SRC_DOT[e.primary_source])} />
+              )}
               {SOURCE_LABEL[e.primary_source]}
               {Object.keys(e.additional_links ?? {}).length > 0 && (
                 <span className="font-normal text-muted-foreground">+{Object.keys(e.additional_links).length}</span>
@@ -1522,12 +1645,13 @@ function EventCard({
                 Registered on Luma
               </span>
             )}
-            {(confirmed || lumaRegistered) && (
+            <ClashBadge id={e.id} />
+            {(confirmed || lumaRegistered || e.is_mice) && (
               <Countdown start={e.start_time} now={now} />
             )}
           </div>
           <span className="inline-flex items-center gap-1 font-mono text-[9px] text-muted-foreground">
-            {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · <TimeRange start={e.start_time} end={e.end_time} /> SGT
+            {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · <FeedTime e={e} /> SGT
           </span>
         </div>
         <div
@@ -1553,7 +1677,7 @@ function EventCard({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <SourceStamp e={e} compact />
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <Button
+            {e.primary_source !== "mice" && <Button
               size="sm"
               variant={confirmed ? "default" : "outline"}
               onClick={(event) => { event.stopPropagation(); onConfirm(); }}
@@ -1561,9 +1685,9 @@ function EventCard({
               aria-pressed={confirmed}
             >
               <BookmarkCheck className="size-3" /> {confirmed ? "Going" : "Confirm"}
-            </Button>
+            </Button>}
             <TicketAvailability e={e} compact />
-            <RsvpSignal n={e.rsvp_count} />
+            {e.primary_source !== "mice" && <RsvpSignal n={e.rsvp_count} />}
             {Object.keys(e.additional_links ?? {}).length > 0 && (
               <span
                 title="Duplicate listings on other sites were merged into this one"
@@ -1598,7 +1722,7 @@ function EventCard({
               className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary hover:bg-primary/25"
             >
               <Ticket className="size-3" />
-              Tickets
+              {e.primary_source === "mice" ? "Register" : "Tickets"}
             </a>
             <button
               type="button"
@@ -1621,7 +1745,7 @@ function EventCard({
               <EventImage src={e.image_url} className="aspect-[16/7] w-full rounded" />
             )}
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">When </span>
-              {d.fullDay} {d.date} · <TimeRange start={e.start_time} end={e.end_time} /> (SGT)</div>
+              {d.fullDay} {d.date} · <FeedTime e={e} /> (SGT)</div>
             <div><span className="font-mono text-[9px] uppercase text-muted-foreground">Venue </span>
               {[e.venue_name, e.address].filter(Boolean).join(", ") || "Not listed"}
               {(e.venue_name || e.address) && (
@@ -1657,6 +1781,9 @@ function EventCard({
   );
 }
 
+function FeedTime({ e }: { e: EventRow }) {
+  return e.date_only ? <span>Time unannounced</span> : <TimeRange start={e.start_time} end={e.end_time} />;
+}
 function EventThumbnail({ e }: { e: EventRow }) {
   return (
     <div className="relative aspect-square w-full shrink-0 overflow-hidden rounded border border-border bg-secondary bg-gridlines">
@@ -1697,25 +1824,26 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
         {e.title}
       </h2>
       <p className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">
-        {d.fullDay} {d.date} · <TimeRange start={e.start_time} end={e.end_time} />
+        {d.fullDay} {d.date} · <FeedTime e={e} />
         {e.ticket_price ? <> · {e.ticket_price}</> : null}
       </p>
       <div className="mt-3">
         <TicketAvailability e={e} />
-        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e)) && (
+        <ClashCompare e={e} />
+        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e) || e.is_mice) && (
           <div className="mt-2">
             <Countdown start={e.start_time} now={now} className="text-[11px]" />
           </div>
         )}
       </div>
-      <Button
+      {e.primary_source !== "mice" && <Button
         variant={attendance.confirmedIds.has(e.id) ? "default" : "outline"}
         onClick={() => attendance.toggle(e.id)}
         className="mt-4 w-full"
       >
         <BookmarkCheck className="size-4" />
         {attendance.confirmedIds.has(e.id) ? "Confirmed — I’m attending" : "Mark as attending"}
-      </Button>
+      </Button>}
       <a
         href={e.source_url}
         target="_blank"
@@ -1725,7 +1853,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
           mobile ? "h-12 text-sm" : "h-10 text-[13px]",
         )}
       >
-        RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" />
+        {e.primary_source === "mice" ? "Register on event website" : `RSVP on ${SOURCE_LABEL[e.primary_source]}`} <ArrowUpRight className="size-4" />
       </a>
       <a
         href={e.source_url}
@@ -1767,7 +1895,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
           </div>
           <Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} />
           <Metric label="Events" value={e.host_event_count?.toString() ?? "—"} />
-          <Metric label="Going" value={e.rsvp_count.toString()} />
+          <Metric label="Going" value={e.primary_source === "mice" ? "—" : e.rsvp_count.toString()} />
         </div>
       </Section>
       <Section title="Venue">
@@ -1989,6 +2117,8 @@ function lastScrapeAt(rows: { started_at: string | null }[]) {
 
 /** One-line scrape freshness shown at the top of the page (mobile + desktop). */
 function LastScraped() {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { setHydrated(true); }, []);
   const fetchStatus = useServerFn(getScrapeStatus);
   const { data: rows = [] } = useQuery({
     queryKey: ["scrape-status"],
@@ -2000,8 +2130,7 @@ function LastScraped() {
   const next = nextRefreshMs(now);
   return (
     <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
-      scraped {agoStr(now, last)}
-      {next !== null ? ` · next ${fmtIn(next)}` : ""}
+      {hydrated ? <>scraped {agoStr(now, last)}{next !== null ? ` · next ${fmtIn(next)}` : ""}</> : "Scrape status…"}
     </span>
   );
 }
@@ -2013,12 +2142,18 @@ function Telemetry() {
     queryFn: () => fetchStatus(),
     refetchInterval: 30_000,
   });
+  const fetchMiceStatus = useServerFn(getMiceStatus);
+  const { data: miceRows = [] } = useQuery({
+    queryKey: ["mice-status"],
+    queryFn: () => fetchMiceStatus(),
+    refetchInterval: 60_000,
+  });
   const now = useNow(30_000);
   const ago = (iso: string | null) => agoStr(now, iso);
   const total = rows.reduce((n, r) => n + r.events, 0);
   const last = lastScrapeAt(rows);
   return (
-    <div className="flex h-full flex-col font-mono text-[11px]">
+    <div className="flex flex-col font-mono text-[11px]">
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground">
         <Activity className="size-3" /> Scrape status
         <span className="ml-auto">
@@ -2030,7 +2165,7 @@ function Telemetry() {
           {" · "}{total} upcoming
         </span>
       </div>
-      <div className="grid flex-1 grid-cols-1 gap-px overflow-y-auto bg-border sm:grid-cols-3">
+      <div className="grid grid-cols-1 content-start gap-px overflow-y-auto bg-border sm:grid-cols-2 xl:grid-cols-4">
         {rows.map((r) => (
           <div key={r.platform} className="bg-background p-3">
             <div className="flex items-center gap-1.5">
@@ -2069,6 +2204,50 @@ function Telemetry() {
             </div>
           </div>
         ))}
+        {(() => {
+          const status = miceRows.some((r) => r.status === "error" || r.status === "timed out")
+            ? "error"
+            : miceRows.some((r) => r.status === "running")
+              ? "running"
+              : miceRows.length
+                ? "ok"
+                : "idle";
+          const kept = miceRows.reduce((n, r) => n + r.kept, 0);
+          const lastRun = miceRows.map((r) => r.finished_at).filter((v): v is string => !!v).sort().at(-1) ?? null;
+          return (
+            <div className="bg-background p-3">
+              <div className="flex items-center gap-1.5">
+                <MiceMark className="size-3.5 text-muted-foreground" />
+                <span>MICE</span>
+                <span
+                  className={cn(
+                    "ml-auto rounded-sm px-1 text-[9px] uppercase",
+                    status === "ok"
+                      ? "bg-primary/15 text-primary"
+                      : status === "error"
+                        ? "bg-destructive/15 text-destructive"
+                        : status === "running"
+                          ? "bg-warn/15 text-warn"
+                          : "text-muted-foreground",
+                  )}
+                >
+                  {status}
+                </span>
+              </div>
+              <div className="mt-2 space-y-0.5 text-muted-foreground">
+                <div>
+                  last run {ago(lastRun)}
+                  {lastRun
+                    ? ` · ${new Date(lastRun).toLocaleString("en-SG", { timeZone: "Asia/Singapore", dateStyle: "medium", timeStyle: "short" })}`
+                    : ""}
+                </div>
+                <div className="text-foreground">
+                  {kept} kept across {miceRows.length} sources · Saturdays 07:00 SGT
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
       <AiUsagePanel />
     </div>
@@ -2170,12 +2349,7 @@ function sgToday(offset = 0) {
   return sgParts(new Date(Date.now() + offset * 86400_000).toISOString()).date;
 }
 function matchesWhen(e: EventRow, w: WhenFilter) {
-  const { date, time } = sgParts(e.start_time);
-  if (w.from && date < w.from) return false;
-  if (w.to && date > w.to) return false;
-  if (w.timeFrom && time < w.timeFrom) return false;
-  if (w.timeTo && time > w.timeTo) return false;
-  return true;
+  return feedMatchesWhen(e, w);
 }
 const DATE_PRESETS = [
   { id: "today", label: "Today", range: () => [sgToday(), sgToday()] },
@@ -2197,10 +2371,10 @@ function WhenFilterPanel({
 }) {
   const chip = (on: boolean) =>
     cn(
-      "h-7 rounded border px-2 font-mono text-[10px] uppercase tracking-wide transition-colors",
+      "rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide transition-colors",
       on
         ? "border-primary bg-primary text-primary-foreground"
-        : "border-border text-muted-foreground hover:text-foreground",
+        : "border-border/70 bg-card/60 text-muted-foreground hover:border-foreground/25 hover:text-foreground",
     );
   const input =
     "h-8 w-full min-w-0 rounded border border-input bg-secondary/60 px-2 font-mono text-[11px] outline-none focus:border-ring";

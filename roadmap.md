@@ -1,4 +1,7 @@
 - [x] Tighten ticket inventory extraction to source-published figures only.
+- [x] Add physical venue cluster mappings, Venues/Clusters toggle and district drilldowns; test and verify.
+- [x] Normalize venue labels, add announced/private-TBA coverage and drilldown, and verify physical-only percentage baselines and raw-address hints.
+- [x] Separate analytics event formats, exclude online-only/generic Singapore venues, and verify physical venue drilldowns.
 - [x] Blend and resize the logo; make every new-event entry open the complete new/updated feed; enforce chronological ordering.
 - [x] Tidy narrow-screen header layout while keeping the globe clear.
 - [x] Preserve update timestamps on unchanged scrapes and repeated merges; test actual change detection.
@@ -13,4 +16,20 @@
 - [x] Fix desktop event detail scrolling and verify mouse-wheel scrolling in both directions.
 - [x] Add a separate Singapore MICE section, import the supplied venue/directory pages daily alongside existing schedules, and test Firecrawl ingestion.
 - [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
-- [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no app user or Calendar connection yet).
+- [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no signed-up app user; Calendar connection setup declined).
+- [x] Reschedule MICE imports to Saturdays 07:00-07:15 SGT, add per-panel date ranges and month/week panels to analytics, show overall MICE status in the main telemetry, highlight MICE events starting within a week, and default the main feed to AI/Tech/Finance with Show all.
+
+- [x] Re-link Firecrawl after the workspace move: gateway connection linked, and both the user's own key and the managed connection scrape successfully.
+- [x] Re-check the AI sorting key, scheduler token and calendar/Luma secrets in the new workspace, and verify one test scrape end to end (Eventbrite: 10 found, 8 kept, 1 merged in 94 seconds; app status and AI usage read back successfully).
+- [x] Verify the public calendar feed and retry a previously rate-limited MICE source (valid calendar with 118 entries; Suntec page 2 completed successfully with no qualifying listings).
+- [x] Auto-filter the MICE page to Tech/AI/Finance with an "All categories" pill to see everything, and classify stored events so the default view is populated.
+- [x] Match MICE browsing to the main events page: full-card selection, desktop detail panes, mobile detail/back navigation, combinable date filters, list/grid/calendar views, New view and themes; verified real event browsing on desktop and phone with 64 tests passing.
+- [x] Open MICE event details on the right, using the desktop sidebar and a scrollable narrow-screen drawer; verify close, Escape and preserved event-list state.
+- [x] Add a MICE month calendar grouped by Singapore week and venue cluster; verified real-event month/week navigation, category/search filters, day drilldowns and desktop/mobile details; 47 tests passed.
+- [x] Include MICE in the main feed/calendar with shared filters, truthful dates, countdowns and safe detail actions; 51 tests passed; real desktop/phone browsing and calendar day selection verified without page errors.
+- [x] Include retained MICE in all analytics charts, KPIs, clusters and drilldowns; preserve date-only starts and main overlap IDs. Verified 42 MICE memberships (one main overlap), district drilldowns and 11 archived MICE events; 50 tests passed.
+- [x] Add section marks: MICE hall mark in every MICE pill/chip/header and an Analytics pill in the filter bar's empty space; verified on desktop and phone.
+- [x] Keep MICE listings on the main page auto-filtered to AI/Tech/Finance even when the category pills are cleared; verified 27 -> 6 MICE cards with zero unclassified, 77 tests passed.
+- [x] State how many new & updated events came from each source: per-platform strip on the New & updated page plus a split in the entry button's tooltip; verified 52 = Luma 32, Eventbrite 13, MICE 5, Meetup 2.
+- [x] Restyle filter-rail clickable items as compact pills with minimal padding on main and MICE pages; verified pill geometry, connector alignment, selected states and no overflow; 77 tests passed.
+- [x] Add Archetypes gallery page with a pill next to Analytics; schedule clash badges/side-by-side times for saved events; speaker/company search suggestions over full descriptions.

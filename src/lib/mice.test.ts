@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { MICE_SOURCES, miceActive, miceIdentity, miceSameEvent, normalizeMiceEvents } from "./mice";
+import { MICE_SOURCES, isMiceTitle, miceActive, miceCategory, miceIdentity, miceSameEvent, miceWithinWeek, normalizeMiceEvents } from "./mice";
 const now = Date.parse("2026-10-22T00:05:00Z");
 const source = "https://www.singaporeexpo.com.sg/what-s-on/events-expo";
 const raw = { title: "Trade Expo", start_time: "2026-10-23", end_time: null, venue_name: "Singapore EXPO", source_url: "https://www.singaporeexpo.com.sg/events/trade-expo", is_mice: true };
@@ -46,4 +46,35 @@ test("non-MICE venue activities and placeholder prices are not imported", () => 
     assert.equal(normalizeMiceEvents([{ ...raw, title }], source, now).length, 0);
   }
   assert.equal(normalizeMiceEvents([{ ...raw, ticket_price: "null" }], source, now)[0]?.ticket_price, null);
+});test("events starting within seven days get the this-week highlight", () => {
+  const at = Date.parse("2026-10-24T00:00:00Z");
+  assert.equal(miceWithinWeek({ start_time: "2026-10-26T01:00:00Z" }, at), true);
+  assert.equal(miceWithinWeek({ start_time: "2026-10-31T00:00:00Z" }, at), false);
+  assert.equal(miceWithinWeek({ start_time: "2026-10-20T01:00:00Z" }, at), false);
+  assert.equal(miceWithinWeek({ start_time: "not-a-date" }, at), false);
+});
+test("MICE titles accept festivals, Conf abbreviations and tech/AI/finance names, and still reject venue fluff", () => {
+  assert.equal(isMiceTitle("Singapore Fintech Festival 2026"), true);
+  assert.equal(isMiceTitle("STRA Int Conf on Engineering & Technology, 27-28 Nov 2026"), true);
+  assert.equal(isMiceTitle("EduTech Asia 2026"), true);
+  assert.equal(isMiceTitle("Asia Pacific Food Expo"), true);
+  assert.equal(isMiceTitle("KpopX Fitness & Piloxing"), false);
+  assert.equal(isMiceTitle("General Events - Week of 19 Oct"), false);
+});
+test("imports classify Tech/AI/Finance from title and description, leaving other industries unclassified", () => {
+  assert.equal(miceCategory("Asia AI Expo 2026", null), "AI");
+  assert.equal(miceCategory("Healthcare Summit", "Machine learning in diagnostics"), "AI");
+  assert.equal(miceCategory("Global Fintech Summit", "Payments and banking leaders"), "Finance");
+  assert.equal(miceCategory("Financial Crime Summit Singapore", null), "Finance");
+  assert.equal(miceCategory("IVAS-IVSC Business Valuation Conference", null), "Finance");
+  assert.equal(miceCategory("Singapore Week of Innovation & Technology", null), "Tech");
+  assert.equal(miceCategory("Red Hat Summit", null), "Tech");
+  assert.equal(miceCategory("EduTech Asia 2026", null), "Tech");
+  assert.equal(miceCategory("Asia Pacific Food Expo", "Food and beverage trade fair"), null);
+  assert.equal(miceCategory("Teacher 2026 – International Teaching Conference", "A conference exploring innovative teaching methods and educational challenges."), null);
+  assert.equal(miceCategory("Asia Biologicals Summit 2026", "A gathering of industry leaders in the field of biological sciences and innovation."), null);
+  const classified = normalizeMiceEvents([{ ...raw, title: "AI Infrastructure Expo", description: "GPU clusters and agentic workflows" }], source, now)[0];
+  assert.equal(classified?.category, "AI");
+  const unclassified = normalizeMiceEvents([raw], source, now)[0];
+  assert.equal(unclassified?.category, null);
 });

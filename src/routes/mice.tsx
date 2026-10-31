@@ -1,15 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Building2, Search, RotateCcw, ArrowUpRight, MapPin, X, ArrowLeft } from "lucide-react";
+import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
+import { Search, RotateCcw, ArrowUpRight, MapPin, ArrowLeft, LayoutList, LayoutGrid, CalendarDays, SlidersHorizontal, Activity, Radio, Check, Sparkles, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EventImage } from "@/components/EventImage";
-import { TimeRange } from "@/components/EventBits";
-import { useNow } from "@/components/Countdown";
+import { Countdown, useNow } from "@/components/Countdown";
+import { TimeRange, CategoryPill, CAT_SOLID } from "@/components/EventBits";
+import { MiceMark } from "@/components/Marks";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { MiceCalendar } from "@/components/MiceCalendar";
+import { MiceDateFilters } from "@/components/MiceDateFilters";
 import { miceQuery } from "@/lib/mice-query";
 import { getMiceStatus } from "@/lib/mice-status.functions";
-import { isMiceTitle, miceActive, type MiceEvent } from "@/lib/mice";
+import { miceWithinWeek, type MiceEvent } from "@/lib/mice";
+import { EMPTY_MICE_WHEN, filterMiceEvents, miceFreshKind, singaporeParts, type MiceWhen } from "@/lib/mice-browsing";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/event-hub-sg-mark-transparent.png";
 
@@ -25,39 +32,73 @@ export const Route = createFileRoute("/mice")({
   component: MiceWorkspace,
 });
 const dateLabel = (e: MiceEvent) => new Date(e.start_time).toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "short", day: "numeric", month: "short", year: "numeric" });
+type View = "list" | "grid" | "calendar";
+type MobileView = "feed" | "filters" | "calendar" | "status";
 function MiceWorkspace() {
-  const { data, refetch, isFetching } = useSuspenseQuery({ ...miceQuery, refetchInterval: 180_000 });
+  const { data, refetch, isFetching } = useSuspenseQuery({ ...miceQuery, refetchInterval: 180_000, refetchOnWindowFocus: true });
   const now = useNow();
-  const [query, setQuery] = useState(""); const [venue, setVenue] = useState<string | null>(null); const [selected, setSelected] = useState<string | null>(null);
+  const mobile = useIsMobile();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const detailRef = useRef<HTMLElement>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [venues, setVenues] = useState<Set<string>>(() => new Set());
+  const [categories, setCategories] = useState<Set<string>>(() => new Set(["AI", "Tech", "Finance"]));
+  const [selected, setSelected] = useState<string | null>(null);
+  const [when, setWhen] = useState<MiceWhen>(EMPTY_MICE_WHEN);
+  const [view, setView] = useState<View>("list");
+  const [mobileView, setMobileView] = useState<MobileView>("feed");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [freshOnly, setFreshOnly] = useState(false);
   const getStatus = useServerFn(getMiceStatus);
   const status = useQuery({ queryKey: ["mice-status"], queryFn: () => getStatus(), refetchInterval: 60_000 });
-  const active = useMemo(() => data.filter((e) => isMiceTitle(e.title) && miceActive(e, now)), [data, now]);
-  const venues = [...new Set(active.map((e) => e.venue_name))].sort();
-  const filtered = active.filter((e) => (!venue || e.venue_name === venue) && `${e.title} ${e.description ?? ""} ${e.venue_name}`.toLowerCase().includes(query.toLowerCase()));
-  const event = filtered.find((e) => e.id === selected) ?? filtered[0];
+  const active = useMemo(() => filterMiceEvents(data, { query: "", venues: new Set(), categories: new Set(), when: EMPTY_MICE_WHEN }, now), [data, now]);
+  const filtered = useMemo(() => filterMiceEvents(active, { query, venues, categories, when, freshOnly }, now), [active, query, venues, categories, when, freshOnly, now]);
+  const calendarOpen = mobile ? mobileView === "calendar" : view === "calendar";
+  const displayed = calendarOpen && selectedDate ? filtered.filter((e) => singaporeParts(e.start_time).date === selectedDate) : filtered;
+  const event = displayed.find((e) => e.id === selected) ?? displayed[0] ?? null;
+  const venueOptions = [...new Set(active.map((e) => e.venue_name))].sort();
+  const toggle = (value: string, set: React.Dispatch<React.SetStateAction<Set<string>>>) => set((old) => { const next = new Set(old); if (next.has(value)) next.delete(value); else next.add(value); return next; });
+  const pick = (id: string) => { setSelected(id); if (mobile) setDetailOpen(true); detailRef.current?.scrollTo({ top: 0 }); };
+  const clear = () => { setQuery(""); setCategories(new Set()); setVenues(new Set()); setWhen(EMPTY_MICE_WHEN); setSelectedDate(null); setFreshOnly(false); };
+  const freshCount = active.filter((e) => miceFreshKind(e, now)).length;
+  const openFresh = () => { clear(); setFreshOnly(true); setView("list"); setMobileView("feed"); };
+  useEffect(() => {
+    if (mobile) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable=true]")) { if (e.key === "Escape") target.blur(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const index = displayed.findIndex((item) => item.id === event?.id);
+      if (["j", "k", "ArrowDown", "ArrowUp"].includes(e.key)) {
+        e.preventDefault(); const delta = e.key === "j" || e.key === "ArrowDown" ? 1 : -1;
+        const next = displayed[Math.max(0, Math.min(displayed.length - 1, index + delta))];
+        if (next) { setSelected(next.id); document.getElementById(`mice-${next.id}`)?.scrollIntoView({ block: "nearest" }); }
+      }
+      if (e.key === "/") { e.preventDefault(); searchRef.current?.focus(); }
+      if (e.key === "g") setView((old) => old === "grid" ? "list" : "grid");
+      if (e.key === "o" && event) window.open(event.source_url, "_blank", "noopener,noreferrer");
+    };
+    window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
+  }, [mobile, displayed, event]);
+  const filters = <><MiceDateFilters value={when} onChange={setWhen} now={now}/><div className="mb-3 flex items-center justify-between font-mono text-xs text-muted-foreground"><span>Convention centres</span><Button size="sm" variant="ghost" onClick={() => setVenues(new Set())}>All centres</Button></div><div className="space-y-1">{venueOptions.map((v) => <Button key={v} size="sm" variant={venues.has(v) ? "secondary" : "ghost"} aria-pressed={venues.has(v)} onClick={() => toggle(v, setVenues)} className="h-auto min-h-9 w-full justify-between whitespace-normal text-left"><span>{v}</span><span className="shrink-0 font-mono text-[10px]">{active.filter((e) => e.venue_name === v).length}</span></Button>)}</div><Button variant="outline" className="mt-4 w-full" onClick={clear}>Clear all filters</Button></>;
+  const quickFilters = <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-3 py-2" aria-label="Category filter"><Button size="sm" variant={!categories.size ? "secondary" : "ghost"} aria-pressed={!categories.size} onClick={() => setCategories(new Set())}>All categories</Button>{(["AI", "Tech", "Finance"] as const).map((c) => <Button key={c} size="sm" variant="outline" aria-pressed={categories.has(c)} onClick={() => toggle(c, setCategories)} className={cn("rounded-full px-2", categories.has(c) && CAT_SOLID[c])}>{categories.has(c) && <Check/>}{c}<span className="font-mono text-[10px]">{active.filter((e) => e.category === c).length}</span></Button>)}</div>;
+  const statusPanel = <section className="space-y-3 p-4" aria-label="MICE scrape status"><h2 className="flex items-center gap-2 text-sm font-semibold"><Activity className="size-4"/>MICE scrape status</h2><div className="font-mono text-xs text-muted-foreground">Saturdays · 07:00–07:15 SGT</div><div className="font-mono text-xs">{status.isError ? "Temporarily unavailable" : status.data ? `${status.data.filter((s) => s.status === "ok").length} / ${status.data.length} sources completed · ${status.data.reduce((n, s) => n + s.kept, 0)} events kept` : "Loading status…"}</div>{status.data?.some((s) => s.status !== "ok") && <p className="text-xs text-muted-foreground">Some sources have not completed successfully.</p>}</section>;
+  const renderCard = (e: MiceEvent) => <MiceCard key={e.id} event={e} selected={event?.id === e.id} onSelect={() => pick(e.id)} now={now} fresh={freshOnly}/>;
+  const feed = calendarOpen ? <MiceCalendar events={filtered} now={now} selectedDate={selectedDate} onSelectDate={setSelectedDate} renderEvent={renderCard}/> : <><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-[11px] text-muted-foreground">{displayed.length} of {active.length} events · earliest first · SGT</span>{freshOnly && <Button size="sm" variant="outline" onClick={() => setFreshOnly(false)}><ArrowLeft/>All events</Button>}</div><div className={cn(view === "grid" && !mobile ? "grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2" : "space-y-2")}>{displayed.map(renderCard)}</div>{!displayed.length && <p className="py-12 text-center font-mono text-xs text-muted-foreground">No events match these filters.</p>}</>;
+  const switchTheme = () => { const current = document.documentElement.dataset["theme"]; const theme = current === "paper" ? "carbon" : current === "carbon" ? "cobalt" : "paper"; document.documentElement.dataset["theme"] = theme; document.documentElement.classList.toggle("dark", theme !== "paper"); window.localStorage.setItem("highsignal-theme", theme); };
   return <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-    <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
-      <Link to="/" reloadDocument aria-label="Event Hub SG — main events" className="flex items-center gap-2"><img src={logo} alt="Event Hub SG" className="h-9 w-11 object-contain"/><span className="text-sm font-semibold">Event Hub SG</span></Link>
-      <nav className="flex items-center gap-1"><Button asChild variant="ghost" size="sm"><Link to="/"><ArrowLeft/>Events</Link></Button><Button asChild variant="ghost" size="sm"><Link to="/analytics">Analytics</Link></Button><Button variant="ghost" size="icon" aria-label="Refresh MICE events" onClick={() => { void refetch(); void status.refetch(); }}><RotateCcw className={cn(isFetching && "animate-spin")}/></Button></nav>
-    </header>
-    <div className="shrink-0 border-b border-border px-3 py-3">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h1 className="flex items-center gap-2 text-xl font-semibold"><Building2 className="size-5 text-primary"/>Singapore MICE</h1><span className="font-mono text-xs text-muted-foreground">{filtered.length} upcoming events · SGT</span></div>
-      <div className="relative mb-2"><Search className="absolute left-2 top-2.5 size-4 text-muted-foreground"/><input aria-label="Search MICE events" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search exhibitions & conferences" className="h-9 w-full rounded border border-border bg-background pl-8 pr-3 text-sm outline-none focus:border-ring"/></div>
-      <div className="flex flex-wrap gap-1"><Button size="sm" variant={!venue ? "secondary" : "ghost"} aria-pressed={!venue} onClick={() => setVenue(null)}>All centres</Button>{venues.map((v) => <Button key={v} size="sm" variant={venue === v ? "secondary" : "ghost"} aria-pressed={venue === v} onClick={() => setVenue(venue === v ? null : v)}>{v} <span className="font-mono text-xs text-muted-foreground">{active.filter((e) => e.venue_name === v).length}</span></Button>)}</div>
-    </div>
-    <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_minmax(300px,0.65fr)]">
-      <main className="min-h-0 overflow-y-auto p-3" aria-label="MICE event list">
-        {!filtered.length && <p className="py-12 text-center text-sm text-muted-foreground">{query || venue ? "No matching MICE events." : "No upcoming MICE events imported yet."}</p>}
-        <div className="space-y-2">{filtered.map((e) => <article key={e.id} className={cn("rounded-md border border-border bg-card p-3", event?.id === e.id && "border-primary")}>
-          <div className="flex gap-3"><EventImage src={e.image_url} alt={e.title} className="h-16 w-20 shrink-0 rounded"/><div className="min-w-0 flex-1"><div className="mb-1 font-mono text-[11px] text-muted-foreground">{dateLabel(e)}{!e.date_only && <> · <TimeRange start={e.start_time} end={e.end_time}/></>}</div><Button variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left font-semibold text-foreground" onClick={() => setSelected(e.id)}>{e.title}</Button><div className="mt-1 flex items-start gap-1 text-xs text-muted-foreground"><MapPin className="mt-0.5 size-3 shrink-0"/>{e.venue_name}</div></div></div>
-          <div className="mt-2 flex items-center justify-between gap-2"><span className="font-mono text-[10px] text-muted-foreground">{e.ticket_price ?? "Price unannounced"}</span><Button asChild size="sm" variant="outline"><a href={e.source_url} target="_blank" rel="noreferrer">Event website<ArrowUpRight/></a></Button></div>
-          {selected === e.id && <div className="mt-3 border-t border-border pt-3 md:hidden"><p className="whitespace-pre-line text-sm leading-relaxed">{e.description ?? "Description not published."}</p><div className="mt-2 text-xs text-muted-foreground">{e.address}</div></div>}
-        </article>)}</div>
-        <details className="mt-4 border-t border-border pt-3"><summary className="cursor-pointer font-mono text-xs text-muted-foreground">Import status · daily from 07:00 SGT</summary><div className="mt-2 divide-y divide-border">{status.data?.map((s) => <div key={s.id} className="flex flex-wrap justify-between gap-1 py-1.5 font-mono text-[10px]"><a href={s.url} target="_blank" rel="noreferrer" className="text-primary">{s.label}</a><span className="text-muted-foreground">{s.status} · {s.kept} events{s.finished_at ? ` · ${new Date(s.finished_at).toLocaleString("en-SG", { timeZone: "Asia/Singapore" })}` : ""}</span></div>)}{status.isError && <p className="text-xs text-muted-foreground">Import status temporarily unavailable.</p>}</div></details>
-      </main>
-      <aside className="hidden min-h-0 overflow-y-auto overscroll-contain border-l border-border p-4 md:block" aria-label="MICE event details">
-        {event ? <div key={event.id}>{event.image_url && <EventImage src={event.image_url} alt={event.title} className="mb-3 aspect-video w-full rounded"/>}<h2 className="text-xl font-semibold">{event.title}</h2><div className="mt-2 font-mono text-xs text-muted-foreground">{dateLabel(event)}{!event.date_only && <div className="mt-1"><TimeRange start={event.start_time} end={event.end_time}/></div>}</div><div className="my-3 flex items-center gap-2 text-sm"><MapPin className="size-4 text-primary"/>{event.venue_name}</div>{event.address && <p className="mb-3 text-xs text-muted-foreground">{event.address}</p>}<Button asChild className="mb-4 w-full"><a href={event.source_url} target="_blank" rel="noreferrer">Event website<ArrowUpRight/></a></Button><p className="whitespace-pre-line text-sm leading-relaxed">{event.description ?? "Description not published."}</p><h3 className="mb-2 mt-5 text-xs font-semibold uppercase text-muted-foreground">Listed on</h3><div className="flex flex-col gap-1">{event.source_links.map((url) => <Button key={url} asChild variant="link" className="h-auto justify-start whitespace-normal p-0 text-left text-xs"><a href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}<ArrowUpRight className="size-3"/></a></Button>)}</div></div> : <div className="py-12 text-center text-sm text-muted-foreground">No event selected.</div>}
-      </aside>
-    </div>
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"><Link to="/" aria-label="Event Hub SG — main events" className="flex items-center gap-2"><img src={logo} alt="Event Hub SG" className="h-9 w-11 shrink-0 object-contain"/><MiceMark className="size-4 text-primary"/><span className="text-xs font-semibold">Event Hub SG <span className="text-muted-foreground">/ MICE</span></span></Link><div className="flex items-center gap-1"><Button asChild variant="ghost" size="icon" aria-label="Main events"><Link to="/"><ArrowLeft/></Link></Button><Button asChild variant="ghost" size="icon" aria-label="Analytics"><Link to="/analytics"><Activity/></Link></Button><Button size="icon" variant="ghost" aria-label="Change theme" onClick={switchTheme}><Palette/></Button><Button variant="ghost" size="icon" aria-label="Refresh MICE events" onClick={() => { void refetch(); void status.refetch(); }}><RotateCcw className={cn(isFetching && "animate-spin")}/></Button></div><div className="relative w-full min-w-0 lg:order-2 lg:max-w-lg"><Search className="absolute left-2 top-2.5 size-4 text-muted-foreground"/><input ref={searchRef} aria-label="Search MICE events" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events, venues" className="h-9 w-full rounded border border-border bg-secondary/40 pl-8 pr-3 text-sm outline-none focus:border-ring"/></div><div className="flex items-center gap-1 lg:order-3">{!mobile && <div className="flex rounded border border-border">{([{ id: "list", label: "List view", Icon: LayoutList }, { id: "grid", label: "Grid view", Icon: LayoutGrid }, { id: "calendar", label: "Calendar view", Icon: CalendarDays }] as const).map(({ id, label, Icon }) => <Button key={id} variant="ghost" size="icon" aria-label={label} aria-pressed={view === id} className={cn(view === id && "text-primary bg-secondary")} onClick={() => { setView(id); setSelectedDate(null); }}><Icon/></Button>)}</div>}<Button size="sm" variant={freshOnly ? "secondary" : "ghost"} onClick={openFresh} aria-label="New and updated MICE events"><Sparkles/>New <span className="font-mono text-[10px]">{freshCount}</span></Button></div></header>
+    {mobile ? <><main className="min-h-0 flex-1 overflow-y-auto pb-4">{mobileView === "filters" ? <div className="p-4"><h1 className="mb-3 text-base font-semibold">Filter MICE events</h1>{quickFilters}{filters}<Button className="mt-4 w-full" onClick={() => setMobileView("feed")}>Show {filtered.length} events</Button></div> : mobileView === "status" ? statusPanel : <>{quickFilters}<div className="p-3">{feed}</div></>}</main><nav className="grid shrink-0 grid-cols-4 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]" aria-label="MICE navigation">{([{ id: "feed", label: "Discover", Icon: Radio }, { id: "filters", label: "Filters", Icon: SlidersHorizontal }, { id: "calendar", label: "Calendar", Icon: CalendarDays }, { id: "status", label: "Status", Icon: Activity }] as const).map(({ id, label, Icon }) => <Button key={id} variant="ghost" aria-pressed={mobileView === id} className={cn("h-16 flex-col gap-1 rounded-none text-[10px]", mobileView === id && "text-primary")} onClick={() => { setMobileView(id); if (id === "calendar") setSelectedDate(null); }}><Icon/>{label}</Button>)}</nav></> : <><PanelGroup direction="horizontal" autoSaveId="mice-workspace" className="min-h-0 flex-1"><Panel defaultSize={20} minSize={17} maxSize={30}><aside className="h-full overflow-y-auto bg-sidebar p-3" aria-label="MICE filters"><h1 className="mb-3 flex items-center gap-2 text-sm font-semibold"><MiceMark className="size-4"/>Singapore MICE</h1>{filters}</aside></Panel><PanelResizeHandle className="w-1 bg-border hover:bg-primary"/><Panel defaultSize={48} minSize={30} className="flex flex-col bg-gridlines">{quickFilters}<main className="min-h-0 flex-1 overflow-y-auto p-3" aria-label="MICE event list">{feed}</main></Panel><PanelResizeHandle className="w-1 bg-border hover:bg-primary"/><Panel defaultSize={32} minSize={25}><aside ref={detailRef} className="h-full min-h-0 overflow-y-auto overscroll-contain" aria-label="MICE event details">{event ? <MiceDetails event={event}/> : <p className="p-4 text-sm text-muted-foreground">No event selected.</p>}</aside></Panel></PanelGroup><footer className="shrink-0 border-t border-border"><details><summary className="cursor-pointer px-3 py-2 font-mono text-[10px] text-muted-foreground">MICE scrape status · Saturdays 07:00 SGT</summary>{statusPanel}</details></footer></>}
+    <Sheet open={mobile && detailOpen && !!event} onOpenChange={setDetailOpen}><SheetContent side="right" className="flex h-dvh w-[92%] max-w-lg flex-col gap-0 p-0 sm:max-w-lg" aria-describedby={undefined}><div className="shrink-0 border-b border-border px-4 py-4 pr-12"><SheetTitle className="text-sm">Event details</SheetTitle></div><div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="region" aria-label="MICE event details">{event && <MiceDetails event={event}/>}</div></SheetContent></Sheet>
   </div>;
+}
+function MiceCard({ event: e, selected, onSelect, now, fresh }: { event: MiceEvent; selected: boolean; onSelect: () => void; now: number; fresh: boolean }) {
+  return <article id={`mice-${e.id}`} role="button" tabIndex={0} aria-label={`Open ${e.title}`} aria-pressed={selected} onClick={onSelect} onKeyDown={(ev) => { if (ev.target !== ev.currentTarget) return; if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); onSelect(); } }} className={cn("cursor-pointer rounded border border-border bg-card p-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring hover:border-primary/60", miceWithinWeek(e, now) && "bg-event-today", selected && "border-primary ring-1 ring-primary/30")}>
+    <div className="flex gap-3"><EventImage src={e.image_url} alt={e.title} className="h-16 w-16 shrink-0 rounded"/><div className="min-w-0 flex-1"><div className="mb-1 flex flex-wrap items-center gap-1 font-mono text-[10px] text-muted-foreground">{e.category && <CategoryPill c={e.category}/>}<span>{dateLabel(e)}</span>{!e.date_only && <TimeRange start={e.start_time} end={e.end_time}/>}<Countdown start={e.date_only ? `${e.start_time.slice(0, 10)}T00:00:00+08:00` : e.start_time} now={now}/> {miceWithinWeek(e, now) && <span className="text-go">This week</span>}{fresh && <span className="text-primary">{miceFreshKind(e, now)?.toUpperCase()}</span>}</div><h2 className="text-sm font-semibold leading-snug">{e.title}</h2><p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{e.description}</p><div className="mt-1 flex items-start gap-1 text-[11px] text-muted-foreground"><MapPin className="mt-0.5 size-3 shrink-0"/>{e.venue_name}</div></div></div>
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-[10px] text-muted-foreground">{e.ticket_price ?? "Price unannounced"}</span><div className="flex flex-wrap gap-1"><Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={(ev) => { ev.stopPropagation(); onSelect(); }}>Details</Button><Button asChild size="sm" variant="outline" className="h-7 px-2 text-[10px]"><a href={e.source_url} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>Event website<ArrowUpRight/></a></Button><Button asChild size="sm" className="h-7 px-2 text-[10px]" title="Open the listed event page to register"><a href={e.source_url} target="_blank" rel="noopener noreferrer" aria-label={`Register for ${e.title}`} onClick={(ev) => ev.stopPropagation()}>Register<ArrowUpRight/></a></Button></div></div>
+  </article>;
+}
+function MiceDetails({ event: e }: { event: MiceEvent }) {
+  return <div className="p-4" key={e.id}><EventImage src={e.image_url} alt={e.title} className="mb-3 aspect-video w-full rounded"/>{e.category && <CategoryPill c={e.category}/>}<h2 className="mt-2 text-xl font-semibold">{e.title}</h2><div className="mt-2 font-mono text-xs text-muted-foreground">{dateLabel(e)}{!e.date_only && <div className="mt-1"><TimeRange start={e.start_time} end={e.end_time}/> SGT</div>}</div><Button asChild className="my-4 w-full"><a href={e.source_url} target="_blank" rel="noreferrer">Event website<ArrowUpRight/></a></Button><h3 className="mb-2 font-mono text-[10px] uppercase text-muted-foreground">Description</h3><p className="whitespace-pre-line text-sm leading-relaxed">{e.description ?? "Description not published."}</p><h3 className="mb-2 mt-5 font-mono text-[10px] uppercase text-muted-foreground">Venue</h3><div className="flex items-start gap-2 text-sm"><MapPin className="size-4 shrink-0 text-primary"/>{e.venue_name}</div>{e.address && <p className="mt-2 text-xs text-muted-foreground">{e.address}</p>}<Button asChild variant="link" className="mt-2 h-auto p-0 text-xs"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.address || e.venue_name)}`} target="_blank" rel="noreferrer">Open in maps<ArrowUpRight/></a></Button><h3 className="mb-2 mt-5 font-mono text-[10px] uppercase text-muted-foreground">Tickets</h3><p className="text-sm">{e.ticket_price ?? "Price unannounced"}</p><h3 className="mb-2 mt-5 font-mono text-[10px] uppercase text-muted-foreground">Listed on</h3><div className="flex flex-col gap-2">{e.source_links.map((url) => <Button key={url} asChild variant="link" className="h-auto justify-start whitespace-normal p-0 text-left text-xs"><a href={url} target="_blank" rel="noreferrer">{new URL(url).hostname}<ArrowUpRight className="size-3"/></a></Button>)}</div></div>;
 }
