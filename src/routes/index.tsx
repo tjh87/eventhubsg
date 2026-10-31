@@ -58,7 +58,8 @@ import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
-import { AnalyticsMark, MiceMark } from "@/components/Marks";
+import { AnalyticsMark, ArchetypesMark, MiceMark } from "@/components/Marks";
+import { ClashContext, findClashes, useClashes } from "@/lib/clashes";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceWithinWeek } from "@/lib/mice";
 import { isEventToday } from "@/lib/event-today";
@@ -132,6 +133,10 @@ function Workspace() {
       setActiveId(id);
       if (isMobile) setMobileView("detail");
     },
+  );
+  const clashes = useMemo(
+    () => findClashes(events.filter((e) => attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e))),
+    [events, attendance],
   );
   const [confirmedOnly, setConfirmedOnly] = useState(false);
 
@@ -280,6 +285,7 @@ function Workspace() {
 
   if (isMobile) {
     return (
+      <ClashContext.Provider value={clashes}>
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <MobileHeader
           query={query}
@@ -416,10 +422,12 @@ function Workspace() {
           filterCount={selected.size + (hasWhenFilter(when) ? 1 : 0)}
         />
       </div>
+      </ClashContext.Provider>
     );
   }
 
   return (
+    <ClashContext.Provider value={clashes}>
     <div className="flex h-screen flex-col bg-background text-foreground">
       {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
       <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
@@ -552,6 +560,7 @@ function Workspace() {
         </div>
       </div>
     </div>
+    </ClashContext.Provider>
   );
 }
 
