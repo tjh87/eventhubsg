@@ -34,3 +34,4 @@
 - Ticket inventory is accepted only when a source explicitly publishes sold, remaining, or capacity figures; never infer sales from generic RSVP counts — keeps availability truthful.
 - The owner's Luma registrations sync from the private LUMA_ICS_URL into service-role-only luma_registrations and are shown only to signed-in users via getMyLumaRegistrations — Luma's calendar link marks every event TENTATIVE, so the only status we can show is "Registered".
 - Section marks in src/components/Marks.tsx (MICE hall, analytics bars) draw in currentColor and appear wherever a pill, chip or header names that section — keeps section branding consistent.
+- Schedule clashes are computed client-side by src/lib/clashes.ts over the user's saved events (confirmed or Luma-registered) and shared via ClashContext; date-only events never clash and missing ends assume 2h — avoids invented conflicts.
