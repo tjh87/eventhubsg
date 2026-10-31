@@ -20,9 +20,9 @@ export function findClashes<T extends ClashEvent>(saved: T[]): Map<string, T[]> 
   const out = new Map<string, T[]>();
   const add = (a: T, b: T) => out.set(a.id, [...(out.get(a.id) ?? []), b]);
   for (let i = 0; i < rows.length; i++)
-    for (let j = i + 1; j < rows.length && rows[j].t[0] < rows[i].t[1]; j++) {
-      add(rows[i].e, rows[j].e);
-      add(rows[j].e, rows[i].e);
+    for (let j = i + 1; j < rows.length && rows[j]!.t[0] < rows[i]!.t[1]; j++) {
+      add(rows[i]!.e, rows[j]!.e);
+      add(rows[j]!.e, rows[i]!.e);
     }
   return out;
 }
