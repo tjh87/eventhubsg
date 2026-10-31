@@ -40,3 +40,14 @@ export function AnalyticsMark({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Archetypes: a little attendee bust with a name badge. */
+export function ArchetypesMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className={cn("size-3.5 shrink-0", className)}>
+      <circle cx="8" cy="4.6" r="3" />
+      <path d="M2 14.4c0-3.2 2.7-5.4 6-5.4s6 2.2 6 5.4v.4H2z" />
+      <rect x="9.3" y="10.6" width="3" height="2" rx="0.5" className="fill-background" />
+    </svg>
+  );
+}

@@ -29,6 +29,7 @@ import {
   LogIn,
   ChevronDown,
   Sparkles,
+  TriangleAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -58,7 +59,8 @@ import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
-import { AnalyticsMark, MiceMark } from "@/components/Marks";
+import { AnalyticsMark, ArchetypesMark, MiceMark } from "@/components/Marks";
+import { ClashContext, findClashes, useClashes } from "@/lib/clashes";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceWithinWeek } from "@/lib/mice";
 import { isEventToday } from "@/lib/event-today";
@@ -132,6 +134,10 @@ function Workspace() {
       setActiveId(id);
       if (isMobile) setMobileView("detail");
     },
+  );
+  const clashes = useMemo(
+    () => findClashes(events.filter((e) => attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e))),
+    [events, attendance],
   );
   const [confirmedOnly, setConfirmedOnly] = useState(false);
 
@@ -280,6 +286,7 @@ function Workspace() {
 
   if (isMobile) {
     return (
+      <ClashContext.Provider value={clashes}>
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <MobileHeader
           query={query}
@@ -416,10 +423,12 @@ function Workspace() {
           filterCount={selected.size + (hasWhenFilter(when) ? 1 : 0)}
         />
       </div>
+      </ClashContext.Provider>
     );
   }
 
   return (
+    <ClashContext.Provider value={clashes}>
     <div className="flex h-screen flex-col bg-background text-foreground">
       {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
       <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
@@ -443,6 +452,7 @@ function Workspace() {
         <div className="flex shrink-0 flex-wrap justify-end gap-1">
           <Button asChild variant="ghost" size="icon" className="size-8 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="size-8 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="size-8 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
           <div className="flex items-center rounded border border-border bg-secondary/40 p-0.5">
             <IconBtn label="List view" active={view === "list"} className="text-cat-tech hover:bg-cat-tech/10 hover:text-cat-tech" onClick={() => setView("list")}>
               <LayoutList className="size-4" />
@@ -552,6 +562,7 @@ function Workspace() {
         </div>
       </div>
     </div>
+    </ClashContext.Provider>
   );
 }
 
@@ -677,6 +688,7 @@ function MobileHeader({
         <div className="flex shrink-0 items-center gap-1.5">
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} compact />
@@ -706,17 +718,51 @@ function SearchField({
         ref={searchRef}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search events, hosts, tags"
+        list="featured-orgs"
+        title="Searches titles, hosts, venues, tags and full descriptions — try a speaker or company"
+        placeholder="Search events, speakers, companies"
         className={cn(
           "w-full rounded border border-input bg-secondary/60 pl-9 pr-9 font-mono text-xs outline-none transition-colors placeholder:text-muted-foreground focus:border-ring",
           mobile ? "h-10" : "h-8",
         )}
       />
+      <datalist id="featured-orgs">
+        {FEATURED_ORGS.map((o) => <option key={o} value={o} />)}
+      </datalist>
       {!mobile && (
         <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
           /
         </kbd>
       )}
+    </div>
+  );
+}
+
+const FEATURED_ORGS = ["OpenAI", "Anthropic", "Google", "NVIDIA", "Microsoft", "AWS", "Meta", "ByteDance", "Grab", "Shopee", "Temasek", "GIC", "DBS", "OCBC", "MAS", "GovTech", "A*STAR", "NUS", "NTU", "SMU", "AI Singapore", "Antler", "Y Combinator"];
+
+function ClashBadge({ id }: { id: string }) {
+  const c = useClashes(id);
+  if (!c.length) return null;
+  return (
+    <span title={`Overlaps with ${c.map((x) => x.title).join(", ")}`} className="inline-flex items-center gap-1 rounded-sm border border-warn/40 bg-warn/10 px-1.5 py-px font-mono text-[9px] font-semibold uppercase text-warn">
+      <TriangleAlert className="size-3" /> Clash{c.length > 1 ? ` ×${c.length}` : ""}
+    </span>
+  );
+}
+
+function ClashCompare({ e }: { e: EventRow }) {
+  const c = useClashes(e.id);
+  if (!c.length) return null;
+  const row = (x: { title: string; start_time: string; end_time: string | null }, mine?: boolean) => (
+    <div className={cn("min-w-0 rounded border p-2", mine ? "border-warn/50" : "border-border")}>
+      <div className="truncate text-xs font-medium">{x.title}</div>
+      <div className="font-mono text-[10px] text-muted-foreground"><TimeRange start={x.start_time} end={x.end_time} /></div>
+    </div>
+  );
+  return (
+    <div className="mt-3 rounded border border-warn/40 bg-warn/5 p-2">
+      <div className="mb-1.5 flex items-center gap-1 font-mono text-[10px] font-semibold uppercase text-warn"><TriangleAlert className="size-3" /> Schedule clash · Singapore time{!e.end_time && " (end assumed +2h)"}</div>
+      {c.map((x) => <div key={x.id} className="mb-1 grid grid-cols-2 gap-1.5 last:mb-0">{row(e, true)}{row(x)}</div>)}
     </div>
   );
 }
@@ -887,6 +933,17 @@ function QuickFilters({
         >
           <AnalyticsMark className="size-3.5 text-primary" />
           Analytics
+        </Link>
+        <Link
+          to="/archetypes"
+          title="Event archetypes field guide"
+          className={cn(
+            base,
+            "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+          )}
+        >
+          <ArchetypesMark className="size-3.5 text-cat-ai" />
+          Archetypes
         </Link>
       </div>
     </div>
@@ -1588,6 +1645,7 @@ function EventCard({
                 Registered on Luma
               </span>
             )}
+            <ClashBadge id={e.id} />
             {(confirmed || lumaRegistered || e.is_mice) && (
               <Countdown start={e.start_time} now={now} />
             )}
@@ -1771,6 +1829,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
       </p>
       <div className="mt-3">
         <TicketAvailability e={e} />
+        <ClashCompare e={e} />
         {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e) || e.is_mice) && (
           <div className="mt-2">
             <Countdown start={e.start_time} now={now} className="text-[11px]" />
