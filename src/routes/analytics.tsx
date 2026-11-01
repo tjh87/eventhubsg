@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BarChart3, ChartBar, CircleDot, PieChart, LineChart, Table2, Maximize2, Minimize2, Columns2, Columns3, RotateCcw, X, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnalyticsChart } from "@/components/AnalyticsChart";
 import { HelpHint } from "@/components/HelpHint";
 import { analyticsQuery } from "@/lib/analytics-query";
+import { getAnalyticsVersion } from "@/lib/status.functions";
 import { PANELS, VENUE_CLUSTERS, venueClusterPoints, analyticsPanels, filterAnalyticsScope, filterAnalyticsDateRange, venueCoverage, rawVenueLabel, audienceStats, reportedRsvps, eventSources, isActiveEvent, eventVenue, eventVenueKey, type VenueCluster, type ChartType, type DataPoint, type PanelId, type TimeWindow, type AnalyticsEvent } from "@/lib/analytics";
 import { CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
 import { useNow } from "@/components/Countdown";
@@ -52,6 +53,18 @@ const WINDOW_HINTS: Record<TimeWindow, string> = {
 
 function AnalyticsStudio() {
   const { data: events, isFetching, refetch } = useSuspenseQuery({ ...analyticsQuery, refetchInterval: 180_000 });
+  const queryClient = useQueryClient();
+  // Reload the archive as soon as any import (main or MICE) finishes.
+  const { data: importVersion } = useQuery({ queryKey: ["analytics-version"], queryFn: () => getAnalyticsVersion(), refetchInterval: 20_000 });
+  const seenVersion = useRef<string | null>(null);
+  useEffect(() => {
+    if (!importVersion) return;
+    if (seenVersion.current === null) { seenVersion.current = importVersion; return; }
+    if (seenVersion.current !== importVersion) {
+      seenVersion.current = importVersion;
+      queryClient.invalidateQueries({ queryKey: analyticsQuery.queryKey });
+    }
+  }, [importVersion, queryClient]);
   const now = useNow();
   const [window, setWindow] = useState<TimeWindow>("all");
   const [columns, setColumns] = useState<2 | 3>(3);

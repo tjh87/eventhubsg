@@ -523,7 +523,8 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
                 similarity(x.normalized_title, norm) > 0.82),
           );
           if (dup && dup.source_url !== e.source_url) {
-            const links = { ...((dup.additional_links as Record<string, string>) ?? {}), [platform]: e.source_url };
+            const links = { ...((dup.additional_links as Record<string, string>) ?? {}) };
+            if (dup.primary_source !== platform) links[platform] = e.source_url;
             const update = eventUpdate(dup, { additional_links: links }, new Date().toISOString());
             if (update) {
               const { error } = await supabaseAdmin.from("events").update(update).eq("id", dup.id);
