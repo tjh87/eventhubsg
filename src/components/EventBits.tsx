@@ -96,10 +96,10 @@ export function RsvpSignal({ n }: { n: number }) {
 }
 
 export function SourceStamp({ e, compact = false }: { e: FeedEvent; compact?: boolean }) {
-  const all = [[e.primary_source, e.source_url], ...Object.entries(e.additional_links ?? {})] as [
-    keyof typeof SOURCE_LABEL,
-    string,
-  ][];
+  const all = [
+    [e.primary_source, e.source_url],
+    ...Object.entries(e.additional_links ?? {}).filter(([s]) => s !== e.primary_source),
+  ] as [keyof typeof SOURCE_LABEL, string][];
   return (
     <span className="flex items-center gap-1">
       {all.map(([s, url]) => (
