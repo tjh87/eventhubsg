@@ -1,4 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
+import { latestTimestamp } from "./analytics-version";
+
+/** Bumps whenever any main or MICE import finishes — analytics polls this to stay current. */
+export const getAnalyticsVersion = createServerFn({ method: "GET" }).handler(async (): Promise<string> => {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: main }, { data: mice }] = await Promise.all([
+      supabaseAdmin.from("ingestion_runs").select("finished_at").not("finished_at", "is", null).order("finished_at", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("mice_ingestion_runs").select("finished_at").not("finished_at", "is", null).order("finished_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    return latestTimestamp([main?.finished_at, mice?.finished_at]);
+  } catch {
+    return "";
+  }
+});
 
 export type SourceStatus = {
   platform: "luma" | "eventbrite" | "meetup";
