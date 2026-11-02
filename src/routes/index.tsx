@@ -50,6 +50,11 @@ import {
   TagPill,
   CAT_CLASS,
   CAT_SOLID,
+  CAT_GLOW,
+  CAT_GLOW_ACTIVE,
+  CAT_GLASS,
+  MICE_GLOW,
+  MICE_GLOW_ACTIVE,
   TicketAvailability,
   TimeRange,
 } from "@/components/EventBits";
@@ -1599,13 +1604,13 @@ function EventCard({
       {...hoverMotion}
       transition={{ type: "spring", stiffness: 350, damping: 28 }}
       className={cn(
-        "group grid w-full cursor-pointer grid-cols-[64px_minmax(0,1fr)] gap-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
+        "group grid w-full cursor-pointer grid-cols-[96px_minmax(0,1fr)] gap-3 text-left transition-[border-color,box-shadow,background-color] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[112px_minmax(0,1fr)]",
         mobile
           ? "border-l-2 border-transparent bg-background px-3 py-3 active:bg-secondary"
           : "rounded border bg-card p-2.5",
-        active && !mobile
-          ? "border-primary/60 ring-1 ring-primary/30"
-          : !mobile && "border-border hover:border-foreground/20",
+        !mobile && !active && "border-border",
+        !mobile && (e.is_mice ? MICE_GLOW : CAT_GLOW[e.category]),
+        active && !mobile && (e.is_mice ? MICE_GLOW_ACTIVE : CAT_GLOW_ACTIVE[e.category]),
         active && mobile && "border-l-primary bg-secondary/40",
         (isEventToday(e, now) || (e.is_mice && miceWithinWeek(e, now))) && "bg-event-today active:bg-event-today",
       )}
@@ -1792,16 +1797,21 @@ function FeedTime({ e }: { e: EventRow }) {
 }
 function EventThumbnail({ e }: { e: EventRow }) {
   return (
-    <div className="relative aspect-square w-full shrink-0 overflow-hidden rounded border border-border bg-secondary bg-gridlines">
+    <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-md border border-border bg-secondary bg-gridlines">
       <div className="absolute inset-0 grid place-items-center">
         <span className={cn("size-2 rounded-full", CAT_DOT[e.category])} />
-        <span className="absolute bottom-1.5 font-mono text-[8px] text-muted-foreground">
-          {e.category.toUpperCase()}
-        </span>
       </div>
       {e.image_url && (
         <EventImage src={e.image_url} className="relative h-full w-full" />
       )}
+      <span
+        className={cn(
+          "absolute bottom-1 left-1 rounded-full border bg-background/55 px-1.5 py-px font-mono text-[8px] font-semibold uppercase tracking-wider backdrop-blur-md",
+          CAT_GLASS[e.category],
+        )}
+      >
+        {e.category}
+      </span>
     </div>
   );
 }
