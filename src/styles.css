@@ -63,6 +63,8 @@
   --color-cat-ai: var(--cat-ai);
   --color-cat-tech: var(--cat-tech);
   --color-cat-finance: var(--cat-finance);
+  --color-glow-finance: var(--glow-finance);
+  --color-glow-mice: var(--glow-mice);
   --color-warn: var(--warn);
   --color-pill-1: var(--pill-1);
   --color-pill-2: var(--pill-2);
@@ -121,6 +123,8 @@
   --cat-ai: oklch(0.56 0.24 295);
   --cat-tech: oklch(0.58 0.19 235);
   --cat-finance: oklch(0.66 0.18 60);
+  --glow-finance: oklch(0.6 0.17 155);
+  --glow-mice: oklch(0.68 0.16 75);
   --pill-1: oklch(0.58 0.22 350);
   --pill-2: oklch(0.6 0.17 200);
   --pill-3: oklch(0.6 0.19 145);
