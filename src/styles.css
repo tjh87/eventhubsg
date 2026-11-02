@@ -265,6 +265,12 @@
 }
 
 
+.sky-tone { transition: background 2s ease; }
+.sky-tone[data-phase="dawn"] { background: linear-gradient(to bottom, oklch(0.85 0.12 75 / 22%), transparent); }
+.sky-tone[data-phase="day"] { background: linear-gradient(to bottom, oklch(0.95 0.03 90 / 18%), transparent); }
+.sky-tone[data-phase="twilight"] { background: linear-gradient(to bottom, oklch(0.6 0.16 300 / 20%), transparent); }
+.sky-tone[data-phase="night"] { background: linear-gradient(to bottom, oklch(0.4 0.06 250 / 22%), transparent); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

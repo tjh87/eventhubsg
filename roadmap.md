@@ -33,3 +33,4 @@
 - [x] State how many new & updated events came from each source: per-platform strip on the New & updated page plus a split in the entry button's tooltip; verified 52 = Luma 32, Eventbrite 13, MICE 5, Meetup 2.
 - [x] Restyle filter-rail clickable items as compact pills with minimal padding on main and MICE pages; verified pill geometry, connector alignment, selected states and no overflow; 77 tests passed.
 - [x] Add Archetypes gallery page with a pill next to Analytics; schedule clash badges/side-by-side times for saved events; speaker/company search suggestions over full descriptions.
+- [x] Main page Time Horizon: pulsing "Live today/Live now" beacon for events within 3h or running, Singapore-time sky tone at the top edge, and [ MON · 02 NOV ] date ribbons between days.

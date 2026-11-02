@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -64,6 +64,7 @@ import { ClashContext, findClashes, useClashes } from "@/lib/clashes";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceWithinWeek } from "@/lib/mice";
 import { isEventToday } from "@/lib/event-today";
+import { liveState, sgDay, skyPhase } from "@/lib/time-horizon";
 import { EventImage } from "@/components/EventImage";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
@@ -287,7 +288,8 @@ function Workspace() {
   if (isMobile) {
     return (
       <ClashContext.Provider value={clashes}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+        <SkyTone />
         <MobileHeader
           query={query}
           setQuery={setQuery}
@@ -429,7 +431,8 @@ function Workspace() {
 
   return (
     <ClashContext.Provider value={clashes}>
-    <div className="flex h-screen flex-col bg-background text-foreground">
+    <div className="relative isolate flex h-screen flex-col bg-background text-foreground">
+      <SkyTone />
       {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
       <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -1053,9 +1056,10 @@ function EventFeed({
             : "space-y-2",
       )}
     >
-      {events.map((event) => (
+      {events.map((event, i) => (
+        <Fragment key={event.id}>
+        {(i === 0 || sgDay(events[i - 1]!.start_time) !== sgDay(event.start_time)) && <DateRibbon iso={event.start_time} mobile={mobile === true} />}
         <EventCard
-          key={event.id}
           e={event}
           active={active?.id === event.id}
           onClick={() => onSelect(event.id)}
@@ -1064,6 +1068,7 @@ function EventFeed({
           lumaRegistered={attendance.isLumaRegistered(event)}
           onConfirm={() => attendance.toggle(event.id)}
         />
+        </Fragment>
       ))}
     </div>
   );
@@ -1646,6 +1651,7 @@ function EventCard({
               </span>
             )}
             <ClashBadge id={e.id} />
+            <LiveBeacon e={e} now={now} />
             {(confirmed || lumaRegistered || e.is_mice) && (
               <Countdown start={e.start_time} now={now} />
             )}
@@ -2470,6 +2476,33 @@ function WhenFilterPanel({
           />
         </label>
       </div>
+    </div>
+  );
+}
+
+
+function SkyTone() {
+  const phase = skyPhase(useNow(60_000));
+  return <div aria-hidden className="sky-tone pointer-events-none absolute inset-x-0 top-0 -z-10 h-28" data-phase={phase} />;
+}
+
+function LiveBeacon({ e, now }: { e: EventRow; now: number }) {
+  const state = liveState(e as EventRow & { date_only?: boolean }, now);
+  if (!state) return null;
+  return (
+    <span title={state === "live" ? "Happening now" : "Starts within 3 hours"} className={cn("inline-flex items-center gap-1 rounded-sm px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-wider", state === "live" ? "bg-go/15 text-go" : "bg-warn/15 text-warn")}>
+      <span className="relative flex size-1.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60" /><span className="relative inline-flex size-1.5 rounded-full bg-current" /></span>
+      {state === "live" ? "Live now" : "Live today"}
+    </span>
+  );
+}
+
+function DateRibbon({ iso, mobile }: { iso: string; mobile: boolean }) {
+  const label = new Date(iso).toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "short", day: "2-digit", month: "short" }).replace(",", "").toUpperCase().split(" ");
+  return (
+    <div role="separator" className={cn("col-span-full flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.18em] text-muted-foreground", mobile ? "bg-background px-3 pb-1 pt-3" : "pt-2 first:pt-0")}>
+      <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 text-foreground">{label[0]} · {label.slice(1).join(" ")}</span>
+      <span className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
     </div>
   );
 }
