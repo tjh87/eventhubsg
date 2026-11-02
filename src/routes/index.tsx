@@ -50,6 +50,11 @@ import {
   TagPill,
   CAT_CLASS,
   CAT_SOLID,
+  CAT_GLOW,
+  CAT_GLOW_ACTIVE,
+  CAT_GLASS,
+  MICE_GLOW,
+  MICE_GLOW_ACTIVE,
   TicketAvailability,
   TimeRange,
 } from "@/components/EventBits";
