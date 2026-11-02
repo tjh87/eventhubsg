@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -288,7 +288,7 @@ function Workspace() {
   if (isMobile) {
     return (
       <ClashContext.Provider value={clashes}>
-      <div className="relative flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <SkyTone />
         <MobileHeader
           query={query}
@@ -431,7 +431,7 @@ function Workspace() {
 
   return (
     <ClashContext.Provider value={clashes}>
-    <div className="relative flex h-screen flex-col bg-background text-foreground">
+    <div className="relative isolate flex h-screen flex-col bg-background text-foreground">
       <SkyTone />
       {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
       <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
@@ -2483,7 +2483,7 @@ function WhenFilterPanel({
 
 function SkyTone() {
   const phase = skyPhase(useNow(60_000));
-  return <div aria-hidden className="sky-tone pointer-events-none absolute inset-x-0 top-0 z-0 h-24" data-phase={phase} />;
+  return <div aria-hidden className="sky-tone pointer-events-none absolute inset-x-0 top-0 -z-10 h-28" data-phase={phase} />;
 }
 
 function LiveBeacon({ e, now }: { e: EventRow; now: number }) {
