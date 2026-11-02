@@ -203,6 +203,8 @@
   --cat-ai: oklch(0.76 0.2 300);
   --cat-tech: oklch(0.8 0.16 220);
   --cat-finance: oklch(0.85 0.17 80);
+  --glow-finance: oklch(0.78 0.16 160);
+  --glow-mice: oklch(0.82 0.15 85);
   --pill-1: oklch(0.78 0.18 350);
   --pill-2: oklch(0.82 0.14 195);
   --pill-3: oklch(0.84 0.19 145);

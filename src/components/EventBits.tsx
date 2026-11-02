@@ -11,6 +11,34 @@ export const CAT_CLASS = {
   Other: "text-muted-foreground border-border bg-secondary",
 } as const;
 
+/** Soft 1px border glow tinted to the event domain, applied on hover/selection. */
+export const CAT_GLOW = {
+  AI: "hover:border-cat-ai/70 hover:shadow-[0_0_16px_-4px_var(--cat-ai)]",
+  Tech: "hover:border-cat-tech/70 hover:shadow-[0_0_16px_-4px_var(--cat-tech)]",
+  Finance: "hover:border-glow-finance/70 hover:shadow-[0_0_16px_-4px_var(--glow-finance)]",
+  Other: "hover:border-foreground/30",
+} as const;
+
+/** Selected-card ring + glow tinted to the event domain. */
+export const CAT_GLOW_ACTIVE = {
+  AI: "border-cat-ai/70 ring-1 ring-cat-ai/40 shadow-[0_0_18px_-4px_var(--cat-ai)]",
+  Tech: "border-cat-tech/70 ring-1 ring-cat-tech/40 shadow-[0_0_18px_-4px_var(--cat-tech)]",
+  Finance: "border-glow-finance/70 ring-1 ring-glow-finance/40 shadow-[0_0_18px_-4px_var(--glow-finance)]",
+  Other: "border-primary/60 ring-1 ring-primary/30",
+} as const;
+
+/** Amber glow for MICE listings regardless of their classified category. */
+export const MICE_GLOW = "hover:border-glow-mice/70 hover:shadow-[0_0_16px_-4px_var(--glow-mice)]";
+export const MICE_GLOW_ACTIVE = "border-glow-mice/70 ring-1 ring-glow-mice/40 shadow-[0_0_18px_-4px_var(--glow-mice)]";
+
+/** Glassmorphic overlay badge tint per domain, for thumbnail covers. */
+export const CAT_GLASS = {
+  AI: "border-cat-ai/50 text-cat-ai",
+  Tech: "border-cat-tech/50 text-cat-tech",
+  Finance: "border-glow-finance/50 text-glow-finance",
+  Other: "border-border text-muted-foreground",
+} as const;
+
 export const CAT_SOLID = {
   AI: "border-cat-ai bg-cat-ai text-background",
   Tech: "border-cat-tech bg-cat-tech text-background",
