@@ -1058,7 +1058,7 @@ function EventFeed({
     >
       {events.map((event, i) => (
         <Fragment key={event.id}>
-        {(i === 0 || sgDay(events[i - 1].start_time) !== sgDay(event.start_time)) && <DateRibbon iso={event.start_time} mobile={mobile === true} />}
+        {(i === 0 || sgDay(events[i - 1]!.start_time) !== sgDay(event.start_time)) && <DateRibbon iso={event.start_time} mobile={mobile === true} />}
         <EventCard
           e={event}
           active={active?.id === event.id}
