@@ -15,6 +15,13 @@
       "when": 1793076970406,
       "tag": "0001_add_mice_events_category",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793664938416,
+      "tag": "0002_mice_midnight_date_only",
+      "breakpoints": true
     }
   ]
 }
