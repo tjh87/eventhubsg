@@ -45,6 +45,14 @@ export const CAT_SOLID = {
   Finance: "border-cat-finance bg-cat-finance text-background",
 } as const;
 
+/** Left-edge accent for compact mobile rows, tinted to the event domain. */
+export const CAT_EDGE = {
+  AI: "border-l-cat-ai",
+  Tech: "border-l-glow-tech",
+  Finance: "border-l-glow-finance",
+  Other: "border-l-primary",
+} as const;
+
 const TAG_CLASSES = [
   "text-pill-1 border-pill-1/40 bg-pill-1/15",
   "text-pill-2 border-pill-2/40 bg-pill-2/15",
