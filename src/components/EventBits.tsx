@@ -13,23 +13,23 @@ export const CAT_CLASS = {
 
 /** Soft 1px border glow tinted to the event domain, applied on hover/selection. */
 export const CAT_GLOW = {
-  AI: "hover:border-cat-ai/70 hover:shadow-[0_0_16px_-4px_var(--cat-ai)]",
-  Tech: "hover:border-cat-tech/70 hover:shadow-[0_0_16px_-4px_var(--cat-tech)]",
-  Finance: "hover:border-glow-finance/70 hover:shadow-[0_0_16px_-4px_var(--glow-finance)]",
-  Other: "hover:border-foreground/30",
+  AI: "hover:border-cat-ai/80 hover:ring-1 hover:ring-cat-ai/25 hover:shadow-[0_0_24px_-2px_var(--cat-ai)]",
+  Tech: "hover:border-glow-tech/80 hover:ring-1 hover:ring-glow-tech/25 hover:shadow-[0_0_24px_-2px_var(--glow-tech)]",
+  Finance: "hover:border-glow-finance/80 hover:ring-1 hover:ring-glow-finance/25 hover:shadow-[0_0_24px_-2px_var(--glow-finance)]",
+  Other: "hover:border-foreground/30 hover:ring-1 hover:ring-foreground/10",
 } as const;
 
 /** Selected-card ring + glow tinted to the event domain. */
 export const CAT_GLOW_ACTIVE = {
-  AI: "border-cat-ai/70 ring-1 ring-cat-ai/40 shadow-[0_0_18px_-4px_var(--cat-ai)]",
-  Tech: "border-cat-tech/70 ring-1 ring-cat-tech/40 shadow-[0_0_18px_-4px_var(--cat-tech)]",
-  Finance: "border-glow-finance/70 ring-1 ring-glow-finance/40 shadow-[0_0_18px_-4px_var(--glow-finance)]",
-  Other: "border-primary/60 ring-1 ring-primary/30",
+  AI: "border-cat-ai/80 ring-1 ring-cat-ai/35 shadow-[0_0_26px_-2px_var(--cat-ai)]",
+  Tech: "border-glow-tech/80 ring-1 ring-glow-tech/35 shadow-[0_0_26px_-2px_var(--glow-tech)]",
+  Finance: "border-glow-finance/80 ring-1 ring-glow-finance/35 shadow-[0_0_26px_-2px_var(--glow-finance)]",
+  Other: "border-primary/70 ring-1 ring-primary/35",
 } as const;
 
 /** Amber glow for MICE listings regardless of their classified category. */
-export const MICE_GLOW = "hover:border-glow-mice/70 hover:shadow-[0_0_16px_-4px_var(--glow-mice)]";
-export const MICE_GLOW_ACTIVE = "border-glow-mice/70 ring-1 ring-glow-mice/40 shadow-[0_0_18px_-4px_var(--glow-mice)]";
+export const MICE_GLOW = "hover:border-glow-mice/80 hover:ring-1 hover:ring-glow-mice/25 hover:shadow-[0_0_24px_-2px_var(--glow-mice)]";
+export const MICE_GLOW_ACTIVE = "border-glow-mice/80 ring-1 ring-glow-mice/35 shadow-[0_0_26px_-2px_var(--glow-mice)]";
 
 /** Glassmorphic overlay badge tint per domain, for thumbnail covers. */
 export const CAT_GLASS = {
