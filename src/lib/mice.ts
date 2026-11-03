@@ -77,7 +77,9 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
     if (!title || !isMiceTitle(title) || !start_time || !venue_name || !source_url || r["is_mice"] !== true) return [];
     const end = date(r["end_time"]);
     const end_time = end && Date.parse(end) > Date.parse(start_time) ? end : null;
-    const date_only = r["date_only"] === true || /^\d{4}-\d{2}-\d{2}$/.test(String(r["start_time"]));
+    // Expos never open at midnight; a 00:00 SGT start means the listing only published a date.
+    const sgtMidnight = new Date(Date.parse(start_time) + 8 * 3600_000).toISOString().slice(11, 16) === "00:00";
+    const date_only = r["date_only"] === true || /^\d{4}-\d{2}-\d{2}$/.test(String(r["start_time"])) || sgtMidnight;
     const event = { title, start_time, end_time, venue_name, source_url, source_links: [...new Set([source, source_url])], date_only,
       category: miceCategory(title, text(r["description"])),
       address: text(r["address"]), description: text(r["description"]), image_url: https(r["image_url"]), ticket_price: text(r["ticket_price"]) };

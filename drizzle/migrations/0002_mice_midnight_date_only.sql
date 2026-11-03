@@ -1,0 +1,1 @@
+UPDATE public.mice_events SET date_only = true WHERE date_only = false AND to_char(start_time AT TIME ZONE 'Asia/Singapore','HH24:MI') = '00:00';
