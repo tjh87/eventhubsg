@@ -50,6 +50,7 @@ import {
   TagPill,
   CAT_CLASS,
   CAT_SOLID,
+  CAT_EDGE,
   CAT_GLOW,
   CAT_GLOW_ACTIVE,
   CAT_GLASS,
@@ -1611,7 +1612,7 @@ function EventCard({
         !mobile && !active && "border-border",
         !mobile && (e.is_mice ? MICE_GLOW : CAT_GLOW[e.category]),
         active && !mobile && (e.is_mice ? MICE_GLOW_ACTIVE : CAT_GLOW_ACTIVE[e.category]),
-        active && mobile && "border-l-primary bg-secondary/40",
+        active && mobile && cn("bg-secondary/40", e.is_mice ? "border-l-glow-mice" : CAT_EDGE[e.category]),
         (isEventToday(e, now) || (e.is_mice && miceWithinWeek(e, now))) && "bg-event-today active:bg-event-today",
       )}
     >
