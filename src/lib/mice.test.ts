@@ -81,5 +81,5 @@ test("imports classify Tech/AI/Finance from title and description, leaving other
 
 test("a MICE listing published at midnight Singapore time is treated as date-only", () => {
   const [event] = normalizeMiceEvents([{ title: "Asia Tech Expo 2026", start_time: "2026-11-05T00:00:00+08:00", venue_name: "Singapore EXPO", source_url: "https://example.com/e", is_mice: true }], "https://example.com", now);
-  assert.equal(event.date_only, true);
+  assert.equal(event?.date_only, true);
 });
