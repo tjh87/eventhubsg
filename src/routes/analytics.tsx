@@ -12,7 +12,7 @@ import { CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
 import { useNow } from "@/components/Countdown";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/event-hub-sg-mark-transparent.png";
-import { AnalyticsMark } from "@/components/Marks";
+import { AnalyticsMark, ClusterMark } from "@/components/Marks";
 
 export const Route = createFileRoute("/analytics")({
   head: () => ({ meta: [
@@ -132,7 +132,7 @@ function AnalyticsStudio() {
         <span className="font-mono text-[9px] uppercase text-muted-foreground">Source</span>
         {(["luma", "meetup", "eventbrite", "mice"] as Source[]).map((prov) => <Button key={prov} size="sm" variant={sources.includes(prov) ? "secondary" : "ghost"} onClick={() => { setSources((old) => toggle(old, prov)); setSelection(null); }} aria-pressed={sources.includes(prov)}>{SOURCE_LABEL[prov]}</Button>)}
         {(categories.length || sources.length || venues.length || clusters.length || selection) && <Button variant="outline" size="sm" onClick={() => { setCategories([]); setSources([]); setVenues([]); setClusters([]); setSelection(null); }}><X/>Clear filters</Button>}
-        {clusters.map((id) => <span key={id} className="max-w-full truncate font-mono text-xs text-primary">{VENUE_CLUSTERS.find((item) => item.id === id)?.label}</span>)}
+        {clusters.map((id) => <span key={id} className="flex max-w-full items-center gap-1 font-mono text-xs text-primary"><ClusterMark id={id} className="size-3"/>{VENUE_CLUSTERS.find((item) => item.id === id)?.label}</span>)}
         {venues.map((key) => <span key={key} className="max-w-full truncate font-mono text-xs text-primary">{events.map(eventVenue).find((label) => label?.toLocaleLowerCase("en-SG") === key) ?? key}</span>)}
       </div>
       {maximized && <div className="mb-2 flex items-center justify-between border-b border-border pb-1.5"><span className="text-sm font-semibold">{PANELS.find((p) => p.id === maximized)?.title}</span><Button size="sm" variant="outline" onClick={() => setMaximized(null)}><Minimize2/>All panels</Button></div>}
@@ -150,7 +150,7 @@ function AnalyticsStudio() {
             <input type="date" aria-label={`${panel.title} to date`} value={ranges[panel.id]?.to ?? ""} onChange={(ev) => setRanges((old) => ({ ...old, [panel.id]: { from: old[panel.id]?.from ?? "", to: ev.target.value } }))} className="h-6 w-[7rem] rounded border border-border bg-background px-1 text-[10px] text-foreground"/>
             {(ranges[panel.id]?.from || ranges[panel.id]?.to) && <Button variant="ghost" size="icon" aria-label={`Clear ${panel.title} date range`} onClick={() => setRanges((old) => { const next = { ...old }; delete next[panel.id]; return next; })} className="ml-auto size-6"><X className="size-3"/></Button>}
           </div>
-          <AnalyticsChart data={datasets[panel.id]} type={modes[panel.id]} onSelect={(point) => select(panel.id, point)} selected={selection?.panel === panel.id ? selection.point.id : undefined}/>
+          <AnalyticsChart data={datasets[panel.id]} type={modes[panel.id]} onSelect={(point) => select(panel.id, point)} selected={selection?.panel === panel.id ? selection.point.id : undefined} markFor={panel.id === "top_venues" && venueView === "clusters" ? (point) => <ClusterMark id={VENUE_CLUSTERS.some((cluster) => cluster.id === point.id) ? point.id as VenueCluster : null} className="size-3.5 text-primary"/> : undefined}/>
           {panel.id === "top_venues" && <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-border pt-1">
             <span className="max-w-full rounded-full bg-secondary px-2 py-1 font-mono text-[10px] text-secondary-foreground">{coverage.percentage.toFixed(1)}% venues announced ({coverage.announced}/{coverage.total} events) · {coverage.unannounced.percentage.toFixed(1)}% private/TBA</span>
             <HelpHint label="Venue coverage">Coverage excludes online-only events and includes hybrid events. Private/TBA includes all missing physical locations; shares use the panel date range.</HelpHint>

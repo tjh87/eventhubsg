@@ -65,7 +65,8 @@ import { useEventReminders } from "@/hooks/use-event-reminders";
 import { useAttendance } from "@/hooks/use-attendance";
 import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
-import { AnalyticsMark, ArchetypesMark, MiceMark } from "@/components/Marks";
+import { AnalyticsMark, ArchetypesMark, ClusterMark, MiceMark } from "@/components/Marks";
+import { eventVenueCluster, VENUE_CLUSTERS } from "@/lib/analytics";
 import { ClashContext, findClashes, useClashes } from "@/lib/clashes";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceWithinWeek } from "@/lib/mice";
@@ -1822,6 +1823,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
   const now = useNow();
   const end = e.end_time ? fmtDate(e.end_time).time : null;
   const mapQ = encodeURIComponent([e.venue_name, e.address, e.city].filter(Boolean).join(", "));
+  const district = eventVenueCluster(e);
   return (
     <motion.div
       initial={mobile ? false : { opacity: 0, x: 8 }}
@@ -1923,6 +1925,12 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
             <div className="text-muted-foreground">
               {[e.address, e.city].filter(Boolean).join(", ")}
             </div>
+            {district && (
+              <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                <ClusterMark id={district} className="size-3.5 text-primary" />
+                {VENUE_CLUSTERS.find((cluster) => cluster.id === district)?.label}
+              </div>
+            )}
           </div>
         </div>
         <a

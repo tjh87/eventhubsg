@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { singaporeDay, singaporeParts } from "@/lib/mice-browsing";
 import type { MiceEvent } from "@/lib/mice";
 import { miceCalendarGroups } from "@/lib/mice-calendar";
+import { ClusterMark } from "@/components/Marks";
 
 export function MiceCalendar({ events, now, selectedDate, onSelectDate, renderEvent }: { events: MiceEvent[]; now: number; selectedDate: string | null; onSelectDate: (date: string | null) => void; renderEvent: (event: MiceEvent) => ReactNode }) {
   const [mode, setMode] = useState<"week" | "month">("month");
@@ -49,7 +50,7 @@ export function MiceCalendar({ events, now, selectedDate, onSelectDate, renderEv
     {selectedDate && <div className="mt-3 flex items-center justify-between font-mono text-xs"><span>{selectedDate} · {groups.get(selectedDate)?.length ?? 0} events</span><Button size="sm" variant="ghost" onClick={() => onSelectDate(null)}>All dates</Button></div>}
     <div className="mt-4 border-t border-border pt-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">By week & cluster</h2><span className="font-mono text-[10px] text-muted-foreground">{count} events · SGT</span></div>
-      {weeks.map(({ week, clusters }) => <section key={week} aria-label={`Week of ${shortDate(week)}`} className="mb-5"><h3 className="mb-3 border-b border-border pb-2 font-mono text-xs font-semibold">Week of {shortDate(week)}</h3>{clusters.map((cluster) => <section key={cluster.id} aria-label={cluster.label} className="mb-4"><div className="mb-2 flex items-start justify-between gap-2"><h4 className="text-xs font-semibold text-primary">{cluster.label}</h4><span className="shrink-0 font-mono text-[10px] text-muted-foreground">{cluster.events.length}</span></div><div className="space-y-2">{cluster.events.map(renderEvent)}</div></section>)}</section>)}
+      {weeks.map(({ week, clusters }) => <section key={week} aria-label={`Week of ${shortDate(week)}`} className="mb-5"><h3 className="mb-3 border-b border-border pb-2 font-mono text-xs font-semibold">Week of {shortDate(week)}</h3>{clusters.map((cluster) => <section key={cluster.id} aria-label={cluster.label} className="mb-4"><div className="mb-2 flex items-start justify-between gap-2"><h4 className="flex items-center gap-1.5 text-xs font-semibold text-primary"><ClusterMark id={cluster.id} className="size-3.5"/>{cluster.label}</h4><span className="shrink-0 font-mono text-[10px] text-muted-foreground">{cluster.events.length}</span></div><div className="space-y-2">{cluster.events.map(renderEvent)}</div></section>)}</section>)}
       {!count && <p className="py-6 text-center text-xs text-muted-foreground">No events start in this period with these filters.</p>}
     </div>
   </section>;
