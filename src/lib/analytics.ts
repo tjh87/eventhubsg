@@ -206,7 +206,8 @@ export function analyticsEvents(rows: AnalyticsEvent[]): AnalyticsEvent[] {
 }
 type ScopeValue<T> = T | readonly T[] | null | undefined;
 function scopeList<T>(value: ScopeValue<T>): readonly T[] {
-  return Array.isArray(value) ? value : value == null ? [] : [value];
+  if (value == null) return [];
+  return (Array.isArray(value) ? value : [value]) as readonly T[];
 }
 /** Multiple selections within a dimension are OR'ed; dimensions are AND'ed. */
 export function filterAnalyticsScope(events: AnalyticsEvent[], scope: { window: TimeWindow; now: number; category?: ScopeValue<string>; source?: ScopeValue<string>; venue?: ScopeValue<string>; cluster?: ScopeValue<VenueCluster> }): AnalyticsEvent[] {

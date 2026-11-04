@@ -45,7 +45,7 @@ describe("Singapore analytics rules", () => {
     const rows = [
       event("ai-luma", "2026-10-20T02:00:00Z", { category: "AI" }),
       event("tech-meetup", "2026-10-20T02:00:00Z", { category: "Tech", additional_links: { meetup: "https://meetup.com/e" } }),
-      event("fin-mice", "2026-10-20T02:00:00Z", { category: "Finance", primary_source: "mice" }),
+      { ...event("fin-mice", "2026-10-20T02:00:00Z", { category: "Finance" }), primary_source: "mice" as const },
       event("ai-meetup", "2026-10-20T02:00:00Z", { category: "AI", additional_links: { meetup: "https://meetup.com/e2" } }),
     ];
     assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, category: ["AI", "Tech"] }).map((e) => e.id), ["ai-luma", "tech-meetup", "ai-meetup"]);
