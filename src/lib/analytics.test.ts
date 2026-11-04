@@ -41,6 +41,18 @@ describe("Singapore analytics rules", () => {
     assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, cluster: "one_north", category: "AI", source: "meetup" }).map((e) => e.id), ["second"]);
     assert.equal(venueClusterPoints(filterAnalyticsDateRange(rows, { from: "2026-10-21", to: "2026-10-21" })).reduce((sum, p) => sum + p.value, 0), 0);
   });
+  test("multi-select scope ORs within a dimension and ANDs across dimensions", () => {
+    const rows = [
+      event("ai-luma", "2026-10-20T02:00:00Z", { category: "AI" }),
+      event("tech-meetup", "2026-10-20T02:00:00Z", { category: "Tech", additional_links: { meetup: "https://meetup.com/e" } }),
+      event("fin-mice", "2026-10-20T02:00:00Z", { category: "Finance", primary_source: "mice" }),
+      event("ai-meetup", "2026-10-20T02:00:00Z", { category: "AI", additional_links: { meetup: "https://meetup.com/e2" } }),
+    ];
+    assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, category: ["AI", "Tech"] }).map((e) => e.id), ["ai-luma", "tech-meetup", "ai-meetup"]);
+    assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, category: ["AI", "Tech"], source: ["meetup", "mice"] }).map((e) => e.id), ["tech-meetup", "ai-meetup"]);
+    assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, cluster: ["one_north", "city_hall"], venue: ["fusionopolis"] }).map((e) => e.id), []);
+    assert.deepEqual(filterAnalyticsScope(rows, { window: "all", now, category: [] }).length, 4);
+  });
   test("venue labels strip trailing Singapore and postcode redundancy", () => {
     for (const venue_name of ["Shared Hall, Singapore", "Shared Hall, Singapore 123456", "Shared Hall, Singapore, Singapore 123456", "Shared Hall, 123456"]) assert.equal(eventVenue(event("clean", "2026-10-20T02:00:00Z", { venue_name })), "Shared Hall");
   });

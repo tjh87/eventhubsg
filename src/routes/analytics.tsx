@@ -70,15 +70,15 @@ function AnalyticsStudio() {
   const [columns, setColumns] = useState<2 | 3>(3);
   const [modes, setModes] = useState(initialModes);
   const [maximized, setMaximized] = useState<PanelId | null>(null);
-  const [category, setCategory] = useState<Category | null>(null);
-  const [source, setSource] = useState<Source | null>(null);
-  const [venue, setVenue] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [venues, setVenues] = useState<string[]>([]);
   const [venueView, setVenueView] = useState<"venues" | "clusters">("venues");
-  const [cluster, setCluster] = useState<VenueCluster | null>(null);
+  const [clusters, setClusters] = useState<VenueCluster[]>([]);
   const [selection, setSelection] = useState<{ panel: PanelId; point: DataPoint } | null>(null);
-  const filtered = useMemo(() => filterAnalyticsScope(events, { window, now, category, source, venue, cluster }), [events, window, now, category, source, venue, cluster]);
+  const filtered = useMemo(() => filterAnalyticsScope(events, { window, now, category: categories, source: sources, venue: venues, cluster: clusters }), [events, window, now, categories, sources, venues, clusters]);
   const [ranges, setRanges] = useState<Partial<Record<PanelId, { from: string; to: string }>>>({});
-  const venueScope = useMemo(() => filterAnalyticsDateRange(filterAnalyticsScope(events, { window, now, category, source }), ranges.top_venues), [events, window, now, category, source, ranges.top_venues]);
+  const venueScope = useMemo(() => filterAnalyticsDateRange(filterAnalyticsScope(events, { window, now, category: categories, source: sources }), ranges.top_venues), [events, window, now, categories, sources, ranges.top_venues]);
   const coverage = useMemo(() => venueCoverage(venueScope), [venueScope]);
   const datasets = useMemo(() => {
     return Object.fromEntries(PANELS.map((panel) => {
@@ -92,13 +92,16 @@ function AnalyticsStudio() {
   const audience = audienceStats(filtered);
   const selectedIds = selection ? new Set(selection.panel === "top_venues" && selection.point.id === "unannounced" ? coverage.unannounced.eventIds : datasets[selection.panel].find((p) => p.id === selection.point.id)?.eventIds ?? []) : null;
   const listing = filtered.filter((e) => !selectedIds || selectedIds.has(e.id)).sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
+  function toggle<T>(list: T[], value: T): T[] {
+    return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+  }
   function select(panel: PanelId, point: DataPoint) {
-    if (panel === "domain_breakdown" && ["AI", "Tech", "Finance"].includes(point.id)) { setCategory((old) => old === point.id ? null : point.id as Category); setSelection(null); }
+    if (panel === "domain_breakdown" && ["AI", "Tech", "Finance"].includes(point.id)) { setCategories((old) => toggle(old, point.id as Category)); setSelection(null); }
     else if (panel === "top_venues") {
       const same = selection?.panel === panel && selection.point.id === point.id;
       const district = VENUE_CLUSTERS.find((item) => item.id === point.id);
-      setVenue(point.id === "unannounced" || same || venueView === "clusters" ? null : point.id);
-      setCluster(!same && venueView === "clusters" && district ? district.id : null);
+      if (venueView === "clusters") setClusters((old) => district && !same ? toggle(old, district.id) : old);
+      else if (point.id !== "unannounced") setVenues((old) => same ? old : toggle(old, point.id));
       setSelection(same ? null : { panel, point });
     }
     else setSelection((old) => old?.panel === panel && old.point.id === point.id ? null : { panel, point });
@@ -124,11 +127,13 @@ function AnalyticsStudio() {
         </div>
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-1 border-b border-border pb-1.5">
-        {(["AI", "Tech", "Finance", "Other"] as Category[]).map((cat) => <Button key={cat} size="sm" variant={category === cat ? "secondary" : "ghost"} onClick={() => { setCategory(category === cat ? null : cat); setSelection(null); }} aria-pressed={category === cat}>{cat}</Button>)}<span className="mx-2 h-4 border-l border-border"/>
-        {(["luma", "meetup", "eventbrite", "mice"] as Source[]).map((prov) => <Button key={prov} size="sm" variant={source === prov ? "secondary" : "ghost"} onClick={() => { setSource(source === prov ? null : prov); setSelection(null); }} aria-pressed={source === prov}>{SOURCE_LABEL[prov]}</Button>)}
-        {(category || source || venue || cluster || selection) && <Button variant="outline" size="sm" onClick={() => { setCategory(null); setSource(null); setVenue(null); setCluster(null); setSelection(null); }}><X/>Clear filters</Button>}
-        {cluster && <span className="max-w-full truncate font-mono text-xs text-primary">{VENUE_CLUSTERS.find((item) => item.id === cluster)?.label}</span>}
-        {venue && <span className="max-w-full truncate font-mono text-xs text-primary">{events.map(eventVenue).find((label) => label?.toLocaleLowerCase("en-SG") === venue) ?? venue}</span>}
+        <span className="font-mono text-[9px] uppercase text-muted-foreground">Domain</span>
+        {(["AI", "Tech", "Finance", "Other"] as Category[]).map((cat) => <Button key={cat} size="sm" variant={categories.includes(cat) ? "secondary" : "ghost"} onClick={() => { setCategories((old) => toggle(old, cat)); setSelection(null); }} aria-pressed={categories.includes(cat)}>{cat}</Button>)}<span className="mx-2 h-4 border-l border-border"/>
+        <span className="font-mono text-[9px] uppercase text-muted-foreground">Source</span>
+        {(["luma", "meetup", "eventbrite", "mice"] as Source[]).map((prov) => <Button key={prov} size="sm" variant={sources.includes(prov) ? "secondary" : "ghost"} onClick={() => { setSources((old) => toggle(old, prov)); setSelection(null); }} aria-pressed={sources.includes(prov)}>{SOURCE_LABEL[prov]}</Button>)}
+        {(categories.length || sources.length || venues.length || clusters.length || selection) && <Button variant="outline" size="sm" onClick={() => { setCategories([]); setSources([]); setVenues([]); setClusters([]); setSelection(null); }}><X/>Clear filters</Button>}
+        {clusters.map((id) => <span key={id} className="max-w-full truncate font-mono text-xs text-primary">{VENUE_CLUSTERS.find((item) => item.id === id)?.label}</span>)}
+        {venues.map((key) => <span key={key} className="max-w-full truncate font-mono text-xs text-primary">{events.map(eventVenue).find((label) => label?.toLocaleLowerCase("en-SG") === key) ?? key}</span>)}
       </div>
       {maximized && <div className="mb-2 flex items-center justify-between border-b border-border pb-1.5"><span className="text-sm font-semibold">{PANELS.find((p) => p.id === maximized)?.title}</span><Button size="sm" variant="outline" onClick={() => setMaximized(null)}><Minimize2/>All panels</Button></div>}
       <div className={cn("grid gap-2", maximized ? "grid-cols-1" : columns === 3 ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3" : "grid-cols-1 md:grid-cols-2")}>
@@ -136,7 +141,7 @@ function AnalyticsStudio() {
           <div className="mb-1.5 flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-mono text-[9px] uppercase text-muted-foreground">Dimension {String(PANELS.indexOf(panel) + 1).padStart(2, "0")}</div><div className="flex items-center gap-1"><h2 className="mt-0.5 text-sm font-semibold">{panel.title}</h2><HelpHint label={panel.title}>{PANEL_HINTS[panel.id]}</HelpHint></div></div><Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" title={maximized ? "Restore panels" : `Maximize ${panel.title}`} aria-label={maximized ? "Restore panels" : `Maximize ${panel.title}`} onClick={() => setMaximized(maximized ? null : panel.id)}>{maximized ? <Minimize2/> : <Maximize2/>}</Button></div>
           <div className="mb-1.5 flex flex-wrap gap-1 border-b border-border pb-1">{panel.availableTypes.map((type) => { const Icon = MODES[type].icon; return <Button key={type} variant={modes[panel.id] === type ? "secondary" : "ghost"} size="icon" className="h-7 w-7" aria-label={`${panel.title}: ${MODES[type].label}`} title={MODES[type].label} onClick={() => setModes((old) => ({ ...old, [panel.id]: type }))}><Icon/></Button>; })}</div>
           {panel.id === "top_venues" && <div className="mb-1.5 flex gap-1" role="group" aria-label="Venue grouping">
-            {(["venues", "clusters"] as const).map((view) => <Button key={view} size="sm" variant={venueView === view ? "secondary" : "ghost"} aria-pressed={venueView === view} onClick={() => { setVenueView(view); setVenue(null); setCluster(null); if (selection?.panel === "top_venues") setSelection(null); }}>{view === "venues" ? "Venues" : "Clusters"}</Button>)}
+            {(["venues", "clusters"] as const).map((view) => <Button key={view} size="sm" variant={venueView === view ? "secondary" : "ghost"} aria-pressed={venueView === view} onClick={() => { setVenueView(view); setVenues([]); setClusters([]); if (selection?.panel === "top_venues") setSelection(null); }}>{view === "venues" ? "Venues" : "Clusters"}</Button>)}
             <HelpHint label="Venue clusters">Districts use published venue and address clues. Other / Unclassified contains physical venues without a matching district; missing venues remain unannounced.</HelpHint>
           </div>}
           <div className="mb-1.5 flex items-center gap-1 border-b border-border pb-1 font-mono text-[9px] text-muted-foreground">

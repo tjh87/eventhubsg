@@ -204,10 +204,19 @@ export function analyticsEvents(rows: AnalyticsEvent[]): AnalyticsEvent[] {
   }
   return [...unique.values()];
 }
-export function filterAnalyticsScope(events: AnalyticsEvent[], scope: { window: TimeWindow; now: number; category?: string | null; source?: string | null; venue?: string | null; cluster?: VenueCluster | null }): AnalyticsEvent[] {
-  return filterTimeWindow(events, scope.window, scope.now).filter((e) => (!scope.category || e.category === scope.category)
-    && (!scope.source || eventSources(e).some((source) => source === scope.source)) && (!scope.venue || eventVenueKey(e) === scope.venue)
-    && (!scope.cluster || eventVenueCluster(e) === scope.cluster));
+type ScopeValue<T> = T | readonly T[] | null | undefined;
+function scopeList<T>(value: ScopeValue<T>): readonly T[] {
+  return Array.isArray(value) ? value : value == null ? [] : [value];
+}
+/** Multiple selections within a dimension are OR'ed; dimensions are AND'ed. */
+export function filterAnalyticsScope(events: AnalyticsEvent[], scope: { window: TimeWindow; now: number; category?: ScopeValue<string>; source?: ScopeValue<string>; venue?: ScopeValue<string>; cluster?: ScopeValue<VenueCluster> }): AnalyticsEvent[] {
+  const categories = scopeList(scope.category);
+  const sources = scopeList(scope.source);
+  const venues = scopeList(scope.venue);
+  const clusters = scopeList(scope.cluster);
+  return filterTimeWindow(events, scope.window, scope.now).filter((e) => (!categories.length || categories.includes(e.category))
+    && (!sources.length || eventSources(e).some((source) => sources.includes(source))) && (!venues.length || venues.includes(eventVenueKey(e) ?? ""))
+    && (!clusters.length || clusters.includes(eventVenueCluster(e) as VenueCluster)));
 }
 type Bucket = { id: string; label: string; color?: string };
 function group(events: AnalyticsEvent[], buckets: Bucket[], key: (e: AnalyticsEvent) => string): DataPoint[] {
