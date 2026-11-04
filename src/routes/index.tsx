@@ -1687,8 +1687,7 @@ function EventCard({
             ))}
           </div>
         ) : null}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <SourceStamp e={e} compact />
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
             {e.primary_source !== "mice" && <Button
               size="sm"
