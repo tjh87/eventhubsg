@@ -69,7 +69,7 @@ import { AnalyticsMark, ArchetypesMark, ClusterMark, MiceMark } from "@/componen
 import { eventVenueCluster, VENUE_CLUSTERS } from "@/lib/analytics";
 import { ClashContext, findClashes, useClashes } from "@/lib/clashes";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
-import { miceWithinWeek } from "@/lib/mice";
+import { miceStartingSoon } from "@/lib/mice";
 import { isEventToday } from "@/lib/event-today";
 import { liveState, sgDay, skyPhase } from "@/lib/time-horizon";
 import { EventImage } from "@/components/EventImage";
@@ -1614,7 +1614,8 @@ function EventCard({
         !mobile && (e.is_mice ? MICE_GLOW : CAT_GLOW[e.category]),
         active && !mobile && (e.is_mice ? MICE_GLOW_ACTIVE : CAT_GLOW_ACTIVE[e.category]),
         active && mobile && cn("bg-secondary/40", e.is_mice ? "border-l-glow-mice" : CAT_EDGE[e.category]),
-        (isEventToday(e, now) || (e.is_mice && miceWithinWeek(e, now))) && "bg-event-today active:bg-event-today",
+        isEventToday(e, now) && "bg-event-today active:bg-event-today",
+        e.is_mice && miceStartingSoon(e, now) && "bg-event-soon active:bg-event-soon",
       )}
     >
       <EventThumbnail e={e} />

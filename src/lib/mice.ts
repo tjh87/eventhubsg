@@ -44,10 +44,10 @@ export function miceActive(e: Pick<MiceEvent, "start_time" | "end_time" | "date_
   const end = e.end_time ? Date.parse(e.end_time) : NaN;
   return Number.isFinite(start) && (Number.isFinite(end) ? end : e.date_only ? start + 86400_000 : start + 2.5 * 3600_000) > now;
 }
-/** True when the event starts within the next seven days — used for the green "this week" highlight. */
-export function miceWithinWeek(e: Pick<MiceEvent, "start_time">, now: number): boolean {
+/** True when the event starts within the next three days — used for the purple "starts soon" highlight. */
+export function miceStartingSoon(e: Pick<MiceEvent, "start_time">, now: number): boolean {
   const start = Date.parse(e.start_time);
-  return Number.isFinite(start) && start >= now && start < now + 7 * 86400_000;
+  return Number.isFinite(start) && start >= now && start < now + 3 * 86400_000;
 }
 export function miceTitleKey(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b20\d{2}\b/g, " ").replace(/\s+/g, " ").trim();
