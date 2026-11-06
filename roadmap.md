@@ -34,3 +34,4 @@
 - [x] Restyle filter-rail clickable items as compact pills with minimal padding on main and MICE pages; verified pill geometry, connector alignment, selected states and no overflow; 77 tests passed.
 - [x] Add Archetypes gallery page with a pill next to Analytics; schedule clash badges/side-by-side times for saved events; speaker/company search suggestions over full descriptions.
 - [x] Main page Time Horizon: pulsing "Live today/Live now" beacon for events within 3h or running, Singapore-time sky tone at the top edge, and [ MON · 02 NOV ] date ribbons between days.
+- [x] Add a faint Singapore skyline behind the main header and category density dots in main/MICE calendar dates; verified desktop/month/week selection and phone browsing, no page errors or phone overflow, 9 calendar/feed tests pass.

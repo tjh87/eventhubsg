@@ -29,6 +29,7 @@
   --color-event-today: var(--event-today);
   --color-event-soon: var(--event-soon);
   --color-soon: var(--soon);
+  --color-skyline: var(--skyline);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -95,6 +96,7 @@
 }
 
 :root {
+  --skyline: oklch(0.4 0.035 265 / 16%);
   --event-today: oklch(0.95 0.055 145);
   --event-soon: oklch(0.94 0.045 300);
   --soon: oklch(0.5 0.2 300);
@@ -185,6 +187,7 @@
 }
 
 .dark, [data-theme="carbon"] {
+  --skyline: oklch(0.83 0.035 220 / 17%);
   --event-today: oklch(0.28 0.045 145);
   --event-soon: oklch(0.27 0.06 300);
   --soon: oklch(0.8 0.16 300);
@@ -228,6 +231,7 @@
 }
 
 [data-theme="cobalt"] {
+  --skyline: oklch(0.86 0.035 220 / 19%);
   --event-today: oklch(0.28 0.045 145);
   --event-soon: oklch(0.29 0.07 295);
   --soon: oklch(0.83 0.14 295);
@@ -283,6 +287,19 @@
 
 
 .sky-tone { transition: background 2s ease; }
+.singapore-skyline {
+  position: absolute;
+  right: 1rem;
+  bottom: 0;
+  width: min(46rem, 72%);
+  height: 100%;
+  color: var(--skyline);
+  pointer-events: none;
+  z-index: -1;
+}
+@media (max-width: 767px) {
+  .singapore-skyline { right: 0; width: 100%; }
+}
 .sky-tone[data-phase="dawn"] { background: linear-gradient(to bottom, oklch(0.85 0.12 75 / 22%), transparent); }
 .sky-tone[data-phase="day"] { background: linear-gradient(to bottom, oklch(0.95 0.03 90 / 18%), transparent); }
 .sky-tone[data-phase="twilight"] { background: linear-gradient(to bottom, oklch(0.6 0.16 300 / 20%), transparent); }

@@ -33,3 +33,4 @@
 - The owner's Luma registrations sync from the private LUMA_ICS_URL into service-role-only luma_registrations and are shown only to signed-in users via getMyLumaRegistrations — Luma's calendar link marks every event TENTATIVE, so the only status we can show is "Registered".
 - Section marks (src/components/Marks.tsx) draw in currentColor and appear wherever a pill/header names that section — consistent branding.
 - Clashes: src/lib/clashes.ts over saved events via ClashContext; date-only never clash, missing ends assume 2h — no invented conflicts.
+- Share CalendarDensityDots across calendars for consistent colours; confine Skyline to headers.

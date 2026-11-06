@@ -6,6 +6,7 @@ import { singaporeDay, singaporeParts } from "@/lib/mice-browsing";
 import type { MiceEvent } from "@/lib/mice";
 import { miceCalendarGroups } from "@/lib/mice-calendar";
 import { ClusterMark } from "@/components/Marks";
+import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 
 export function MiceCalendar({ events, now, selectedDate, onSelectDate, renderEvent }: { events: MiceEvent[]; now: number; selectedDate: string | null; onSelectDate: (date: string | null) => void; renderEvent: (event: MiceEvent) => ReactNode }) {
   const [mode, setMode] = useState<"week" | "month">("month");
@@ -44,7 +45,7 @@ export function MiceCalendar({ events, now, selectedDate, onSelectDate, renderEv
       {cells.map((date, i) => {
         if (!date) return <span key={`pad-${i}`}/>;
         const key = date.toISOString().slice(0, 10), items = groups.get(key) ?? [];
-        return <Button key={key} variant="ghost" aria-label={`${key}: ${items.length} events`} aria-pressed={selectedDate === key} tooltip={null} onClick={() => onSelectDate(selectedDate === key ? null : key)} className={cn("h-auto min-w-0 flex-col gap-1 rounded-sm px-1 py-2", mode === "week" ? "min-h-28 justify-start" : "h-12", items.length ? "bg-primary/15" : "bg-muted/40 text-muted-foreground", key === today && "border border-primary", selectedDate === key && "ring-2 ring-ring")}><span className="text-xs">{date.getUTCDate()}</span><span className="font-mono text-[9px]">{items.length || ""}</span>{mode === "week" && items.slice(0, 2).map((e) => <span key={e.id} className="line-clamp-2 w-full whitespace-normal text-left text-[9px] leading-tight">{e.title}</span>)}</Button>;
+        return <Button key={key} variant="ghost" aria-label={`${key}: ${items.length} events`} aria-pressed={selectedDate === key} tooltip={null} onClick={() => onSelectDate(selectedDate === key ? null : key)} className={cn("h-auto min-w-0 flex-col gap-0.5 rounded-sm px-1 py-1", mode === "week" ? "min-h-28 justify-start" : "h-12", items.length ? "bg-primary/15" : "bg-muted/40 text-muted-foreground", key === today && "border border-primary", selectedDate === key && "ring-2 ring-ring")}><span className="text-xs">{date.getUTCDate()}</span><span className="font-mono text-[9px]">{items.length || ""}</span><CalendarDensityDots events={items}/>{mode === "week" && items.slice(0, 2).map((e) => <span key={e.id} className="line-clamp-2 w-full whitespace-normal text-left text-[9px] leading-tight">{e.title}</span>)}</Button>;
       })}
     </div>
     {selectedDate && <div className="mt-3 flex items-center justify-between font-mono text-xs"><span>{selectedDate} · {groups.get(selectedDate)?.length ?? 0} events</span><Button size="sm" variant="ghost" onClick={() => onSelectDate(null)}>All dates</Button></div>}

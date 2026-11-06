@@ -73,6 +73,8 @@ import { miceStartingSoon } from "@/lib/mice";
 import { isEventToday } from "@/lib/event-today";
 import { liveState, sgDay, skyPhase } from "@/lib/time-horizon";
 import { EventImage } from "@/components/EventImage";
+import { CalendarDensityDots } from "@/components/CalendarDensityDots";
+import { SingaporeSkyline } from "@/components/SingaporeSkyline";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
 
@@ -441,7 +443,8 @@ function Workspace() {
     <div className="relative isolate flex h-screen flex-col bg-background text-foreground">
       <SkyTone />
       {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
-      <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
+      <header className="relative isolate grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 overflow-hidden border-b border-border px-3 py-2 xl:h-14 xl:grid-cols-[auto_minmax(240px,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0">
+        <SingaporeSkyline />
         <div className="flex min-w-0 items-center gap-2.5">
           <Link to="/" reloadDocument aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-2.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <img
@@ -682,7 +685,8 @@ function MobileHeader({
   onFresh: () => void;
 }) {
   return (
-    <header className="shrink-0 border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
+    <header className="relative isolate shrink-0 overflow-hidden border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
+      <SingaporeSkyline />
       <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Link to="/" reloadDocument aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-2 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
@@ -1223,7 +1227,7 @@ function CalendarGrid({
       d.setDate(d.getDate() + i);
       return d;
     });
-    const end = cells[6]!;
+    const end = cells[6] ?? start;
     label = `${start.toLocaleDateString("en-SG", { day: "numeric", month: "short" })} – ${end.toLocaleDateString("en-SG", { day: "numeric", month: "short" })}`;
   } else {
     const first = new Date(base.getFullYear(), base.getMonth() + offset, 1, 12);
@@ -1238,10 +1242,10 @@ function CalendarGrid({
   const shade = (n: number) => {
     if (!n) return "bg-muted/40 text-muted-foreground";
     const r = n / max;
-    if (r > 0.75) return "bg-primary text-primary-foreground";
-    if (r > 0.5) return "bg-primary/70 text-primary-foreground";
-    if (r > 0.25) return "bg-primary/40 text-foreground";
-    return "bg-primary/20 text-foreground";
+    if (r > 0.75) return "bg-primary/20 text-foreground";
+    if (r > 0.5) return "bg-primary/15 text-foreground";
+    if (r > 0.25) return "bg-primary/10 text-foreground";
+    return "bg-primary/5 text-foreground";
   };
   const tab = (m: "week" | "month") => (
     <button
@@ -1280,14 +1284,14 @@ function CalendarGrid({
           const key = dayKey(d);
           const items = byDay.get(key) ?? [];
           return (
-            <button
+            <Button variant="ghost" tooltip={null}
               key={key}
               onClick={() => onSelectDate(key)}
               aria-pressed={key === activeDate}
               title={`${d.toDateString()}: ${items.length} events`}
               className={cn(
-                "flex flex-col items-center rounded-sm leading-none transition-transform hover:scale-[1.03]",
-                mode === "week" ? "min-h-28 justify-start gap-1 p-1.5" : "h-10 justify-center",
+                "min-w-0 flex-col items-center rounded-sm whitespace-normal leading-none gap-0.5 px-1 py-1 transition-colors",
+                mode === "week" ? "h-auto min-h-28 justify-start gap-1 p-1.5" : "h-12 justify-center",
                 shade(items.length),
                 key === activeDate && "ring-2 ring-ring",
                 key === today && "outline outline-1 outline-foreground/40",
@@ -1296,6 +1300,7 @@ function CalendarGrid({
             >
               <span className="text-[11px] font-semibold">{d.getDate()}</span>
               <span className="font-mono text-[8px] opacity-80">{items.length || ""}</span>
+              <CalendarDensityDots events={items} />
               {mode === "week" &&
                 items.slice(0, 3).map((e) => (
                   <span key={e.id} className="line-clamp-2 w-full text-left text-[9px] leading-tight opacity-90">
@@ -1305,7 +1310,7 @@ function CalendarGrid({
               {mode === "week" && items.length > 3 && (
                 <span className="font-mono text-[8px] opacity-80">+{items.length - 3}</span>
               )}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -1438,14 +1443,14 @@ function DateCalendar({
     const activeDay = key === activeDate;
     const past = key < today;
     return (
-      <button
+      <Button variant="ghost" tooltip={null}
         key={key}
         onClick={() => onSelectDate(key)}
         aria-pressed={activeDay}
         className={cn(
-          "grid min-w-16 shrink-0 gap-0.5 rounded border px-2 py-2 text-center transition-colors",
+          "grid h-auto min-w-16 shrink-0 gap-0.5 rounded border px-2 py-2 text-center transition-colors",
           activeDay
-            ? "border-primary bg-primary text-primary-foreground"
+            ? "border-primary bg-primary/10 text-foreground"
             : "border-border bg-card hover:border-foreground/30",
           past && !activeDay && "opacity-50",
         )}
@@ -1460,7 +1465,8 @@ function DateCalendar({
         <span className="mt-1 font-mono text-[9px]">
           {items.length} {items.length === 1 ? "event" : "events"}
         </span>
-      </button>
+        <CalendarDensityDots events={items} />
+      </Button>
     );
   };
   return (
