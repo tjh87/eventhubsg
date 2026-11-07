@@ -1644,7 +1644,7 @@ function EventCard({
         !mobile && (e.is_mice ? MICE_GLOW : CAT_GLOW[e.category]),
         active && !mobile && (e.is_mice ? MICE_GLOW_ACTIVE : CAT_GLOW_ACTIVE[e.category]),
         active && mobile && cn("bg-secondary/40", e.is_mice ? "border-l-glow-mice" : CAT_EDGE[e.category]),
-        isEventToday(e, now) && "bg-event-today active:bg-event-today",
+        !e.is_mice && isEventToday(e, now) && "bg-event-today active:bg-event-today",
         e.is_mice && miceStartingSoon(e, now) && "bg-event-soon active:bg-event-soon",
       )}
     >
