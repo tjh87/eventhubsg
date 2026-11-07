@@ -300,6 +300,26 @@
 @media (max-width: 767px) {
   .singapore-skyline { right: 0; width: 100%; }
 }
+@media (max-width: 1023px) {
+  .touch-workspace :is(input, textarea, select) { font-size: 16px; }
+  .touch-workspace :is(button, a) { touch-action: manipulation; }
+  .touch-workspace button:not([aria-hidden]) { min-height: 36px; }
+  .touch-workspace button[aria-label]:not([aria-hidden]) { min-width: 36px; }
+  .touch-workspace header a[aria-label] { min-height: 36px; }
+  .touch-workspace article[id^="ev-"] > div:last-child > div.mt-2,
+  .touch-workspace article[id^="ev-"] > div:last-child > div.mt-2 + div {
+    margin-left: -108px;
+    width: calc(100% + 108px);
+  }
+  .touch-workspace article { overflow-wrap: anywhere; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .touch-workspace article[id^="ev-"] > div:last-child > div.mt-2,
+  .touch-workspace article[id^="ev-"] > div:last-child > div.mt-2 + div {
+    margin-left: -124px;
+    width: calc(100% + 124px);
+  }
+}
 .sky-tone[data-phase="dawn"] { background: linear-gradient(to bottom, oklch(0.85 0.12 75 / 22%), transparent); }
 .sky-tone[data-phase="day"] { background: linear-gradient(to bottom, oklch(0.95 0.03 90 / 18%), transparent); }
 .sky-tone[data-phase="twilight"] { background: linear-gradient(to bottom, oklch(0.6 0.16 300 / 20%), transparent); }

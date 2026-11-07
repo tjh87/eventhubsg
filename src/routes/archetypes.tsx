@@ -25,7 +25,7 @@ function ArchetypesPage() {
   const needle = q.trim().toLowerCase();
   const list = ARCHETYPES.filter((a) => !needle || `${a.name} ${a.sub} ${a.desc}`.toLowerCase().includes(needle));
   return (
-    <div className="h-dvh overflow-y-auto bg-background text-foreground">
+    <div className="touch-workspace h-dvh overflow-y-auto bg-background text-foreground">
       <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/95 px-3 py-2 backdrop-blur sm:px-4">
         <Link to="/" aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-3 rounded">
           <img src={logo} alt="Event Hub SG" className="h-10 w-12 shrink-0 object-contain" />
@@ -36,11 +36,11 @@ function ArchetypesPage() {
             </div>
           </div>
         </Link>
-        <div className="flex items-center gap-2">
-          <label className="relative">
+        <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:w-auto">
+          <label className="relative min-w-0">
             <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an archetype" aria-label="Find an archetype"
-              className="h-8 w-44 rounded border border-border bg-card pl-7 pr-2 text-xs outline-none focus:border-ring" />
+              className="h-8 w-full rounded border border-border bg-card pl-7 pr-2 text-xs outline-none focus:border-ring sm:w-44" />
           </label>
           <Button asChild variant="outline" size="sm"><Link to="/"><ArrowLeft />Events</Link></Button>
         </div>

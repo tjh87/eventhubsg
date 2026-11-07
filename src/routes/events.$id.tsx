@@ -41,7 +41,7 @@ function EventPage() {
   const attendance = useAttendance();
   const now = useNow();
 
-  return <div className="min-h-screen bg-background text-foreground">
+  return <div className="touch-workspace h-dvh overflow-y-auto bg-background text-foreground">
     <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur">
       <Link to="/" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" /> All events</Link>
     </header>
@@ -87,8 +87,8 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
           <BookmarkCheck className="size-4" />
           {attendance.confirmedIds.has(e.id) ? "Confirmed — I’m attending" : "Mark as attending"}
         </Button>
-        <a href={e.source_url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90">RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4" /></a>
-        <a href={e.source_url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/10"><Ticket className="size-4" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</a>
+        <a href={e.source_url} target="_blank" rel="noreferrer" className="flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded bg-primary px-2 py-2 text-center text-sm font-semibold text-primary-foreground hover:opacity-90">RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4 shrink-0" /></a>
+        <a href={e.source_url} target="_blank" rel="noreferrer" className="flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded border border-primary/40 px-2 py-2 text-center text-sm font-semibold text-primary hover:bg-primary/10"><Ticket className="size-4 shrink-0" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</a>
         <TicketAvailability e={e} />
         {attendance.isLumaRegistered(e) && (
           <p className="rounded bg-accent px-2 py-1.5 text-center font-mono text-[11px] font-semibold uppercase text-accent-foreground">
@@ -116,5 +116,5 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) { return <section className="mt-7 border-t border-border pt-4"><h2 className="mb-3 font-mono text-[10px] uppercase text-muted-foreground">{title}</h2>{children}</section>; }
-function Metric({ label, value }: { label: string; value: string }) { return <div className="bg-card px-3 py-2.5"><div className="text-[9px] uppercase text-muted-foreground">{label}</div><div className="truncate text-sm">{value}</div></div>; }
+function Metric({ label, value }: { label: string; value: string }) { return <div className="min-w-0 bg-card px-3 py-2.5"><div className="text-[9px] uppercase text-muted-foreground">{label}</div><div className="break-words text-sm">{value}</div></div>; }
 function Row({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) { return <div className="flex items-start gap-2.5"><span className="mt-0.5 text-muted-foreground">{icon}</span><div className="min-w-0">{children}</div></div>; }

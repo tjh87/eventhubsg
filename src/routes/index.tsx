@@ -298,7 +298,7 @@ function Workspace() {
   if (isMobile) {
     return (
       <ClashContext.Provider value={clashes}>
-      <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <div className="touch-workspace relative isolate flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <SkyTone />
         <MobileHeader
           query={query}
@@ -408,10 +408,6 @@ function Workspace() {
                 <div className="overflow-hidden rounded border border-border">
                   <Telemetry />
                 </div>
-                <p className="mt-3 font-mono text-[10px] leading-relaxed text-muted-foreground">
-                  Refreshes every 30s. New events are pulled from all three sources automatically
-                  every 6 hours.
-                </p>
               </MobilePanel>
             )}
             {mobileView === "detail" && active && (
@@ -688,7 +684,7 @@ function MobileHeader({
   return (
     <header className="relative isolate shrink-0 overflow-hidden border-b border-border bg-background/95 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
       <SingaporeSkyline />
-      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+      <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
         <div className="flex min-w-0 items-center gap-2">
           <Link to="/" reloadDocument aria-label="Event Hub SG — main events" className="flex min-w-0 items-center gap-2 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <img
@@ -700,7 +696,7 @@ function MobileHeader({
           </Link>
           <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground min-[380px]:inline">LIVE</span>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="col-span-2 flex min-w-0 items-center justify-between gap-1">
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
@@ -1650,7 +1646,7 @@ function EventCard({
     >
       <EventThumbnail e={e} />
       <div className="min-w-0">
-        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-1 flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             <span
               title={`Imported from ${SOURCE_LABEL[e.primary_source]}${Object.keys(e.additional_links ?? {}).length ? ` · also on ${Object.keys(e.additional_links).map((k) => SOURCE_LABEL[k as keyof typeof SOURCE_LABEL] ?? k).join(", ")}` : ""}`}
@@ -1694,7 +1690,7 @@ function EventCard({
               <Countdown start={e.start_time} now={now} />
             )}
           </div>
-          <span className="inline-flex items-center gap-1 font-mono text-[9px] text-muted-foreground">
+          <span className="inline-flex min-w-0 flex-wrap items-center gap-1 font-mono text-[9px] text-muted-foreground">
             {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · <FeedTime e={e} /> SGT
           </span>
         </div>
@@ -1719,7 +1715,7 @@ function EventCard({
           </div>
         ) : null}
         <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
             {e.primary_source !== "mice" && <Button
               size="sm"
               variant={confirmed ? "default" : "outline"}
@@ -1739,13 +1735,13 @@ function EventCard({
                 Merged ×{Object.keys(e.additional_links).length + 1}
               </span>
             )}
-            <button
-              type="button"
-              onClick={(ev) => { ev.stopPropagation(); setExpanded(true); }}
-              className="font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground hover:underline"
+            <Button
+              variant="ghost"
+              onClick={(ev) => { ev.stopPropagation(); if (mobile) onClick(); else setExpanded(true); }}
+              className="h-auto px-1 py-0 font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground"
             >
               Details
-            </button>
+            </Button>
             <a
               href={e.source_url}
               target="_blank"
@@ -1767,16 +1763,16 @@ function EventCard({
               <Ticket className="size-3" />
               {e.primary_source === "mice" ? "Register" : "Tickets"}
             </a>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
               aria-expanded={expanded}
               aria-label={expanded ? "Hide details" : "Show details"}
               onClick={(ev) => { ev.stopPropagation(); setExpanded((v) => !v); }}
-              className="inline-flex items-center gap-0.5 font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground"
+              className="h-auto gap-0.5 px-1 py-0 font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground"
             >
               {expanded ? "Less" : "More"}
               <ChevronDown className={cn("size-3 transition-transform", expanded && "rotate-180")} />
-            </button>
+            </Button>
           </div>
         </div>
         {expanded && (
@@ -1829,7 +1825,7 @@ function FeedTime({ e }: { e: EventRow }) {
 }
 function EventThumbnail({ e }: { e: EventRow }) {
   return (
-    <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-md border border-border bg-secondary bg-gridlines">
+    <div className="relative aspect-video w-full shrink-0 self-start overflow-hidden rounded-md border border-border bg-secondary bg-gridlines">
       <div className="absolute inset-0 grid place-items-center">
         <span className={cn("size-2 rounded-full", CAT_DOT[e.category])} />
       </div>
