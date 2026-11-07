@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -783,13 +784,34 @@ function ClashCompare({ e }: { e: EventRow }) {
 
 function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme) => void }) {
   const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+
+  const toggle = () => {
+    if (!open && anchorRef.current) {
+      const rect = anchorRef.current.getBoundingClientRect();
+      setPos({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) });
+    }
+    setOpen((value) => !value);
+  };
+
   return (
-    <div className="relative">
-      <IconBtn label="Choose theme" onClick={() => setOpen((value) => !value)}>
+    <div ref={anchorRef}>
+      <IconBtn label="Choose theme" onClick={toggle}>
         <Palette className="size-4" />
       </IconBtn>
-      {open && (
-        <div className="absolute right-0 top-9 z-50 w-36 overflow-hidden rounded border border-border bg-popover p-1 shadow-xl">
+      {open && pos && createPortal(
+        <>
+          <button
+            aria-hidden
+            tabIndex={-1}
+            className="fixed inset-0 z-40 cursor-default"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            className="fixed z-50 w-36 overflow-hidden rounded border border-border bg-popover p-1 shadow-xl"
+            style={{ top: pos.top, right: pos.right }}
+          >
           {THEMES.map((item) => (
             <button
               key={item.id}
@@ -807,7 +829,9 @@ function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme)
               {theme === item.id && <Check className="ml-auto size-3" />}
             </button>
           ))}
-        </div>
+          </div>
+        </>,
+        document.body,
       )}
     </div>
   );
