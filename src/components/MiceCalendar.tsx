@@ -2,19 +2,20 @@ import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { singaporeDay, singaporeParts } from "@/lib/mice-browsing";
+import { singaporeDay } from "@/lib/mice-browsing";
 import type { MiceEvent } from "@/lib/mice";
-import { miceCalendarGroups } from "@/lib/mice-calendar";
+import { groupBySingaporeDay, miceCalendarGroups } from "@/lib/mice-calendar";
 import { ClusterMark } from "@/components/Marks";
 import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 
-export function MiceCalendar({ events, now, selectedDate, onSelectDate, renderEvent }: { events: MiceEvent[]; now: number; selectedDate: string | null; onSelectDate: (date: string | null) => void; renderEvent: (event: MiceEvent) => ReactNode }) {
+export function MiceCalendar({ events, otherEvents = [], now, selectedDate, onSelectDate, renderEvent }: { events: MiceEvent[]; otherEvents?: readonly { start_time: string; category: "AI" | "Tech" | "Finance" }[]; now: number; selectedDate: string | null; onSelectDate: (date: string | null) => void; renderEvent: (event: MiceEvent) => ReactNode }) {
   const [mode, setMode] = useState<"week" | "month">("month");
   const [offset, setOffset] = useState(0);
   const today = singaporeDay(now);
   const base = new Date(`${today}T12:00:00Z`);
-  const groups = new Map<string, MiceEvent[]>();
-  events.forEach((e) => { const day = singaporeParts(e.start_time).date; groups.set(day, [...(groups.get(day) ?? []), e]); });
+  const groups = groupBySingaporeDay(events);
+  const others = groupBySingaporeDay(otherEvents);
+  const hasOthers = otherEvents.length > 0;
   const start = new Date(base);
   let cells: (Date | null)[];
   let label: string;
@@ -44,10 +45,12 @@ export function MiceCalendar({ events, now, selectedDate, onSelectDate, renderEv
     <div className="grid grid-cols-7 gap-1">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span key={day} className="text-center font-mono text-[10px] text-muted-foreground">{day}</span>)}
       {cells.map((date, i) => {
         if (!date) return <span key={`pad-${i}`}/>;
-        const key = date.toISOString().slice(0, 10), items = groups.get(key) ?? [];
-        return <Button key={key} variant="ghost" aria-label={`${key}: ${items.length} events`} aria-pressed={selectedDate === key} tooltip={null} onClick={() => onSelectDate(selectedDate === key ? null : key)} className={cn("h-auto min-w-0 flex-col gap-0.5 rounded-sm px-1 py-1", mode === "week" ? "min-h-28 justify-start" : "h-12", items.length ? "bg-primary/15" : "bg-muted/40 text-muted-foreground", key === today && "border border-primary", selectedDate === key && "ring-2 ring-ring")}><span className="text-xs">{date.getUTCDate()}</span><span className="font-mono text-[9px]">{items.length || ""}</span><CalendarDensityDots events={items}/>{mode === "week" && items.slice(0, 2).map((e) => <span key={e.id} className="line-clamp-2 w-full whitespace-normal text-left text-[9px] leading-tight">{e.title}</span>)}</Button>;
+        const key = date.toISOString().slice(0, 10), items = groups.get(key) ?? [], extra = others.get(key) ?? [];
+        const label = `${key}: ${items.length} expo events${extra.length ? ` · ${extra.length} from other sources` : ""}`;
+        return <Button key={key} variant="ghost" aria-label={label} aria-pressed={selectedDate === key} tooltip={null} onClick={() => onSelectDate(selectedDate === key ? null : key)} className={cn("h-auto min-w-0 flex-col gap-0.5 rounded-sm px-1 py-1", mode === "week" ? "min-h-28 justify-start" : "h-12", items.length ? "bg-primary/15" : "bg-muted/40 text-muted-foreground", key === today && "border border-primary", selectedDate === key && "ring-2 ring-ring")}><span className="text-xs">{date.getUTCDate()}</span><span className="font-mono text-[9px]">{items.length || ""}</span><CalendarDensityDots events={items} secondary={extra}/>{mode === "week" && items.slice(0, 2).map((e) => <span key={e.id} className="line-clamp-2 w-full whitespace-normal text-left text-[9px] leading-tight">{e.title}</span>)}</Button>;
       })}
     </div>
+    {hasOthers && <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-[9px] text-muted-foreground"><span className="flex items-center gap-1"><span className="size-1 rounded-full bg-muted-foreground ring-1 ring-background/70"/>expo listing</span><span className="flex items-center gap-1"><span className="size-0.5 rounded-full bg-muted-foreground opacity-60 ring-1 ring-background/70"/>other sources</span></div>}
     {selectedDate && <div className="mt-3 flex items-center justify-between font-mono text-xs"><span>{selectedDate} · {groups.get(selectedDate)?.length ?? 0} events</span><Button size="sm" variant="ghost" onClick={() => onSelectDate(null)}>All dates</Button></div>}
     <div className="mt-4 border-t border-border pt-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">By week & cluster</h2><span className="font-mono text-[10px] text-muted-foreground">{count} events · SGT</span></div>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { calendarWeekStart, miceCalendarGroups } from "./mice-calendar";
+import { calendarWeekStart, groupBySingaporeDay, miceCalendarGroups } from "./mice-calendar";
 import type { MiceEvent } from "./mice";
 
 const base: MiceEvent = { id: "expo", title: "Tech Expo", start_time: "2026-10-28T16:30:00Z", end_time: null, date_only: false, category: "Tech", venue_name: "Singapore EXPO", address: null, description: null, image_url: null, source_url: "https://example.com", source_links: [], ticket_price: null, created_at: "2026-10-20T00:00:00Z", updated_at: "2026-10-20T00:00:00Z" };
@@ -23,4 +23,15 @@ test("MICE calendar date drilldown retains chronology and unknown locations", ()
   assert.deepEqual(groups.flatMap((w) => w.clusters.flatMap((c) => c.events.map((e) => e.id))), ["expo", "early"]);
   assert.equal(groups[0]?.clusters[1]?.id, "other");
   assert.equal(earlier.date_only, true);
+});
+test("day buckets follow Singapore time so any source lands on the same grid cell", () => {
+  const rows = [
+    { start_time: "2026-10-31T16:30:00Z" }, // 00:30 SGT on 1 Nov
+    { start_time: "2026-11-01T02:00:00Z" }, // 10:00 SGT on 1 Nov
+    { start_time: "2026-10-31T15:30:00Z" }, // 23:30 SGT on 31 Oct
+  ];
+  const groups = groupBySingaporeDay(rows);
+  assert.deepEqual([...groups.keys()].sort(), ["2026-10-31", "2026-11-01"]);
+  assert.equal(groups.get("2026-11-01")?.length, 2);
+  assert.equal(groups.get("2026-10-31")?.length, 1);
 });
