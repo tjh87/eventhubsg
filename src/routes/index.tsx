@@ -895,19 +895,6 @@ function QuickFilters({
             </button>
           );
         })}
-        <span className="h-5 w-px shrink-0 bg-border" />
-        <button
-          onClick={() => onConfirmedOnly(!confirmedOnly)}
-          aria-pressed={confirmedOnly}
-          className={cn(
-            base,
-            confirmedOnly
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-border bg-card text-muted-foreground",
-          )}
-        >
-          <BookmarkCheck className="size-3" /> Confirmed
-        </button>
         {!desktop && onOpen && (
           <button
             onClick={onOpen}

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -8,7 +9,7 @@ import { groupBySingaporeDay, miceCalendarGroups } from "@/lib/mice-calendar";
 import { ClusterMark } from "@/components/Marks";
 import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 
-export function MiceCalendar({ events, otherEvents = [], now, selectedDate, onSelectDate, renderEvent }: { events: MiceEvent[]; otherEvents?: readonly { start_time: string; category: "AI" | "Tech" | "Finance" }[]; now: number; selectedDate: string | null; onSelectDate: (date: string | null) => void; renderEvent: (event: MiceEvent) => ReactNode }) {
+export function MiceCalendar({ events, otherEvents = [], now, selectedDate, onSelectDate, renderEvent }: { events: MiceEvent[]; otherEvents?: readonly { id: string; title: string; start_time: string; venue_name: string | null; category: "AI" | "Tech" | "Finance" }[]; now: number; selectedDate: string | null; onSelectDate: (date: string | null) => void; renderEvent: (event: MiceEvent) => ReactNode }) {
   const [mode, setMode] = useState<"week" | "month">("month");
   const [offset, setOffset] = useState(0);
   const today = singaporeDay(now);
@@ -51,7 +52,11 @@ export function MiceCalendar({ events, otherEvents = [], now, selectedDate, onSe
       })}
     </div>
     {hasOthers && <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-[9px] text-muted-foreground"><span className="flex items-center gap-1"><span className="size-1 rounded-full bg-muted-foreground ring-1 ring-background/70"/>expo listing</span><span className="flex items-center gap-1"><span className="size-0.5 rounded-full bg-muted-foreground opacity-60 ring-1 ring-background/70"/>other sources</span></div>}
-    {selectedDate && <div className="mt-3 flex items-center justify-between font-mono text-xs"><span>{selectedDate} · {groups.get(selectedDate)?.length ?? 0} events</span><Button size="sm" variant="ghost" onClick={() => onSelectDate(null)}>All dates</Button></div>}
+    {selectedDate && <div className="mt-3 flex items-center justify-between font-mono text-xs"><span>{selectedDate} · {(groups.get(selectedDate)?.length ?? 0) + (others.get(selectedDate)?.length ?? 0)} events</span><Button size="sm" variant="ghost" onClick={() => onSelectDate(null)}>All dates</Button></div>}
+    {selectedDate && (others.get(selectedDate)?.length ?? 0) > 0 && <section aria-label="Other events this day" className="mt-3 rounded-md border border-border p-2">
+      <h3 className="mb-2 flex items-center justify-between font-mono text-xs font-semibold"><span>Luma · Eventbrite · Meetup</span><CalendarDensityDots events={others.get(selectedDate) ?? []}/></h3>
+      <ul className="space-y-1">{(others.get(selectedDate) ?? []).map((e) => <li key={e.id}><Link to="/events/$id" params={{ id: e.id }} className="flex items-center gap-2 rounded-sm px-1 py-1 text-xs hover:bg-muted"><span className={cn("size-1.5 shrink-0 rounded-full", e.category === "AI" ? "bg-cat-ai" : e.category === "Tech" ? "bg-cat-tech" : "bg-cat-finance")}/><span className="shrink-0 font-mono text-[10px] text-muted-foreground">{new Date(e.start_time).toLocaleTimeString("en-SG", { timeZone: "Asia/Singapore", hour: "2-digit", minute: "2-digit", hour12: false })}</span><span className="min-w-0 flex-1 truncate">{e.title}</span>{e.venue_name && <span className="hidden max-w-[35%] truncate text-[10px] text-muted-foreground sm:inline">{e.venue_name}</span>}</Link></li>)}</ul>
+    </section>}
     <div className="mt-4 border-t border-border pt-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">By week & cluster</h2><span className="font-mono text-[10px] text-muted-foreground">{count} events · SGT</span></div>
       {weeks.map(({ week, clusters }) => <section key={week} aria-label={`Week of ${shortDate(week)}`} className="mb-5"><h3 className="mb-3 border-b border-border pb-2 font-mono text-xs font-semibold">Week of {shortDate(week)}</h3>{clusters.map((cluster) => <section key={cluster.id} aria-label={cluster.label} className="mb-4"><div className="mb-2 flex items-start justify-between gap-2"><h4 className="flex items-center gap-1.5 text-xs font-semibold text-primary"><ClusterMark id={cluster.id} className="size-3.5"/>{cluster.label}</h4><span className="shrink-0 font-mono text-[10px] text-muted-foreground">{cluster.events.length}</span></div><div className="space-y-2">{cluster.events.map(renderEvent)}</div></section>)}</section>)}
