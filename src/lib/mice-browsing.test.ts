@@ -31,4 +31,7 @@ test("MICE browsing is earliest first and excludes expired entries without alter
 });
 test("MICE browsing retains the venue-activity exclusion", () => {
   assert.equal(filterMiceEvents([{ ...base, title: "KpopX Fitness & Piloxing (October)" }], { ...filters, categories: new Set() }, now).length, 0);
+});test("singaporeParts buckets late-night UTC starts onto the next Singapore day", () => {
+  assert.equal(singaporeParts("2026-10-31T16:30:00Z").date, "2026-11-01");
+  assert.equal(singaporeParts("2026-10-31T15:30:00Z").date, "2026-10-31");
 });

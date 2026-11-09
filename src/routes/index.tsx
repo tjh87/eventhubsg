@@ -1227,8 +1227,9 @@ function FreshFeed({
   );
 }
 
+/** Calendar cells are built at UTC noon so keys always match Singapore-day groups. */
 function dayKey(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return d.toISOString().slice(0, 10);
 }
 
 /** Week or month grid with navigation; cells shaded by event count. */
@@ -1247,28 +1248,24 @@ function CalendarGrid({
   const [offset, setOffset] = useState(0);
   const byDay = useMemo(() => new Map(groups), [groups]);
   const max = Math.max(1, ...groups.map(([, i]) => i.length));
-  const base = new Date(`${today}T12:00:00`);
+  const base = new Date(`${today}T12:00:00Z`);
   let cells: (Date | null)[] = [];
   let label = "";
   if (mode === "week") {
     const start = new Date(base);
-    start.setDate(start.getDate() - ((start.getDay() + 6) % 7) + offset * 7);
-    cells = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(start);
-      d.setDate(d.getDate() + i);
-      return d;
-    });
+    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7) + offset * 7);
+    cells = Array.from({ length: 7 }, (_, i) => new Date(start.getTime() + i * 86400_000));
     const end = cells[6] ?? start;
-    label = `${start.toLocaleDateString("en-SG", { day: "numeric", month: "short" })} – ${end.toLocaleDateString("en-SG", { day: "numeric", month: "short" })}`;
+    label = `${start.toLocaleDateString("en-SG", { timeZone: "UTC", day: "numeric", month: "short" })} – ${end.toLocaleDateString("en-SG", { timeZone: "UTC", day: "numeric", month: "short" })}`;
   } else {
-    const first = new Date(base.getFullYear(), base.getMonth() + offset, 1, 12);
-    const lead = (first.getDay() + 6) % 7;
-    const daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const first = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + offset, 1, 12));
+    const lead = (first.getUTCDay() + 6) % 7;
+    const daysIn = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
     cells = [
       ...Array.from({ length: lead }, () => null),
-      ...Array.from({ length: daysIn }, (_, i) => new Date(first.getFullYear(), first.getMonth(), i + 1, 12)),
+      ...Array.from({ length: daysIn }, (_, i) => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), i + 1, 12))),
     ];
-    label = first.toLocaleDateString("en-SG", { month: "long", year: "numeric" });
+    label = first.toLocaleDateString("en-SG", { timeZone: "UTC", month: "long", year: "numeric" });
   }
   const shade = (n: number) => {
     if (!n) return "bg-muted/40 text-muted-foreground";
@@ -1329,7 +1326,7 @@ function CalendarGrid({
                 key < today && "opacity-50",
               )}
             >
-              <span className="text-[11px] font-semibold">{d.getDate()}</span>
+              <span className="text-[11px] font-semibold">{d.getUTCDate()}</span>
               <span className="font-mono text-[8px] opacity-80">{items.length || ""}</span>
               <CalendarDensityDots events={items} />
               {mode === "week" &&
@@ -1451,12 +1448,12 @@ function DateCalendar({
     const last = groups[groups.length - 1]?.[0];
     if (!last || last < today) return [] as [string, EventRow[]][];
     const days: [string, EventRow[]][] = [];
-    const cursor = new Date(`${today}T12:00:00`);
-    const end = new Date(`${last}T12:00:00`);
+    const cursor = new Date(`${today}T12:00:00Z`);
+    const end = new Date(`${last}T12:00:00Z`);
     while (cursor <= end) {
-      const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+      const key = cursor.toISOString().slice(0, 10);
       days.push([key, byDay.get(key) ?? []]);
-      cursor.setDate(cursor.getDate() + 1);
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
     return days;
   }, [groups, today]);
@@ -1470,7 +1467,7 @@ function DateCalendar({
       </div>
     );
   const dayChip = ([key, items]: [string, EventRow[]]) => {
-    const date = new Date(`${key}T12:00:00`);
+    const date = new Date(`${key}T12:00:00Z`);
     const activeDay = key === activeDate;
     const past = key < today;
     return (
@@ -1487,11 +1484,11 @@ function DateCalendar({
         )}
       >
         <span className="font-mono text-[9px] uppercase opacity-75">
-          {date.toLocaleDateString(undefined, { weekday: "short" })}
+          {date.toLocaleDateString("en-SG", { timeZone: "UTC", weekday: "short" })}
         </span>
-        <span className="text-xl font-semibold leading-none">{date.getDate()}</span>
+        <span className="text-xl font-semibold leading-none">{date.getUTCDate()}</span>
         <span className="font-mono text-[9px] uppercase opacity-75">
-          {date.toLocaleDateString(undefined, { month: "short" })}
+          {date.toLocaleDateString("en-SG", { timeZone: "UTC", month: "short" })}
         </span>
         <span className="mt-1 font-mono text-[9px]">
           {items.length} {items.length === 1 ? "event" : "events"}
@@ -1539,7 +1536,8 @@ function DateCalendar({
           <div>
             <p className="font-mono text-[9px] uppercase text-muted-foreground">Selected day</p>
             <h2 className="text-base font-semibold">
-              {new Date(`${activeDate}T12:00:00`).toLocaleDateString(undefined, {
+              {new Date(`${activeDate}T12:00:00Z`).toLocaleDateString("en-SG", {
+                timeZone: "UTC",
                 weekday: "long",
                 month: "long",
                 day: "numeric",
