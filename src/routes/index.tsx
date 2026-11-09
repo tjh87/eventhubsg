@@ -325,6 +325,8 @@ function Workspace() {
                   onClearSources={clearSources}
                   confirmedOnly={confirmedOnly}
                   onConfirmedOnly={setConfirmedFilter}
+                  calendarActive={false}
+                  onCalendar={() => setMobileView("calendar")}
                 />
                 <div className="flex items-center justify-between border-b border-border px-4 py-3 font-mono text-[11px] text-muted-foreground">
                   <span>{filtered.length} signals</span>
@@ -511,6 +513,8 @@ function Workspace() {
                 desktop
                 confirmedOnly={confirmedOnly}
                 onConfirmedOnly={setConfirmedFilter}
+                calendarActive={view === "calendar"}
+                onCalendar={() => setView(view === "calendar" ? "list" : "calendar")}
               />
               <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/90 px-4 font-mono text-[11px] text-muted-foreground backdrop-blur">
                 <span className="flex min-w-0 items-center gap-2">
@@ -842,6 +846,8 @@ function QuickFilters({
   desktop,
   confirmedOnly,
   onConfirmedOnly,
+  calendarActive,
+  onCalendar,
 }: {
   selected: Set<string>;
   onToggle: (id: string) => void;
@@ -851,6 +857,8 @@ function QuickFilters({
   desktop?: boolean;
   confirmedOnly: boolean;
   onConfirmedOnly: (value: boolean) => void;
+  calendarActive: boolean;
+  onCalendar: () => void;
 }) {
   const cats = ["AI", "Tech", "Finance"] as const;
   const sources = ["luma", "eventbrite", "meetup", "mice"] as const;
@@ -944,12 +952,28 @@ function QuickFilters({
             </button>
           );
         })}
+        <button
+          onClick={onCalendar}
+          aria-pressed={calendarActive}
+          title="Calendar view"
+          className={cn(
+            base,
+            "ml-auto",
+            calendarActive
+              ? "border-go bg-go/15 text-go"
+              : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+          )}
+        >
+          <CalendarDays className="size-3.5" />
+          Calendar
+          {calendarActive && <Check className="size-3" />}
+        </button>
         <Link
           to="/analytics"
           title="Analytics studio"
           className={cn(
             base,
-            "ml-auto border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+            "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
           )}
         >
           <AnalyticsMark className="size-3.5 text-primary" />
