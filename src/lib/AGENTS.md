@@ -1,0 +1,1 @@
+- venue-geo.ts places map pins from a landmark table or district centre; no paid geocoding.
