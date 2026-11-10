@@ -34,4 +34,4 @@
 - Section marks (src/components/Marks.tsx) draw in currentColor and appear wherever a pill/header names that section — consistent branding.
 - Clashes: src/lib/clashes.ts over saved events via ClashContext; date-only never clash, missing ends assume 2h — no invented conflicts.
 - Share CalendarDensityDots across calendars for consistent colours; confine Skyline to headers.
-- Venue map (/map) uses Leaflet + OpenStreetMap tiles, lazy-loaded client-only; positions come from src/lib/venue-geo.ts (landmark table, else stable offset around district centre) — no paid geocoding.
+- /map: Leaflet+OSM, client-only; venue spots from venue-geo.ts (no paid geocoding).
