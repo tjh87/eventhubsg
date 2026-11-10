@@ -333,3 +333,10 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Venue map markers */
+.map-district { display:grid; place-items:center; border-radius:9999px; background:color-mix(in oklch, var(--primary) 22%, transparent); border:2px solid var(--primary); color:var(--foreground); font:600 12px/1 var(--font-mono, monospace); box-shadow:0 0 0 4px color-mix(in oklch, var(--primary) 10%, transparent); cursor:pointer; }
+.map-pin { display:grid; place-items:center; width:26px; height:26px; border-radius:9999px; background:var(--pin); color:var(--background); border:2px solid var(--background); font:600 11px/1 var(--font-mono, monospace); box-shadow:0 1px 4px color-mix(in oklch, var(--foreground) 35%, transparent); }
+.map-pop { font-size:12px; } .map-pop em { display:block; color:var(--muted-foreground); font-size:10px; }
+.map-pop ul { margin:6px 0 0; padding:0; list-style:none; } .map-pop li { margin:0 0 5px; }
+.map-pop li span { display:block; color:var(--muted-foreground); font-size:10px; } .map-more { margin:0; font-size:10px; }

@@ -990,6 +990,17 @@ function QuickFilters({
           <ArchetypesMark className="size-3.5 text-cat-ai" />
           Archetypes
         </Link>
+        <Link
+          to="/map"
+          title="Venue map by district"
+          className={cn(
+            base,
+            "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+          )}
+        >
+          <ClusterMark id="other" className="size-3.5 text-cat-tech" />
+          Map
+        </Link>
       </div>
     </div>
   );
