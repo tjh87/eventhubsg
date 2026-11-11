@@ -1026,7 +1026,7 @@ function MobileNav({
       {items.map((item) => (
         <button
           key={item.id}
-          onClick={() => onChange(item.id)}
+          onClick={() => onChange(item.id)} aria-current={active === item.id ? "page" : undefined}
           className={cn(
             "relative flex flex-col items-center justify-center gap-1 font-mono text-[10px]",
             active === item.id ? "text-primary" : "text-muted-foreground",
