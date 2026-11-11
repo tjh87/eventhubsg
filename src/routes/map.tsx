@@ -96,7 +96,7 @@ function MapPage() {
             <div className="font-mono text-[10px] uppercase text-muted-foreground">{filtered.length} events · {venues.length} venues shown</div>
           </div>
         </Link>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
           {CATS.map((c) => <button key={c} type="button" className={pill(cats.has(c))} aria-pressed={cats.has(c)} onClick={() => toggle(cats, c, setCats)}><span className="size-2 rounded-full" style={{ background: CAT_COLOR[c] }} />{c}</button>)}
           <span className="mx-1 h-4 w-px bg-border" />
           {SOURCES.map((s) => <button key={s} type="button" className={pill(sources.has(s))} aria-pressed={sources.has(s)} onClick={() => toggle(sources, s, setSources)}>{SOURCE_LABEL[s]}</button>)}
@@ -106,10 +106,10 @@ function MapPage() {
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <aside className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-border p-2 lg:w-60 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r">
-          <button type="button" className={pill(district === null)} aria-pressed={district === null} onClick={() => setDistrict(null)}>All districts · {filtered.length}</button>
+          <button type="button" className={cn(pill(district === null), "shrink-0 whitespace-nowrap")} aria-pressed={district === null} onClick={() => setDistrict(null)}>All districts · {filtered.length}</button>
           {districts.map((d) => (
             <button key={d.id} type="button" className={cn(pill(district === d.id), "shrink-0 justify-between")} aria-pressed={district === d.id} onClick={() => setDistrict(district === d.id ? null : d.id)}>
-              <span className="flex items-center gap-1"><ClusterMark id={d.id} className="size-3" />{d.label}</span><span>{d.count}</span>
+              <span className="flex items-center gap-1 whitespace-nowrap"><ClusterMark id={d.id} className="size-3" />{d.label}</span><span>{d.count}</span>
             </button>
           ))}
           <p className="hidden px-1 pt-2 text-[10px] text-muted-foreground lg:block">Zoomed out, pins group by district — tap a bubble to see its venues. Pin colour shows the venue's main category. Online and unannounced venues aren't mapped.</p>
