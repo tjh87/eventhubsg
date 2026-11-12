@@ -72,6 +72,7 @@ import { ClashContext, findClashes, useClashes } from "@/lib/clashes";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceStartingSoon } from "@/lib/mice";
 import { isEventToday } from "@/lib/event-today";
+import { freshBySource, freshEvents, freshSummary } from "@/lib/fresh-events";
 import { liveState, sgDay, skyPhase } from "@/lib/time-horizon";
 import { EventImage } from "@/components/EventImage";
 import { CalendarDensityDots } from "@/components/CalendarDensityDots";
@@ -228,10 +229,6 @@ function Workspace() {
   }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds, workspaceNow]);
 
   const freshCount = useMemo(() => freshEvents(events, Infinity).length, [events]);
-  const unseenCount = useMemo(
-    () => events.reduce((n, e) => n + (alerts.newIds.has(e.id) ? 1 : 0), 0),
-    [events, alerts.newIds],
-  );
   function openFresh() {
     alerts.acknowledge();
     setFreshOnly(true);
@@ -308,7 +305,7 @@ function Workspace() {
           setTheme={setTheme}
           alerts={alerts}
           attendance={attendance}
-          freshCount={unseenCount}
+          freshCount={freshCount}
           freshActive={freshOnly}
           onFresh={openFresh}
         />
@@ -476,7 +473,7 @@ function Workspace() {
               <CalendarDays className="size-4" />
             </IconBtn>
           </div>
-          <FreshButton count={unseenCount} active={freshOnly} onClick={openFresh} />
+          <FreshButton count={freshCount} active={freshOnly} onClick={openFresh} />
           <AlertBell alerts={alerts} />
           <AccountControl attendance={attendance} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
@@ -1125,46 +1122,6 @@ function EventFeed({
       ))}
     </div>
   );
-}
-
-/** Events first seen or changed in the last 48h, shown in their own strip. */
-function freshKind(e: EventRow, cutoff: number): "new" | "updated" | null {
-  const created = Date.parse(e.created_at);
-  const updated = e.updated_at ? Date.parse(e.updated_at) : 0;
-  if (created >= cutoff) return "new";
-  if (updated >= cutoff && updated > created + 60_000) return "updated";
-  return null;
-}
-
-function freshEvents(events: EventRow[], limit = 12): { e: EventRow; kind: "new" | "updated" }[] {
-  const cutoff = Date.now() - 48 * 3600_000;
-  return events
-    .filter((e) => isActiveFeedEvent(e, Date.now()))
-    .map((e) => ({ e, kind: freshKind(e, cutoff) }))
-    .filter((x): x is { e: EventRow; kind: "new" | "updated" } => x.kind !== null)
-    .sort((a, b) => Date.parse(a.e.start_time) - Date.parse(b.e.start_time))
-    .slice(0, limit);
-}
-
-type FeedSource = EventRow["primary_source"];
-
-/** Per-platform split of the new/updated list, counted under each event's own listing source. */
-function freshBySource(fresh: { e: EventRow; kind: "new" | "updated" }[]) {
-  const rows = new Map<FeedSource, { new: number; updated: number }>();
-  for (const { e, kind } of fresh) {
-    const cur = rows.get(e.primary_source) ?? { new: 0, updated: 0 };
-    cur[kind] += 1;
-    rows.set(e.primary_source, cur);
-  }
-  return [...rows.entries()]
-    .map(([source, v]) => ({ source, ...v, total: v.new + v.updated }))
-    .sort((a, b) => b.total - a.total || a.source.localeCompare(b.source));
-}
-
-/** One-line source split used by the New & updated entry buttons. */
-function freshSummary(events: EventRow[]): string {
-  const parts = freshBySource(freshEvents(events, Infinity)).map((s) => `${SOURCE_LABEL[s.source]} ${s.total}`);
-  return parts.length ? `New & updated by source: ${parts.join(" · ")}.` : "";
 }
 
 /** Full page of every new, updated or merged event from the last 48h. */
@@ -1829,7 +1786,7 @@ function EventCard({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <a href={e.source_url} target="_blank" rel="noreferrer"
                 className="inline-flex items-center gap-1 rounded-sm bg-primary px-2 py-1 font-mono text-[10px] font-semibold text-primary-foreground">
-                <Ticket className="size-3" /> Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}
+                <Ticket className="size-3" /> {e.primary_source === "mice" ? "Register" : "Get tickets"}{e.ticket_price ? ` · ${e.ticket_price}` : ""}
               </a>
               <TicketAvailability e={e} />
             </div>
@@ -1920,18 +1877,20 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
       >
         {e.primary_source === "mice" ? "Register on event website" : `RSVP on ${SOURCE_LABEL[e.primary_source]}`} <ArrowUpRight className="size-4" />
       </a>
-      <a
-        href={e.source_url}
-        target="_blank"
-        rel="noreferrer"
-        className={cn(
-          "mt-2 flex items-center justify-center gap-1.5 rounded border border-primary/40 font-semibold text-primary transition-colors hover:bg-primary/10",
-          mobile ? "h-11 text-sm" : "h-9 text-[13px]",
-        )}
-      >
-        <Ticket className="size-4" />
-        Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}
-      </a>
+      {e.primary_source !== "mice" && (
+        <a
+          href={e.source_url}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(
+            "mt-2 flex items-center justify-center gap-1.5 rounded border border-primary/40 font-semibold text-primary transition-colors hover:bg-primary/10",
+            mobile ? "h-11 text-sm" : "h-9 text-[13px]",
+          )}
+        >
+          <Ticket className="size-4" />
+          Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}
+        </a>
+      )}
       <Section title="Why go">
         <ul className="space-y-2">
           {e.why_go.map((reason, i) => (
