@@ -27,6 +27,7 @@
   --color-analytics-finance: var(--analytics-finance);
   --color-go: oklch(0.62 0.17 150);
   --color-event-today: var(--event-today);
+  --color-day-count: var(--day-count);
   --color-event-soon: var(--event-soon);
   --color-soon: var(--soon);
   --color-skyline: var(--skyline);
@@ -97,6 +98,7 @@
 
 :root {
   --skyline: oklch(0.4 0.035 265 / 16%);
+  --day-count: oklch(0.55 0.19 250);
   --event-today: oklch(0.95 0.055 145);
   --event-soon: oklch(0.94 0.045 300);
   --soon: oklch(0.5 0.2 300);
@@ -160,6 +162,7 @@
 }
 
 [data-theme="paper"] {
+  --day-count: oklch(0.5 0.18 252);
   --background: oklch(0.975 0.006 90);
   --foreground: oklch(0.22 0.015 265);
   --card: oklch(1 0 0);
@@ -188,6 +191,7 @@
 
 .dark, [data-theme="carbon"] {
   --skyline: oklch(0.83 0.035 220 / 17%);
+  --day-count: oklch(0.8 0.14 235);
   --event-today: oklch(0.28 0.045 145);
   --event-soon: oklch(0.27 0.06 300);
   --soon: oklch(0.8 0.16 300);
@@ -232,6 +236,7 @@
 
 [data-theme="cobalt"] {
   --skyline: oklch(0.86 0.035 220 / 19%);
+  --day-count: oklch(0.83 0.13 228);
   --event-today: oklch(0.28 0.045 145);
   --event-soon: oklch(0.29 0.07 295);
   --soon: oklch(0.83 0.14 295);

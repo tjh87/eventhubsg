@@ -2538,7 +2538,7 @@ function DateRibbon({ iso, mobile, count, today }: { iso: string; mobile: boolea
       <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 text-foreground">{label[0]} · {label.slice(1).join(" ")}</span>
       <span
         title={today ? "Events happening today, including ones already running (Singapore time)" : "Events happening on this day, including ones already running (Singapore time)"}
-        className={cn("rounded-sm border px-1.5 py-0.5 text-[9px]", today ? "border-go/40 bg-go/10 text-go" : "border-border bg-card text-muted-foreground")}
+        className={cn("rounded-sm border px-1.5 py-0.5 text-[9px]", today ? "border-day-count/40 bg-day-count/10 text-day-count" : "border-border bg-card text-muted-foreground")}
       >
         {count} {today ? "today" : count === 1 ? "event" : "events"}
       </span>
