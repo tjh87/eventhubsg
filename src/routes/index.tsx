@@ -71,7 +71,7 @@ import { eventVenueCluster, VENUE_CLUSTERS } from "@/lib/analytics";
 import { ClashContext, findClashes, useClashes } from "@/lib/clashes";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceStartingSoon } from "@/lib/mice";
-import { isEventToday } from "@/lib/event-today";
+import { countEventsOnDay, isEventToday, singaporeDayKey } from "@/lib/event-today";
 import { freshBySource, freshEvents, freshSummary } from "@/lib/fresh-events";
 import { liveState, sgDay, skyPhase } from "@/lib/time-horizon";
 import { EventImage } from "@/components/EventImage";
@@ -1082,6 +1082,16 @@ function EventFeed({
   mobile?: boolean;
   attendance: AttendanceState;
 }) {
+  const now = useNow();
+  const today = singaporeDayKey(now);
+  const dayCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of events) {
+      const day = sgDay(e.start_time);
+      if (!counts.has(day)) counts.set(day, countEventsOnDay(events, day));
+    }
+    return counts;
+  }, [events]);
   if (isLoading)
     return (
       <div className={cn("space-y-2", mobile && "p-4")}>
@@ -1108,7 +1118,7 @@ function EventFeed({
     >
       {events.map((event, i) => (
         <Fragment key={event.id}>
-        {(i === 0 || sgDay(events[i - 1]!.start_time) !== sgDay(event.start_time)) && <DateRibbon iso={event.start_time} mobile={mobile === true} />}
+        {(i === 0 || sgDay(events[i - 1]!.start_time) !== sgDay(event.start_time)) && <DateRibbon iso={event.start_time} mobile={mobile === true} count={dayCounts.get(sgDay(event.start_time)) ?? 0} today={sgDay(event.start_time) === today} />}
         <EventCard
           e={event}
           active={active?.id === event.id}
@@ -2521,11 +2531,17 @@ function LiveBeacon({ e, now }: { e: EventRow; now: number }) {
   );
 }
 
-function DateRibbon({ iso, mobile }: { iso: string; mobile: boolean }) {
+function DateRibbon({ iso, mobile, count, today }: { iso: string; mobile: boolean; count: number; today: boolean }) {
   const label = new Date(iso).toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", weekday: "short", day: "2-digit", month: "short" }).replace(",", "").toUpperCase().split(" ");
   return (
     <div role="separator" className={cn("col-span-full flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.18em] text-muted-foreground", mobile ? "bg-background px-3 pb-1 pt-3" : "pt-2 first:pt-0")}>
       <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 text-foreground">{label[0]} · {label.slice(1).join(" ")}</span>
+      <span
+        title={today ? "Events happening today, including ones already running (Singapore time)" : "Events happening on this day, including ones already running (Singapore time)"}
+        className={cn("rounded-sm border px-1.5 py-0.5 text-[9px]", today ? "border-go/40 bg-go/10 text-go" : "border-border bg-card text-muted-foreground")}
+      >
+        {count} {today ? "today" : count === 1 ? "event" : "events"}
+      </span>
       <span className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
     </div>
   );

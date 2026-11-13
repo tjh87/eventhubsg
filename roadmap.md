@@ -39,3 +39,4 @@
 
 - [x] Add a Calendar view pill to the main feed filter bar (same calendar mark as the header switcher) so the feed can be flipped to the by-date calendar; verified on desktop that it toggles between "grouped by date" and "earliest first", shows its selected state, and that the phone row opens the calendar tab; 91 tests passed.
 - [x] Add venue map with district-grouped pins and category/source/date/district filters.
+- [x] Show a per-day event counter beside every date ribbon (green "N today" on the current day), counted with the live Singapore-day predicate so events already running still count; verified on desktop and phone, 101 tests passed.
