@@ -26,13 +26,13 @@ export function OrganiserHistory({ event }: Props) {
   }, [version.data, queryClient]);
   const now = useNow();
   const insight = useMemo(() => organiserHistory(event, archive.data ?? [], now), [event, archive.data, now]);
-  return <div aria-label="Organiser insights" className="mt-6 space-y-5 border-t border-border pt-4">
+  return <div aria-label="Organiser insights" className="@container mt-6 space-y-5 border-t border-border pt-4">
     <section aria-label="Host track record">
       <h3 className="mb-2 flex items-center gap-1.5 font-mono text-[10px] uppercase text-muted-foreground"><History className="size-3.5 text-primary"/>Host track record<HelpHint label="Host track record">Based on retained Singapore listings with the same published organiser name, not the organiser’s lifetime history. RSVP figures are source-reported, not verified attendance.</HelpHint></h3>
       {archive.isError ? <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">History temporarily unavailable<Button size="sm" variant="ghost" onClick={() => void archive.refetch()}>Retry</Button></div>
         : archive.isPending ? <p className="text-xs text-muted-foreground">Loading organiser history…</p>
         : !insight.hostKnown ? <p className="text-xs text-muted-foreground">Organiser not published.</p>
-        : <><div className="grid grid-cols-3 gap-2">
+        : <><div className="grid grid-cols-1 gap-2 @min-[240px]:grid-cols-3">
           <Stat label="Past events" value={String(insight.history.length)}/>
           <Stat label="Avg. RSVPs" value={insight.audience.average === null ? "—" : Math.round(insight.audience.average).toLocaleString()}/>
           <div><Stat label="Repeat rate" value={insight.repeatRate === null ? "—" : `${Math.round(insight.repeatRate)}%`}/><HelpHint label="Repeat rate">Share of this organiser’s past archived events belonging to a detected series with at least two past editions. This is event recurrence, not repeat attendees; attendee identities are not available.</HelpHint></div>
