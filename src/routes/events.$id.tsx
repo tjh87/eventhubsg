@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Countdown, useNow } from "@/components/Countdown";
 import { isActiveEvent } from "@/lib/analytics";
 import { EventImage } from "@/components/EventImage";
+import { OrganiserHistory } from "@/components/OrganiserHistory";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
@@ -77,6 +78,7 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
           </div>
         </Block>
         {e.tags?.length ? <Block title="Tags"><div className="flex flex-wrap gap-1.5">{e.tags.map((t) => <TagPill key={t} tag={t} />)}</div></Block> : null}
+        <OrganiserHistory event={e} />
       </div>
       <aside className="space-y-4 md:sticky md:top-16 md:self-start">
         <Button

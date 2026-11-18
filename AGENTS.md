@@ -34,3 +34,4 @@
 - Section marks (src/components/Marks.tsx) draw in currentColor and appear wherever a pill/header names that section — consistent branding.
 - Clashes: src/lib/clashes.ts over saved events via ClashContext; date-only never clash, missing ends assume 2h — no invented conflicts.
 - Share CalendarDensityDots across calendars for consistent colours; confine Skyline to headers.
+- Organiser insights share the canonical paginated analytics archive and conservative host/venue/title series matching; RSVP averages and event-recurrence rates never imply verified turnout or repeat attendees, and history links use official sources rather than expired detail routes.

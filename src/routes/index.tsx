@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -77,6 +77,7 @@ import { liveState, sgDay, skyPhase } from "@/lib/time-horizon";
 import { EventImage } from "@/components/EventImage";
 import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 import { SingaporeSkyline } from "@/components/SingaporeSkyline";
+import { OrganiserHistory } from "@/components/OrganiserHistory";
 
 type AttendanceState = ReturnType<typeof useAttendance>;
 
@@ -1932,6 +1933,7 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
           <Metric label="Going" value={e.primary_source === "mice" ? "—" : e.rsvp_count.toString()} />
         </div>
       </Section>
+      <OrganiserHistory event={e} />
       <Section title="Venue">
         <div className="flex items-start gap-2 text-[13px]">
           <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -2176,6 +2178,7 @@ function LastScraped() {
 }
 
 function Telemetry() {
+  const hydrated = useHydrated();
   const fetchStatus = useServerFn(getScrapeStatus);
   const { data: rows = [] } = useQuery({
     queryKey: ["scrape-status"],
@@ -2197,8 +2200,9 @@ function Telemetry() {
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground">
         <Activity className="size-3" /> Scrape status
         <span className="ml-auto">
-          refreshed {ago(last)}
+          {hydrated ? `refreshed ${ago(last)}` : "Scrape status…"}
           {(() => {
+            if (!hydrated) return "";
             const next = nextRefreshMs(now);
             return next !== null ? ` · next in ${fmtIn(next)}` : "";
           })()}

@@ -1,4 +1,5 @@
 - [x] Tighten ticket inventory extraction to source-published figures only.
+- [x] Add organiser archive history, reported RSVP averages, recurring-event rate and conservative series with past editions; verified real five-event history on desktop, phone and standalone details; 107 tests passed.
 - [x] Add physical venue cluster mappings, Venues/Clusters toggle and district drilldowns; test and verify.
 - [x] Normalize venue labels, add announced/private-TBA coverage and drilldown, and verify physical-only percentage baselines and raw-address hints.
 - [x] Separate analytics event formats, exclude online-only/generic Singapore venues, and verify physical venue drilldowns.
