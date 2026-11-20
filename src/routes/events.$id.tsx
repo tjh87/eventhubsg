@@ -1,12 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, BookmarkCheck, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { ApprovalPill, CategoryPill, SourceStamp, TagPill, TicketAvailability, TimeRange } from "@/components/EventBits";
-import { useAttendance } from "@/hooks/use-attendance";
 import { Button } from "@/components/ui/button";
-import { Countdown, useNow } from "@/components/Countdown";
+import { useNow } from "@/components/Countdown";
 import { isActiveEvent } from "@/lib/analytics";
 import { EventImage } from "@/components/EventImage";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
@@ -39,7 +38,6 @@ const sg = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocal
 function EventPage() {
   const { id } = Route.useParams();
   const { data: e, isLoading, error } = useQuery({ ...eventQuery(id), refetchInterval: 3 * 60_000, refetchOnWindowFocus: true });
-  const attendance = useAttendance();
   const now = useNow();
 
   return <div className="touch-workspace h-dvh overflow-y-auto bg-background text-foreground">
@@ -49,13 +47,12 @@ function EventPage() {
     {isLoading ? <p className="p-6 font-mono text-xs text-muted-foreground">Loading…</p>
       : error || !e ? <div className="p-6"><p className="font-semibold">Event not found</p><Link to="/" className="mt-2 inline-block font-mono text-xs text-primary">Back to listings</Link></div>
       : !isActiveEvent(e, now) ? <div className="p-6"><p className="font-semibold">This event has ended</p><Button asChild variant="link" className="mt-2 p-0"><Link to="/">Upcoming events</Link></Button><Button asChild variant="link"><Link to="/analytics">Analytics</Link></Button></div>
-      : <Detail e={e} attendance={attendance} />}
+      : <Detail e={e} />}
   </div>;
 }
 
-function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof useAttendance> }) {
+function Detail({ e }: { e: EventRow }) {
   const mapQ = encodeURIComponent([e.venue_name, e.address, "Singapore"].filter(Boolean).join(", "));
-  const now = useNow();
   const date = sg(e.start_time, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return <main className="mx-auto max-w-5xl px-4 pb-16 pt-5 md:px-6">
     {e.image_url && <EventImage src={e.image_url} alt={e.title} loading="eager" className="mb-5 aspect-[16/7] w-full rounded border border-border" />}
@@ -81,25 +78,9 @@ function Detail({ e, attendance }: { e: EventRow; attendance: ReturnType<typeof 
         <OrganiserHistory event={e} />
       </div>
       <aside className="space-y-4 md:sticky md:top-16 md:self-start">
-        <Button
-          variant={attendance.confirmedIds.has(e.id) ? "default" : "outline"}
-          onClick={() => attendance.toggle(e.id)}
-          className="h-11 w-full"
-        >
-          <BookmarkCheck className="size-4" />
-          {attendance.confirmedIds.has(e.id) ? "Confirmed — I’m attending" : "Mark as attending"}
-        </Button>
         <a href={e.source_url} target="_blank" rel="noreferrer" className="flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded bg-primary px-2 py-2 text-center text-sm font-semibold text-primary-foreground hover:opacity-90">RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4 shrink-0" /></a>
         <a href={e.source_url} target="_blank" rel="noreferrer" className="flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded border border-primary/40 px-2 py-2 text-center text-sm font-semibold text-primary hover:bg-primary/10"><Ticket className="size-4 shrink-0" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</a>
         <TicketAvailability e={e} />
-        {attendance.isLumaRegistered(e) && (
-          <p className="rounded bg-accent px-2 py-1.5 text-center font-mono text-[11px] font-semibold uppercase text-accent-foreground">
-            You're registered for this on Luma
-          </p>
-        )}
-        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e)) && (
-          <Countdown start={e.start_time} now={now} className="w-full justify-center py-2 text-[11px]" />
-        )}
         <div className="space-y-3 rounded border border-border bg-card p-4 text-sm">
           <Row icon={<CalendarDays className="size-4" />}>{date}</Row>
           <Row icon={<Clock className="size-4" />}><TimeRange start={e.start_time} end={e.end_time} /> <span className="text-muted-foreground">SGT</span></Row>

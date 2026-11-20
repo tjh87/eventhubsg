@@ -16,8 +16,6 @@
 - [x] Apply all-source archive coverage and truthful shared counting rules to every analytics panel, KPI and drilldown; test and verify.
 - [x] Fix desktop event detail scrolling and verify mouse-wheel scrolling in both directions.
 - [x] Add a separate Singapore MICE section, import the supplied venue/directory pages daily alongside existing schedules, and test Firecrawl ingestion.
-- [ ] Link the workspace Google Calendar app-user client (blocked: connection setup was skipped).
-- [ ] Sign in, mark one Singapore event attended, and verify it in both the app and Google Calendar (blocked: no signed-up app user; Calendar connection setup declined).
 - [x] Reschedule MICE imports to Saturdays 07:00-07:15 SGT, add per-panel date ranges and month/week panels to analytics, show overall MICE status in the main telemetry, highlight MICE events starting within a week, and default the main feed to AI/Tech/Finance with Show all.
 
 - [x] Re-link Firecrawl after the workspace move: gateway connection linked, and both the user's own key and the managed connection scrape successfully.
@@ -41,3 +39,5 @@
 - [x] Add a Calendar view pill to the main feed filter bar (same calendar mark as the header switcher) so the feed can be flipped to the by-date calendar; verified on desktop that it toggles between "grouped by date" and "earliest first", shows its selected state, and that the phone row opens the calendar tab; 91 tests passed.
 - [x] Add venue map with district-grouped pins and category/source/date/district filters.
 - [x] Show a per-day event counter beside every date ribbon (green "N today" on the current day), counted with the live Singapore-day predicate so events already running still count; verified on desktop and phone, 101 tests passed.
+
+- [x] Remove attendance, private registration tracking, saved-event clashes and personal calendar controls; verified real event details and official links on desktop/phone, empty retired personal calendar and working public feed; 23 tests passed.

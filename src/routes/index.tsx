@@ -26,11 +26,8 @@ import {
   Bell,
   BellRing,
   Ticket,
-  BookmarkCheck,
-  LogIn,
   ChevronDown,
   Sparkles,
-  TriangleAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -62,13 +59,9 @@ import {
 } from "@/components/EventBits";
 import { Countdown, useNow } from "@/components/Countdown";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
-import { useEventReminders } from "@/hooks/use-event-reminders";
-import { useAttendance } from "@/hooks/use-attendance";
-import { getMyCalendarToken } from "@/lib/attendance.functions";
 import { Button } from "@/components/ui/button";
 import { AnalyticsMark, ArchetypesMark, ClusterMark, MiceMark } from "@/components/Marks";
 import { eventVenueCluster, VENUE_CLUSTERS } from "@/lib/analytics";
-import { ClashContext, findClashes, useClashes } from "@/lib/clashes";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceStartingSoon } from "@/lib/mice";
 import { countEventsOnDay, isEventToday, singaporeDayKey } from "@/lib/event-today";
@@ -79,7 +72,6 @@ import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 import { SingaporeSkyline } from "@/components/SingaporeSkyline";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
 
-type AttendanceState = ReturnType<typeof useAttendance>;
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -139,20 +131,6 @@ function Workspace() {
   const isMobile = useIsMobile();
   const [freshOnly, setFreshOnly] = useState(false);
   const alerts = useNewEventAlerts(events, () => openFresh());
-  const attendance = useAttendance();
-  useEventReminders(
-    events,
-    (e) => attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e),
-    (id) => {
-      setActiveId(id);
-      if (isMobile) setMobileView("detail");
-    },
-  );
-  const clashes = useMemo(
-    () => findClashes(events.filter((e) => attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e))),
-    [events, attendance],
-  );
-  const [confirmedOnly, setConfirmedOnly] = useState(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("highsignal-theme") as Theme | null;
@@ -195,7 +173,7 @@ function Workspace() {
         label: "Source",
         children: (["luma", "eventbrite", "meetup", "mice"] as const).map((s) => ({
           id: `src:${s}`,
-          label: s === "luma" ? "Luma (member)" : SOURCE_LABEL[s],
+          label: s === "luma" ? "Luma" : SOURCE_LABEL[s],
           count: count((e) => feedHasSource(e, s)),
           dot: SRC_DOT[s],
         })),
@@ -214,7 +192,6 @@ function Workspace() {
     const rows = events.filter(
       (e) =>
         isActiveFeedEvent(e, workspaceNow) &&
-        (!confirmedOnly || attendance.confirmedIds.has(e.id)) &&
         (!cats.length || cats.includes(e.category)) &&
         (!cities.length || cities.includes(e.city)) &&
         matchesWhen(e, when) &&
@@ -227,7 +204,7 @@ function Workspace() {
             .includes(q)),
     );
     return rows.sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
-  }, [events, selected, query, when, confirmedOnly, attendance.confirmedIds, workspaceNow]);
+  }, [events, selected, query, when, workspaceNow]);
 
   const freshCount = useMemo(() => freshEvents(events, Infinity).length, [events]);
   function openFresh() {
@@ -236,7 +213,6 @@ function Workspace() {
     setSelected(new Set());
     setQuery("");
     setWhen(EMPTY_WHEN);
-    setConfirmedOnly(false);
     setView("list");
     setMobileView("feed");
   }
@@ -245,13 +221,6 @@ function Workspace() {
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("cat:"))));
   const clearSources = () =>
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("src:"))));
-  const setConfirmedFilter = (value: boolean) => {
-    if (value && !attendance.signedIn) {
-      void attendance.signIn();
-      return;
-    }
-    setConfirmedOnly(value);
-  };
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -295,7 +264,6 @@ function Workspace() {
 
   if (isMobile) {
     return (
-      <ClashContext.Provider value={clashes}>
       <div className="touch-workspace relative isolate flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <SkyTone />
         <MobileHeader
@@ -305,7 +273,6 @@ function Workspace() {
           theme={theme}
           setTheme={setTheme}
           alerts={alerts}
-          attendance={attendance}
           freshCount={freshCount}
           freshActive={freshOnly}
           onFresh={openFresh}
@@ -321,8 +288,6 @@ function Workspace() {
                   onOpen={() => setMobileView("filters")}
                   onClearCats={clearCats}
                   onClearSources={clearSources}
-                  confirmedOnly={confirmedOnly}
-                  onConfirmedOnly={setConfirmedFilter}
                   calendarActive={false}
                   onCalendar={() => setMobileView("calendar")}
                 />
@@ -337,8 +302,7 @@ function Workspace() {
                     onSelect={pickEvent}
                     onExit={() => setFreshOnly(false)}
                     mobile
-                    attendance={attendance}
-                  />
+                            />
                 ) : (
                   <>
                     {freshCount > 0 && (
@@ -352,8 +316,7 @@ function Workspace() {
                       isLoading={isLoading}
                       view="list"
                       onSelect={pickEvent}
-                      attendance={attendance}
-                      mobile
+                                  mobile
                     />
                   </>
                 )}
@@ -393,9 +356,7 @@ function Workspace() {
                   onSelectDate={setSelectedDate}
                   onSelectEvent={pickEvent}
                   mobile
-                  attendance={attendance}
-                />
-                <PersonalCalendar attendance={attendance} standalone />
+                        />
                 <SyncDrawer selected={selected} standalone />
               </MobilePanel>
             )}
@@ -420,7 +381,7 @@ function Workspace() {
                     Event brief
                   </span>
                 </div>
-                <Inspector e={active} mobile attendance={attendance} />
+                <Inspector e={active} mobile />
               </div>
             )}
           </AnimatePresence>
@@ -431,12 +392,10 @@ function Workspace() {
           filterCount={selected.size + (hasWhenFilter(when) ? 1 : 0)}
         />
       </div>
-      </ClashContext.Provider>
     );
   }
 
   return (
-    <ClashContext.Provider value={clashes}>
     <div className="relative isolate flex h-screen flex-col bg-background text-foreground">
       <SkyTone />
       {miceError && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">MICE events temporarily unavailable.</p>}
@@ -476,7 +435,6 @@ function Workspace() {
           </div>
           <FreshButton count={freshCount} active={freshOnly} onClick={openFresh} />
           <AlertBell alerts={alerts} />
-          <AccountControl attendance={attendance} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
         </div>
       </header>
@@ -498,7 +456,6 @@ function Workspace() {
                 total={events.length}
               />
               <SyncDrawer selected={selected} />
-              <PersonalCalendar attendance={attendance} />
               <Shortcuts />
             </Panel>
             <Handle />
@@ -509,8 +466,6 @@ function Workspace() {
                 onClearCats={clearCats}
                 onClearSources={clearSources}
                 desktop
-                confirmedOnly={confirmedOnly}
-                onConfirmedOnly={setConfirmedFilter}
                 calendarActive={view === "calendar"}
                 onCalendar={() => setView(view === "calendar" ? "list" : "calendar")}
               />
@@ -530,16 +485,14 @@ function Workspace() {
                     selectedDate={selectedDate}
                     onSelectDate={setSelectedDate}
                     onSelectEvent={pickEvent}
-                    attendance={attendance}
-                  />
+                            />
                 ) : freshOnly ? (
                   <FreshFeed
                     events={filtered}
                     active={active}
                     onSelect={pickEvent}
                     onExit={() => setFreshOnly(false)}
-                    attendance={attendance}
-                  />
+                            />
                 ) : (
                   <>
                     {freshCount > 0 && (
@@ -553,8 +506,7 @@ function Workspace() {
                       isLoading={isLoading}
                       view={view}
                       onSelect={pickEvent}
-                      attendance={attendance}
-                    />
+                                />
                   </>
                 )}
               </div>
@@ -563,7 +515,7 @@ function Workspace() {
             <Panel defaultSize={32} minSize={24} className="min-h-0 bg-background">
               <div className="h-full min-h-0 overflow-y-auto overscroll-contain" role="region" aria-label="Event details">
               <AnimatePresence mode="wait">
-                {active ? <Inspector key={active.id} e={active} attendance={attendance} /> : null}
+                {active ? <Inspector key={active.id} e={active} /> : null}
               </AnimatePresence>
               </div>
             </Panel>
@@ -574,7 +526,6 @@ function Workspace() {
         </div>
       </div>
     </div>
-    </ClashContext.Provider>
   );
 }
 
@@ -637,29 +588,6 @@ function AlertBell({ alerts }: { alerts: { enabled: boolean; toggle: () => void 
   );
 }
 
-function AccountControl({ attendance, compact }: { attendance: AttendanceState; compact?: boolean }) {
-  if (!attendance.authReady) return <span className="size-8" />;
-  if (!attendance.signedIn) {
-    return compact ? (
-      <IconBtn label="Sign in with Google" onClick={() => void attendance.signIn()}>
-        <LogIn className="size-4" />
-      </IconBtn>
-    ) : (
-      <Button variant="outline" size="sm" tooltip="Sign in with Google to save your confirmed events." onClick={() => void attendance.signIn()}>
-        <LogIn className="size-3.5" /> Sign in
-      </Button>
-    );
-  }
-  return (
-    <span
-      title="Signed in — confirmations sync across devices"
-      className="inline-flex h-8 items-center gap-1.5 rounded border border-primary/40 bg-primary/10 px-2 font-mono text-[10px] text-primary"
-    >
-      <BookmarkCheck className="size-3.5" /> {compact ? attendance.confirmedIds.size : `${attendance.confirmedIds.size} confirmed`}
-    </span>
-  );
-}
-
 function MobileHeader({
   query,
   setQuery,
@@ -667,7 +595,6 @@ function MobileHeader({
   theme,
   setTheme,
   alerts,
-  attendance,
   freshCount,
   freshActive,
   onFresh,
@@ -678,7 +605,6 @@ function MobileHeader({
   theme: Theme;
   setTheme: (theme: Theme) => void;
   alerts: { enabled: boolean; toggle: () => void };
-  attendance: AttendanceState;
   freshCount: number;
   freshActive: boolean;
   onFresh: () => void;
@@ -704,7 +630,6 @@ function MobileHeader({
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
-          <AccountControl attendance={attendance} compact />
           <ThemeMenu theme={theme} setTheme={setTheme} />
         </div>
       </div>
@@ -752,33 +677,6 @@ function SearchField({
 }
 
 const FEATURED_ORGS = ["OpenAI", "Anthropic", "Google", "NVIDIA", "Microsoft", "AWS", "Meta", "ByteDance", "Grab", "Shopee", "Temasek", "GIC", "DBS", "OCBC", "MAS", "GovTech", "A*STAR", "NUS", "NTU", "SMU", "AI Singapore", "Antler", "Y Combinator"];
-
-function ClashBadge({ id }: { id: string }) {
-  const c = useClashes(id);
-  if (!c.length) return null;
-  return (
-    <span title={`Overlaps with ${c.map((x) => x.title).join(", ")}`} className="inline-flex items-center gap-1 rounded-sm border border-warn/40 bg-warn/10 px-1.5 py-px font-mono text-[9px] font-semibold uppercase text-warn">
-      <TriangleAlert className="size-3" /> Clash{c.length > 1 ? ` ×${c.length}` : ""}
-    </span>
-  );
-}
-
-function ClashCompare({ e }: { e: EventRow }) {
-  const c = useClashes(e.id);
-  if (!c.length) return null;
-  const row = (x: { title: string; start_time: string; end_time: string | null }, mine?: boolean) => (
-    <div className={cn("min-w-0 rounded border p-2", mine ? "border-warn/50" : "border-border")}>
-      <div className="truncate text-xs font-medium">{x.title}</div>
-      <div className="font-mono text-[10px] text-muted-foreground"><TimeRange start={x.start_time} end={x.end_time} /></div>
-    </div>
-  );
-  return (
-    <div className="mt-3 rounded border border-warn/40 bg-warn/5 p-2">
-      <div className="mb-1.5 flex items-center gap-1 font-mono text-[10px] font-semibold uppercase text-warn"><TriangleAlert className="size-3" /> Schedule clash · Singapore time{!e.end_time && " (end assumed +2h)"}</div>
-      {c.map((x) => <div key={x.id} className="mb-1 grid grid-cols-2 gap-1.5 last:mb-0">{row(e, true)}{row(x)}</div>)}
-    </div>
-  );
-}
 
 function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme) => void }) {
   const [open, setOpen] = useState(false);
@@ -842,8 +740,6 @@ function QuickFilters({
   onClearCats,
   onClearSources,
   desktop,
-  confirmedOnly,
-  onConfirmedOnly,
   calendarActive,
   onCalendar,
 }: {
@@ -853,8 +749,6 @@ function QuickFilters({
   onClearCats: () => void;
   onClearSources: () => void;
   desktop?: boolean;
-  confirmedOnly: boolean;
-  onConfirmedOnly: (value: boolean) => void;
   calendarActive: boolean;
   onCalendar: () => void;
 }) {
@@ -1073,7 +967,6 @@ function EventFeed({
   view,
   onSelect,
   mobile,
-  attendance,
 }: {
   events: EventRow[];
   active: EventRow | null;
@@ -1081,7 +974,6 @@ function EventFeed({
   view: "list" | "grid";
   onSelect: (id: string) => void;
   mobile?: boolean;
-  attendance: AttendanceState;
 }) {
   const now = useNow();
   const today = singaporeDayKey(now);
@@ -1125,9 +1017,6 @@ function EventFeed({
           active={active?.id === event.id}
           onClick={() => onSelect(event.id)}
           mobile={mobile === true}
-          confirmed={attendance.confirmedIds.has(event.id)}
-          lumaRegistered={attendance.isLumaRegistered(event)}
-          onConfirm={() => attendance.toggle(event.id)}
         />
         </Fragment>
       ))}
@@ -1142,14 +1031,12 @@ function FreshFeed({
   onSelect,
   onExit,
   mobile,
-  attendance,
 }: {
   events: EventRow[];
   active: EventRow | null;
   onSelect: (id: string) => void;
   onExit: () => void;
   mobile?: boolean;
-  attendance: AttendanceState;
 }) {
   const fresh = freshEvents(events, Infinity);
   const bySource = freshBySource(fresh);
@@ -1195,9 +1082,6 @@ function FreshFeed({
             active={active?.id === e.id}
             onClick={() => onSelect(e.id)}
             mobile={mobile === true}
-            confirmed={attendance.confirmedIds.has(e.id)}
-            lumaRegistered={attendance.isLumaRegistered(e)}
-            onConfirm={() => attendance.toggle(e.id)}
             fresh={kind}
           />
         ))}
@@ -1400,14 +1284,12 @@ function DateCalendar({
   onSelectDate,
   onSelectEvent,
   mobile,
-  attendance,
 }: {
   events: EventRow[];
   selectedDate: string | null;
   onSelectDate: (date: string) => void;
   onSelectEvent: (id: string) => void;
   mobile?: boolean;
-  attendance: AttendanceState;
 }) {
   const [upcomingOnly, setUpcomingOnly] = useState(true);
   const today = sgToday();
@@ -1536,10 +1418,7 @@ function DateCalendar({
             active={false}
             onClick={() => onSelectEvent(event.id)}
             mobile={mobile === true}
-            confirmed={attendance.confirmedIds.has(event.id)}
-            lumaRegistered={attendance.isLumaRegistered(event)}
-            onConfirm={() => attendance.toggle(event.id)}
-          />
+                />
         ))}
       </div>
     </section>
@@ -1582,18 +1461,12 @@ function EventCard({
   active,
   onClick,
   mobile,
-  confirmed,
-  lumaRegistered = false,
-  onConfirm,
   fresh,
 }: {
   e: EventRow;
   active: boolean;
   onClick: () => void;
   mobile?: boolean;
-  confirmed: boolean;
-  lumaRegistered?: boolean;
-  onConfirm: () => void;
   fresh?: "new" | "updated";
 }) {
   const d = fmtDate(e.start_time);
@@ -1662,19 +1535,8 @@ function EventCard({
               </span>
             )}
             {e.is_approval_required && <ApprovalPill />}
-            {confirmed && (
-              <span className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-primary">
-                <BookmarkCheck className="size-3" /> Confirmed
-              </span>
-            )}
-            {lumaRegistered && (
-              <span title="You're registered for this on Luma" className="inline-flex items-center rounded-sm bg-accent px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-accent-foreground">
-                Registered on Luma
-              </span>
-            )}
-            <ClashBadge id={e.id} />
             <LiveBeacon e={e} now={now} />
-            {(confirmed || lumaRegistered || e.is_mice) && (
+            {e.is_mice && (
               <Countdown start={e.start_time} now={now} />
             )}
           </div>
@@ -1704,15 +1566,6 @@ function EventCard({
         ) : null}
         <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
           <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
-            {e.primary_source !== "mice" && <Button
-              size="sm"
-              variant={confirmed ? "default" : "outline"}
-              onClick={(event) => { event.stopPropagation(); onConfirm(); }}
-              className="h-6 px-2 font-mono text-[10px]"
-              aria-pressed={confirmed}
-            >
-              <BookmarkCheck className="size-3" /> {confirmed ? "Going" : "Confirm"}
-            </Button>}
             <TicketAvailability e={e} compact />
             {e.primary_source !== "mice" && <RsvpSignal n={e.rsvp_count} />}
             {Object.keys(e.additional_links ?? {}).length > 0 && (
@@ -1832,7 +1685,7 @@ function EventThumbnail({ e }: { e: EventRow }) {
   );
 }
 
-function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; attendance: AttendanceState }) {
+function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
   const d = fmtDate(e.start_time);
   const now = useNow();
   const end = e.end_time ? fmtDate(e.end_time).time : null;
@@ -1862,21 +1715,12 @@ function Inspector({ e, mobile, attendance }: { e: EventRow; mobile?: boolean; a
       </p>
       <div className="mt-3">
         <TicketAvailability e={e} />
-        <ClashCompare e={e} />
-        {(attendance.confirmedIds.has(e.id) || attendance.isLumaRegistered(e) || e.is_mice) && (
+        {e.is_mice && (
           <div className="mt-2">
             <Countdown start={e.start_time} now={now} className="text-[11px]" />
           </div>
         )}
       </div>
-      {e.primary_source !== "mice" && <Button
-        variant={attendance.confirmedIds.has(e.id) ? "default" : "outline"}
-        onClick={() => attendance.toggle(e.id)}
-        className="mt-4 w-full"
-      >
-        <BookmarkCheck className="size-4" />
-        {attendance.confirmedIds.has(e.id) ? "Confirmed — I’m attending" : "Mark as attending"}
-      </Button>}
       <a
         href={e.source_url}
         target="_blank"
@@ -2034,62 +1878,6 @@ function SyncDrawer({ selected, standalone }: { selected: Set<string>; standalon
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </Button>
       </div>
-    </div>
-  );
-}
-
-function PersonalCalendar({ attendance, standalone }: { attendance: AttendanceState; standalone?: boolean }) {
-  const getToken = useServerFn(getMyCalendarToken);
-  const [url, setUrl] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const reveal = async () => {
-    if (!attendance.signedIn) {
-      await attendance.signIn();
-      return;
-    }
-    setLoading(true);
-    try {
-      const token = await getToken();
-      setUrl(`${window.location.origin}/api/public/calendar/confirmed.ics?token=${token}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-  return (
-    <div className={cn("rounded border border-primary/30 bg-primary/5 p-4", !standalone && "mt-3")}>
-      <div className="mb-2 flex items-center gap-2 text-[13px] font-medium">
-        <BookmarkCheck className="size-4 text-primary" /> My confirmed events
-      </div>
-      <p className="mb-3 text-[12px] leading-relaxed text-muted-foreground">
-        Only events you mark as attending appear in this private calendar.
-      </p>
-      {url ? (
-        <>
-          <div className="mb-2 overflow-hidden text-ellipsis whitespace-nowrap rounded bg-secondary px-2 py-2 font-mono text-[10px] text-muted-foreground">
-            {url}
-          </div>
-          <div className="flex gap-2">
-            <Button asChild className="flex-1"><a href={url.replace(/^https?:/, "webcal:")}>Subscribe</a></Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Copy private calendar link"
-              onClick={() => {
-                void navigator.clipboard.writeText(url);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              }}
-            >
-              {copied ? <Check /> : <Copy />}
-            </Button>
-          </div>
-        </>
-      ) : (
-        <Button variant="outline" className="w-full" disabled={loading} onClick={() => void reveal()}>
-          {attendance.signedIn ? (loading ? "Preparing…" : "Get private calendar link") : "Sign in with Google"}
-        </Button>
-      )}
     </div>
   );
 }
