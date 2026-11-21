@@ -40,7 +40,6 @@ import { combineWorkspaceEvents, feedHasSource, feedMatchesWhen, isActiveFeedEve
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
 import {
   ApprovalPill,
-  CategoryPill,
   RsvpSignal,
   SourceStamp,
   SRC_DOT,
@@ -51,7 +50,6 @@ import {
   CAT_EDGE,
   CAT_GLOW,
   CAT_GLOW_ACTIVE,
-  CAT_GLASS,
   MICE_GLOW,
   MICE_GLOW_ACTIVE,
   TicketAvailability,
@@ -1523,7 +1521,6 @@ function EventCard({
                 <span className="font-normal text-muted-foreground">+{Object.keys(e.additional_links).length}</span>
               )}
             </span>
-            <CategoryPill c={e.category} />
             {fresh && (
               <span
                 className={cn(
@@ -1673,14 +1670,6 @@ function EventThumbnail({ e }: { e: EventRow }) {
       {e.image_url && (
         <EventImage src={e.image_url} className="relative h-full w-full" />
       )}
-      <span
-        className={cn(
-          "absolute bottom-1 left-1 rounded-full border bg-background/55 px-1.5 py-px font-mono text-[8px] font-semibold uppercase tracking-wider backdrop-blur-md",
-          CAT_GLASS[e.category],
-        )}
-      >
-        {e.category}
-      </span>
     </div>
   );
 }
@@ -1702,10 +1691,11 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
       {e.image_url && (
         <EventImage src={e.image_url} loading="eager" className="mb-4 aspect-[16/7] w-full rounded" />
       )}
-      <div className="mb-3 flex flex-wrap gap-1.5">
-        <CategoryPill c={e.category} />
-        {e.is_approval_required && <ApprovalPill />}
-      </div>
+      {e.is_approval_required && (
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          <ApprovalPill />
+        </div>
+      )}
       <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>
         {e.title}
       </h2>

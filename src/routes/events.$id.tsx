@@ -3,7 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
-import { ApprovalPill, CategoryPill, SourceStamp, TagPill, TicketAvailability, TimeRange } from "@/components/EventBits";
+import { ApprovalPill, SourceStamp, TagPill, TicketAvailability, TimeRange } from "@/components/EventBits";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/components/Countdown";
 import { isActiveEvent } from "@/lib/analytics";
@@ -58,7 +58,7 @@ function Detail({ e }: { e: EventRow }) {
     {e.image_url && <EventImage src={e.image_url} alt={e.title} loading="eager" className="mb-5 aspect-[16/7] w-full rounded border border-border" />}
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0">
-        <div className="mb-3 flex flex-wrap gap-1.5"><CategoryPill c={e.category} />{e.is_approval_required && <ApprovalPill />}</div>
+        {e.is_approval_required && <div className="mb-3 flex flex-wrap gap-1.5"><ApprovalPill /></div>}
         <h1 className="text-2xl font-semibold leading-tight md:text-3xl">{e.title}</h1>
         {e.summary && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{e.summary}</p>}
         <Block title="Why go">
