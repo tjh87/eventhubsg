@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { createPortal } from "react-dom";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { motion, AnimatePresence } from "motion/react";
@@ -28,6 +28,8 @@ import {
   Ticket,
   ChevronDown,
   Sparkles,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -126,6 +128,8 @@ function Workspace() {
   const [theme, setTheme] = useState<Theme>("paper");
   const [mobileView, setMobileView] = useState<MobileView>("feed");
   const searchRef = useRef<HTMLInputElement>(null);
+  const filtersPanelRef = useRef<ComponentRef<typeof Panel>>(null);
+  const [filtersCollapsed, setFiltersCollapsed] = useState(false);
   const isMobile = useIsMobile();
   const [freshOnly, setFreshOnly] = useState(false);
   const alerts = useNewEventAlerts(events, () => openFresh());
@@ -440,21 +444,53 @@ function Workspace() {
         <div className="min-h-0 flex-1">
           <PanelGroup direction="horizontal" autoSaveId="hs-main">
             <Panel
+              ref={filtersPanelRef}
               defaultSize={20}
               minSize={16}
               maxSize={28}
-              className="overflow-y-auto border-r border-border bg-sidebar p-4"
+              collapsible
+              collapsedSize={4}
+              onCollapse={() => setFiltersCollapsed(true)}
+              onExpand={() => setFiltersCollapsed(false)}
+              className={cn(
+                "border-r border-border bg-sidebar",
+                !filtersCollapsed && "overflow-y-auto p-4",
+              )}
             >
-              <WhenFilterPanel value={when} onChange={setWhen} />
-              <BranchedMenu
-                branches={branches}
-                selected={selected}
-                onToggle={toggle}
-                onClear={() => setSelected(new Set())}
-                total={events.length}
-              />
-              <SyncDrawer selected={selected} />
-              <Shortcuts />
+              {filtersCollapsed ? (
+                <div className="flex h-full flex-col items-center gap-3 py-3">
+                  <IconBtn label="Show filters" onClick={() => filtersPanelRef.current?.expand()}>
+                    <PanelLeftOpen className="size-4" />
+                  </IconBtn>
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground [writing-mode:vertical-rl]">
+                    Filters
+                  </span>
+                  {selected.size + (hasWhenFilter(when) ? 1 : 0) > 0 && (
+                    <span className="grid size-5 place-items-center rounded-full bg-primary font-mono text-[10px] font-semibold text-primary-foreground">
+                      {selected.size + (hasWhenFilter(when) ? 1 : 0)}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="-mt-1 mb-1 flex items-center justify-between">
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Filters</span>
+                    <IconBtn label="Minimise filters" onClick={() => filtersPanelRef.current?.collapse()}>
+                      <PanelLeftClose className="size-4" />
+                    </IconBtn>
+                  </div>
+                  <WhenFilterPanel value={when} onChange={setWhen} />
+                  <BranchedMenu
+                    branches={branches}
+                    selected={selected}
+                    onToggle={toggle}
+                    onClear={() => setSelected(new Set())}
+                    total={events.length}
+                  />
+                  <SyncDrawer selected={selected} />
+                  <Shortcuts />
+                </>
+              )}
             </Panel>
             <Handle />
             <Panel defaultSize={48} minSize={30} className="flex flex-col bg-gridlines">
