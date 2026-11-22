@@ -130,6 +130,7 @@ function Workspace() {
   const searchRef = useRef<HTMLInputElement>(null);
   const filtersPanelRef = useRef<ComponentRef<typeof Panel>>(null);
   const [filtersCollapsed, setFiltersCollapsed] = useState(false);
+  const [filtersBarHidden, setFiltersBarHidden] = useState(false);
   const isMobile = useIsMobile();
   const [freshOnly, setFreshOnly] = useState(false);
   const alerts = useNewEventAlerts(events, () => openFresh());
@@ -451,32 +452,58 @@ function Workspace() {
               collapsible
               collapsedSize={4}
               onCollapse={() => setFiltersCollapsed(true)}
-              onExpand={() => setFiltersCollapsed(false)}
+              onExpand={() => {
+                setFiltersCollapsed(false);
+                setFiltersBarHidden(false);
+              }}
               className={cn(
                 "border-r border-border bg-sidebar",
                 !filtersCollapsed && "overflow-y-auto p-4",
               )}
             >
               {filtersCollapsed ? (
-                <div className="flex h-full items-stretch justify-center px-1 py-2">
-                  <button
-                    type="button"
-                    aria-label="Show filters"
-                    title="Show filters"
-                    onClick={() => filtersPanelRef.current?.expand()}
-                    className="group flex h-full w-7 min-h-0 cursor-pointer flex-col items-center justify-center gap-3 rounded-md border border-border bg-secondary/70 text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <PanelLeftOpen className="size-4 shrink-0" />
-                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground [writing-mode:vertical-rl] group-hover:text-foreground">
-                      Filters
-                    </span>
-                    {selected.size + (hasWhenFilter(when) ? 1 : 0) > 0 && (
-                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary font-mono text-[10px] font-semibold text-primary-foreground">
-                        {selected.size + (hasWhenFilter(when) ? 1 : 0)}
+                filtersBarHidden ? (
+                  <div className="flex h-full items-center justify-center">
+                    <button
+                      type="button"
+                      aria-label="Show filters bar"
+                      title="Show filters bar"
+                      onClick={() => setFiltersBarHidden(false)}
+                      className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border border-border bg-secondary/70 text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <PanelLeftOpen className="size-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="relative h-full w-full">
+                    <button
+                      type="button"
+                      aria-label="Hide filters bar"
+                      title="Hide filters bar"
+                      onClick={() => setFiltersBarHidden(true)}
+                      className="group absolute inset-x-1 inset-y-2 flex cursor-pointer flex-col items-center justify-center gap-3 rounded-md border border-border bg-secondary/70 text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground [writing-mode:vertical-rl] group-hover:text-foreground">
+                        Filters
                       </span>
-                    )}
-                  </button>
-                </div>
+                      {selected.size + (hasWhenFilter(when) ? 1 : 0) > 0 && (
+                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary font-mono text-[10px] font-semibold text-primary-foreground">
+                          {selected.size + (hasWhenFilter(when) ? 1 : 0)}
+                        </span>
+                      )}
+                      <PanelLeftClose className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Show filters"
+                      title="Show filters"
+                      onClick={() => filtersPanelRef.current?.expand()}
+                      className="absolute inset-x-0 top-3 mx-auto grid size-7 cursor-pointer place-items-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <PanelLeftOpen className="size-4" />
+                    </button>
+                  </div>
+                )
               ) : (
                 <>
                   <div className="-mt-1 mb-1 flex items-center justify-between">
