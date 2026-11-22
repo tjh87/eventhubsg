@@ -458,18 +458,24 @@ function Workspace() {
               )}
             >
               {filtersCollapsed ? (
-                <div className="flex h-full flex-col items-center gap-3 py-3">
-                  <IconBtn label="Show filters" onClick={() => filtersPanelRef.current?.expand()}>
-                    <PanelLeftOpen className="size-4" />
-                  </IconBtn>
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground [writing-mode:vertical-rl]">
-                    Filters
-                  </span>
-                  {selected.size + (hasWhenFilter(when) ? 1 : 0) > 0 && (
-                    <span className="grid size-5 place-items-center rounded-full bg-primary font-mono text-[10px] font-semibold text-primary-foreground">
-                      {selected.size + (hasWhenFilter(when) ? 1 : 0)}
+                <div className="flex h-full items-stretch justify-center px-1 py-2">
+                  <button
+                    type="button"
+                    aria-label="Show filters"
+                    title="Show filters"
+                    onClick={() => filtersPanelRef.current?.expand()}
+                    className="group flex h-full w-7 min-h-0 cursor-pointer flex-col items-center justify-center gap-3 rounded-md border border-border bg-secondary/70 text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <PanelLeftOpen className="size-4 shrink-0" />
+                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground [writing-mode:vertical-rl] group-hover:text-foreground">
+                      Filters
                     </span>
-                  )}
+                    {selected.size + (hasWhenFilter(when) ? 1 : 0) > 0 && (
+                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary font-mono text-[10px] font-semibold text-primary-foreground">
+                        {selected.size + (hasWhenFilter(when) ? 1 : 0)}
+                      </span>
+                    )}
+                  </button>
                 </div>
               ) : (
                 <>

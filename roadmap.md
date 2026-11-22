@@ -38,6 +38,7 @@
 
 - [x] Add a Calendar view pill to the main feed filter bar (same calendar mark as the header switcher) so the feed can be flipped to the by-date calendar; verified on desktop that it toggles between "grouped by date" and "earliest first", shows its selected state, and that the phone row opens the calendar tab; 91 tests passed.
 - [x] Add venue map with district-grouped pins and category/source/date/district filters.
+- [x] Give the minimised main filter panel a full-height vertical bar with icon, label and active-filter count; verified collapse and restore on desktop in all three themes; 104 tests passed.
 - [x] Show a per-day event counter beside every date ribbon (green "N today" on the current day), counted with the live Singapore-day predicate so events already running still count; verified on desktop and phone, 101 tests passed.
 
 - [x] Remove attendance, private registration tracking, saved-event clashes and personal calendar controls; verified real event details and official links on desktop/phone, empty retired personal calendar and working public feed; 23 tests passed.
