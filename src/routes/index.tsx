@@ -131,6 +131,12 @@ function Workspace() {
   const filtersPanelRef = useRef<ComponentRef<typeof Panel>>(null);
   const [filtersCollapsed, setFiltersCollapsed] = useState(false);
   const [filtersBarHidden, setFiltersBarHidden] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (filtersPanelRef.current?.isCollapsed()) setFiltersCollapsed(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
   const isMobile = useIsMobile();
   const [freshOnly, setFreshOnly] = useState(false);
   const alerts = useNewEventAlerts(events, () => openFresh());
@@ -468,10 +474,11 @@ function Workspace() {
                       type="button"
                       aria-label="Show filters bar"
                       title="Show filters bar"
-                      onClick={() => setFiltersBarHidden(false)}
-                      className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border border-border bg-secondary/70 text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                      onClick={() => filtersPanelRef.current?.expand()}
+                      className="flex shrink-0 cursor-pointer flex-col items-center gap-2 rounded-full border border-primary/40 bg-primary px-1.5 py-3 text-primary-foreground shadow-md transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <PanelLeftOpen className="size-4" />
+                      <span className="font-mono text-[10px] uppercase tracking-[0.2em] [writing-mode:vertical-rl]">Filters</span>
                     </button>
                   </div>
                 ) : (
@@ -2245,12 +2252,31 @@ function matchesWhen(e: EventRow, w: WhenFilter) {
 const DATE_PRESETS = [
   { id: "today", label: "Today", range: () => [sgToday(), sgToday()] },
   { id: "tomorrow", label: "Tomorrow", range: () => [sgToday(1), sgToday(1)] },
+  { id: "weekend", label: "This weekend", range: () => weekendRange(0) },
+  { id: "thisweek", label: "This week", range: () => [sgToday(), sgToday(6 - sgWeekdayMon())] },
+  { id: "nextweek", label: "Next week", range: () => [sgToday(7 - sgWeekdayMon()), sgToday(13 - sgWeekdayMon())] },
+  { id: "nextweekend", label: "Next weekend", range: () => weekendRange(7) },
   { id: "week", label: "7 days", range: () => [sgToday(), sgToday(6)] },
+  { id: "14d", label: "14 days", range: () => [sgToday(), sgToday(13)] },
   { id: "month", label: "30 days", range: () => [sgToday(), sgToday(29)] },
+  { id: "90d", label: "90 days", range: () => [sgToday(), sgToday(89)] },
 ] as const;
+/** Monday = 0 … Sunday = 6, in Singapore time. */
+function sgWeekdayMon() {
+  return (new Date(`${sgToday()}T12:00:00Z`).getUTCDay() + 6) % 7;
+}
+function weekendRange(extra: number): [string, string] {
+  const d = sgWeekdayMon();
+  const start = d >= 5 ? 0 : 5 - d; // already weekend → today
+  const end = 6 - d;
+  return [sgToday(start + extra), sgToday(end + extra)];
+}
 const TIME_PRESETS = [
+  { id: "early", label: "Breakfast", range: ["06:00", "09:29"] },
   { id: "morning", label: "Morning", range: ["06:00", "11:59"] },
+  { id: "lunch", label: "Lunch", range: ["11:30", "13:59"] },
   { id: "afternoon", label: "Afternoon", range: ["12:00", "17:59"] },
+  { id: "afterwork", label: "After work", range: ["17:30", "20:59"] },
   { id: "evening", label: "Evening", range: ["18:00", "23:59"] },
 ] as const;
 function WhenFilterPanel({
@@ -2273,15 +2299,16 @@ function WhenFilterPanel({
   const timeOn = (r: readonly string[]) => value.timeFrom === r[0] && value.timeTo === r[1];
   const active = value.from || value.to || value.timeFrom || value.timeTo;
   return (
-    <div className="mb-4 space-y-3 border-b border-border pb-4">
+    <div className="mb-4 space-y-3 rounded-lg border border-border/70 bg-card/50 p-3 shadow-sm">
       <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-        <span>When · Singapore time</span>
+        <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5 text-primary" />When · SGT</span>
         {active && (
           <button onClick={() => onChange(EMPTY_WHEN)} className="hover:text-foreground">
             Clear
           </button>
         )}
       </div>
+      <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted-foreground/80">Date</div>
       <div className="flex flex-wrap gap-1.5">
         {DATE_PRESETS.map((p) => (
           <button
@@ -2322,6 +2349,7 @@ function WhenFilterPanel({
           />
         </label>
       </div>
+      <div className="border-t border-border/60 pt-3 font-mono text-[9px] uppercase tracking-[0.14em] text-muted-foreground/80">Start time</div>
       <div className="flex flex-wrap gap-1.5">
         {TIME_PRESETS.map((p) => (
           <button
