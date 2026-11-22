@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
-import { Search, RotateCcw, ArrowUpRight, MapPin, ArrowLeft, LayoutList, LayoutGrid, CalendarDays, SlidersHorizontal, Activity, Radio, Check, Sparkles, Palette } from "lucide-react";
+import { Search, RotateCcw, ArrowUpRight, MapPin, ArrowLeft, LayoutList, LayoutGrid, CalendarDays, SlidersHorizontal, Activity, Radio, Check, Sparkles, Palette, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EventImage } from "@/components/EventImage";
@@ -45,6 +45,15 @@ function MiceWorkspace() {
   const mobile = useIsMobile();
   const searchRef = useRef<HTMLInputElement>(null);
   const detailRef = useRef<HTMLElement>(null);
+  const filtersPanelRef = useRef<ComponentRef<typeof Panel>>(null);
+  const [filtersCollapsed, setFiltersCollapsed] = useState(false);
+  const [filtersBarHidden, setFiltersBarHidden] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (filtersPanelRef.current?.isCollapsed()) setFiltersCollapsed(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
   const [detailOpen, setDetailOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [venues, setVenues] = useState<Set<string>>(() => new Set());
@@ -95,7 +104,74 @@ function MiceWorkspace() {
   const switchTheme = () => { const current = document.documentElement.dataset["theme"]; const theme = current === "paper" ? "carbon" : current === "carbon" ? "cobalt" : "paper"; document.documentElement.dataset["theme"] = theme; document.documentElement.classList.toggle("dark", theme !== "paper"); window.localStorage.setItem("highsignal-theme", theme); };
   return <div className="touch-workspace flex h-dvh flex-col overflow-hidden bg-background text-foreground">
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"><Link to="/" aria-label="Event Hub SG — main events" className="flex items-center gap-2"><img src={logo} alt="Event Hub SG" className="h-9 w-11 shrink-0 object-contain"/><MiceMark className="size-4 text-primary"/><span className="text-xs font-semibold">Event Hub SG <span className="text-muted-foreground">/ MICE</span></span></Link><div className="flex items-center gap-1"><Button asChild variant="ghost" size="icon" aria-label="Main events"><Link to="/"><ArrowLeft/></Link></Button><Button asChild variant="ghost" size="icon" aria-label="Analytics"><Link to="/analytics"><Activity/></Link></Button><Button size="icon" variant="ghost" aria-label="Change theme" onClick={switchTheme}><Palette/></Button><Button variant="ghost" size="icon" aria-label="Refresh MICE events" onClick={() => { void refetch(); void status.refetch(); }}><RotateCcw className={cn(isFetching && "animate-spin")}/></Button></div><div className="relative w-full min-w-0 lg:order-2 lg:max-w-lg"><Search className="absolute left-2 top-2.5 size-4 text-muted-foreground"/><input ref={searchRef} aria-label="Search MICE events" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events, venues" className="h-9 w-full rounded border border-border bg-secondary/40 pl-8 pr-3 text-sm outline-none focus:border-ring"/></div><div className="flex items-center gap-1 lg:order-3">{!mobile && <div className="flex rounded border border-border">{([{ id: "list", label: "List view", Icon: LayoutList }, { id: "grid", label: "Grid view", Icon: LayoutGrid }, { id: "calendar", label: "Calendar view", Icon: CalendarDays }] as const).map(({ id, label, Icon }) => <Button key={id} variant="ghost" size="icon" aria-label={label} aria-pressed={view === id} className={cn(view === id && "text-primary bg-secondary")} onClick={() => { setView(id); setSelectedDate(null); }}><Icon/></Button>)}</div>}<Button size="sm" variant={freshOnly ? "secondary" : "ghost"} onClick={openFresh} aria-label="New and updated MICE events"><Sparkles/>New <span className="font-mono text-[10px]">{freshCount}</span></Button></div></header>
-    {mobile ? <><main className="min-h-0 flex-1 overflow-y-auto pb-4">{mobileView === "filters" ? <div className="p-4"><h1 className="mb-3 text-base font-semibold">Filter MICE events</h1>{quickFilters}{filters}<Button className="mt-4 w-full" onClick={() => setMobileView("feed")}>Show {filtered.length} events</Button></div> : mobileView === "status" ? statusPanel : <>{quickFilters}<div className="p-3">{feed}</div></>}</main><nav className="grid shrink-0 grid-cols-4 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]" aria-label="MICE navigation">{([{ id: "feed", label: "Discover", Icon: Radio }, { id: "filters", label: "Filters", Icon: SlidersHorizontal }, { id: "calendar", label: "Calendar", Icon: CalendarDays }, { id: "status", label: "Status", Icon: Activity }] as const).map(({ id, label, Icon }) => <Button key={id} variant="ghost" aria-pressed={mobileView === id} className={cn("h-16 flex-col gap-1 rounded-none text-[10px]", mobileView === id && "text-primary")} onClick={() => { setMobileView(id); if (id === "calendar") setSelectedDate(null); }}><Icon/>{label}</Button>)}</nav></> : <><PanelGroup direction="horizontal" autoSaveId="mice-workspace" className="min-h-0 flex-1"><Panel defaultSize={20} minSize={17} maxSize={30}><aside className="h-full overflow-y-auto bg-sidebar p-3" aria-label="MICE filters"><h1 className="mb-3 flex items-center gap-2 text-sm font-semibold"><MiceMark className="size-4"/>Singapore MICE</h1>{filters}</aside></Panel><PanelResizeHandle className="w-1 bg-border hover:bg-primary"/><Panel defaultSize={48} minSize={30} className="flex flex-col bg-gridlines">{quickFilters}<main className="min-h-0 flex-1 overflow-y-auto p-3" aria-label="MICE event list">{feed}</main></Panel><PanelResizeHandle className="w-1 bg-border hover:bg-primary"/><Panel defaultSize={32} minSize={25}><aside ref={detailRef} className="h-full min-h-0 overflow-y-auto overscroll-contain" aria-label="MICE event details">{event ? <MiceDetails event={event}/> : <p className="p-4 text-sm text-muted-foreground">No event selected.</p>}</aside></Panel></PanelGroup><footer className="shrink-0 border-t border-border"><details><summary className="cursor-pointer px-3 py-2 font-mono text-[10px] text-muted-foreground">MICE scrape status · Saturdays 07:00 SGT</summary>{statusPanel}</details></footer></>}
+    {mobile ? <><main className="min-h-0 flex-1 overflow-y-auto pb-4">{mobileView === "filters" ? <div className="p-4"><h1 className="mb-3 text-base font-semibold">Filter MICE events</h1>{quickFilters}{filters}<Button className="mt-4 w-full" onClick={() => setMobileView("feed")}>Show {filtered.length} events</Button></div> : mobileView === "status" ? statusPanel : <>{quickFilters}<div className="p-3">{feed}</div></>}</main><nav className="grid shrink-0 grid-cols-4 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]" aria-label="MICE navigation">{([{ id: "feed", label: "Discover", Icon: Radio }, { id: "filters", label: "Filters", Icon: SlidersHorizontal }, { id: "calendar", label: "Calendar", Icon: CalendarDays }, { id: "status", label: "Status", Icon: Activity }] as const).map(({ id, label, Icon }) => <Button key={id} variant="ghost" aria-pressed={mobileView === id} className={cn("h-16 flex-col gap-1 rounded-none text-[10px]", mobileView === id && "text-primary")} onClick={() => { setMobileView(id); if (id === "calendar") setSelectedDate(null); }}><Icon/>{label}</Button>)}</nav></> : <><PanelGroup direction="horizontal" autoSaveId="mice-workspace" className="min-h-0 flex-1"><Panel
+              ref={filtersPanelRef}
+              defaultSize={20}
+              minSize={17}
+              maxSize={30}
+              collapsible
+              collapsedSize={4}
+              onCollapse={() => setFiltersCollapsed(true)}
+              onExpand={() => {
+                setFiltersCollapsed(false);
+                setFiltersBarHidden(false);
+              }}
+              className={cn(
+                "border-r border-border bg-sidebar",
+                !filtersCollapsed && "overflow-y-auto p-3",
+              )}
+            >
+              {filtersCollapsed ? (
+                filtersBarHidden ? (
+                  <div className="flex h-full items-center justify-center">
+                    <button
+                      type="button"
+                      aria-label="Show filters bar"
+                      title="Show filters bar"
+                      onClick={() => filtersPanelRef.current?.expand()}
+                      className="flex shrink-0 cursor-pointer flex-col items-center gap-2 rounded-full border border-primary/40 bg-primary px-1.5 py-3 text-primary-foreground shadow-md transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <PanelLeftOpen className="size-4" />
+                      <span className="font-mono text-[10px] uppercase tracking-[0.2em] [writing-mode:vertical-rl]">Filters</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="relative h-full w-full">
+                    <button
+                      type="button"
+                      aria-label="Hide filters bar"
+                      title="Hide filters bar"
+                      onClick={() => setFiltersBarHidden(true)}
+                      className="group absolute inset-x-1 inset-y-2 flex cursor-pointer flex-col items-center justify-center gap-3 rounded-md border border-border bg-secondary/70 text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground [writing-mode:vertical-rl] group-hover:text-foreground">
+                        Filters
+                      </span>
+                      <PanelLeftClose className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Show filters"
+                      title="Show filters"
+                      onClick={() => filtersPanelRef.current?.expand()}
+                      className="absolute inset-x-0 top-3 mx-auto grid size-7 cursor-pointer place-items-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <PanelLeftOpen className="size-4" />
+                    </button>
+                  </div>
+                )
+              ) : (
+                <aside aria-label="MICE filters">
+                  <div className="-mt-1 mb-1 flex items-center justify-between">
+                    <h1 className="flex items-center gap-2 text-sm font-semibold"><MiceMark className="size-4"/>Singapore MICE</h1>
+                    <Button variant="ghost" size="icon" aria-label="Minimise filters" title="Minimise filters" onClick={() => filtersPanelRef.current?.collapse()}>
+                      <PanelLeftClose className="size-4" />
+                    </Button>
+                  </div>
+                  {filters}
+                </aside>
+              )}
+            </Panel><PanelResizeHandle className="w-1 bg-border hover:bg-primary"/><Panel defaultSize={48} minSize={30} className="flex flex-col bg-gridlines">{quickFilters}<main className="min-h-0 flex-1 overflow-y-auto p-3" aria-label="MICE event list">{feed}</main></Panel><PanelResizeHandle className="w-1 bg-border hover:bg-primary"/><Panel defaultSize={32} minSize={25}><aside ref={detailRef} className="h-full min-h-0 overflow-y-auto overscroll-contain" aria-label="MICE event details">{event ? <MiceDetails event={event}/> : <p className="p-4 text-sm text-muted-foreground">No event selected.</p>}</aside></Panel></PanelGroup><footer className="shrink-0 border-t border-border"><details><summary className="cursor-pointer px-3 py-2 font-mono text-[10px] text-muted-foreground">MICE scrape status · Saturdays 07:00 SGT</summary>{statusPanel}</details></footer></>}
     <Sheet open={mobile && detailOpen && !!event} onOpenChange={setDetailOpen}><SheetContent side="right" className="touch-workspace flex h-dvh w-[92%] max-w-lg flex-col gap-0 p-0 sm:max-w-lg" aria-describedby={undefined}><div className="shrink-0 border-b border-border px-4 py-4 pr-12"><SheetTitle className="text-sm">Event details</SheetTitle></div><div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="region" aria-label="MICE event details">{event && <MiceDetails event={event}/>}</div></SheetContent></Sheet>
   </div>;
 }
