@@ -24,7 +24,6 @@ function presets(now: number) {
     { id: "nextweekend", label: "Next weekend", start: ws + 7, end: 13 - d },
     { id: "week", label: "7 days", start: 0, end: 6 },
     { id: "14d", label: "14 days", start: 0, end: 13 },
-    { id: "month", label: "30 days", start: 0, end: 29 },
-    { id: "90d", label: "90 days", start: 0, end: 89 },
+    { id: "21d", label: "3 weeks", start: 0, end: 20 },
   ];
 }

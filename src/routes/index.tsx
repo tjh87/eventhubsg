@@ -2257,8 +2257,7 @@ const DATE_PRESETS = [
   { id: "nextweekend", label: "Next weekend", range: () => weekendRange(7) },
   { id: "week", label: "7 days", range: () => [sgToday(), sgToday(6)] },
   { id: "14d", label: "14 days", range: () => [sgToday(), sgToday(13)] },
-  { id: "month", label: "30 days", range: () => [sgToday(), sgToday(29)] },
-  { id: "90d", label: "90 days", range: () => [sgToday(), sgToday(89)] },
+  { id: "21d", label: "3 weeks", range: () => [sgToday(), sgToday(20)] },
 ] as const;
 /** Monday = 0 … Sunday = 6, in Singapore time. */
 function sgWeekdayMon() {
@@ -2401,7 +2400,8 @@ function DaysAheadSlider({ value, onChange }: { value: WhenFilter; onChange: (v:
     value.from === today && value.to
       ? Math.round((Date.parse(`${value.to}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400_000)
       : null;
-  const label = days === null ? "Any" : days === 0 ? "Today only" : `Next ${days + 1} days`;
+  const inRange = days !== null && days <= 20;
+  const label = !inRange ? "Any" : days === 0 ? "Today only" : `Next ${days + 1} days`;
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
@@ -2411,20 +2411,20 @@ function DaysAheadSlider({ value, onChange }: { value: WhenFilter; onChange: (v:
       <input
         type="range"
         min={0}
-        max={90}
+        max={20}
         step={1}
-        value={days ?? 90}
+        value={inRange ? days : 20}
         aria-label="Days ahead"
         onChange={(e) => {
           const n = Number(e.target.value);
-          const preset = n === 0 ? "today" : n === 6 ? "week" : n === 13 ? "14d" : n === 29 ? "month" : n === 89 ? "90d" : "";
+          const preset = n === 0 ? "today" : n === 6 ? "week" : n === 13 ? "14d" : n === 20 ? "21d" : "";
           onChange({ ...value, from: sgToday(), to: sgToday(n), preset });
         }}
         className="h-1.5 w-full cursor-pointer accent-primary"
       />
       <div className="flex justify-between font-mono text-[9px] text-muted-foreground/70">
         <span>0</span>
-        <span>90</span>
+        <span>21</span>
       </div>
     </div>
   );
