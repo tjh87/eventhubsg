@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
+import { Panel, PanelGroup } from "react-resizable-panels";
+import { PanelSlider } from "@/components/PanelSlider";
 import { Search, RotateCcw, ArrowUpRight, MapPin, ArrowLeft, LayoutList, LayoutGrid, CalendarDays, SlidersHorizontal, Activity, Radio, Check, Sparkles, Palette, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -171,7 +172,7 @@ function MiceWorkspace() {
                   {filters}
                 </aside>
               )}
-            </Panel><PanelResizeHandle className="w-1 bg-border hover:bg-primary"/><Panel defaultSize={48} minSize={30} className="flex flex-col bg-gridlines">{quickFilters}<main className="min-h-0 flex-1 overflow-y-auto p-3" aria-label="MICE event list">{feed}</main></Panel><PanelResizeHandle className="w-1 bg-border hover:bg-primary"/><Panel defaultSize={32} minSize={25}><aside ref={detailRef} className="h-full min-h-0 overflow-y-auto overscroll-contain" aria-label="MICE event details">{event ? <MiceDetails event={event}/> : <p className="p-4 text-sm text-muted-foreground">No event selected.</p>}</aside></Panel></PanelGroup><footer className="shrink-0 border-t border-border"><details><summary className="cursor-pointer px-3 py-2 font-mono text-[10px] text-muted-foreground">MICE scrape status · Saturdays 07:00 SGT</summary>{statusPanel}</details></footer></>}
+            </Panel><PanelSlider/><Panel defaultSize={48} minSize={30} className="flex flex-col bg-gridlines">{quickFilters}<main className="min-h-0 flex-1 overflow-y-auto p-3" aria-label="MICE event list">{feed}</main></Panel><PanelSlider/><Panel defaultSize={32} minSize={25}><aside ref={detailRef} className="h-full min-h-0 overflow-y-auto overscroll-contain" aria-label="MICE event details">{event ? <MiceDetails event={event}/> : <p className="p-4 text-sm text-muted-foreground">No event selected.</p>}</aside></Panel></PanelGroup><footer className="shrink-0 border-t border-border"><details><summary className="cursor-pointer px-3 py-2 font-mono text-[10px] text-muted-foreground">MICE scrape status · Saturdays 07:00 SGT</summary>{statusPanel}</details></footer></>}
     <Sheet open={mobile && detailOpen && !!event} onOpenChange={setDetailOpen}><SheetContent side="right" className="touch-workspace flex h-dvh w-[92%] max-w-lg flex-col gap-0 p-0 sm:max-w-lg" aria-describedby={undefined}><div className="shrink-0 border-b border-border px-4 py-4 pr-12"><SheetTitle className="text-sm">Event details</SheetTitle></div><div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="region" aria-label="MICE event details">{event && <MiceDetails event={event}/>}</div></SheetContent></Sheet>
   </div>;
 }

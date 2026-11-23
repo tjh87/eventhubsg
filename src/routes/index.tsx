@@ -2,7 +2,8 @@ import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { createPortal } from "react-dom";
-import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
+import { Panel, PanelGroup } from "react-resizable-panels";
+import { PanelSlider } from "@/components/PanelSlider";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Search,
@@ -1500,9 +1501,7 @@ function DateCalendar({
 }
 
 function Handle() {
-  return (
-    <PanelResizeHandle className="w-px bg-border transition-colors hover:bg-primary data-[resize-handle-state=drag]:bg-primary" />
-  );
+  return <PanelSlider />;
 }
 function IconBtn({
   children,
