@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { EMPTY_MICE_WHEN, singaporeDay, type MiceWhen } from "@/lib/mice-browsing";
+import { EMPTY_MICE_WHEN, singaporeDay, weekendOffsets, type MiceWhen } from "@/lib/mice-browsing";
 
 export function MiceDateFilters({ value, onChange, now }: { value: MiceWhen; onChange: (value: MiceWhen) => void; now: number }) {
   const patch = (next: Partial<MiceWhen>) => onChange({ ...value, ...next });
@@ -14,14 +14,15 @@ export function MiceDateFilters({ value, onChange, now }: { value: MiceWhen; onC
 }
 function presets(now: number) {
   const d = (new Date(`${singaporeDay(now, 0)}T12:00:00Z`).getUTCDay() + 6) % 7; // Mon=0
-  const ws = d >= 5 ? 0 : 5 - d;
+  const [ws, we] = weekendOffsets(d, 0);
+  const [nws, nwe] = weekendOffsets(d, 7);
   return [
     { id: "today", label: "Today", start: 0, end: 0 },
     { id: "tomorrow", label: "Tomorrow", start: 1, end: 1 },
-    { id: "weekend", label: "This weekend", start: ws, end: 6 - d },
+    { id: "weekend", label: "This weekend", start: ws, end: we },
     { id: "thisweek", label: "This week", start: 0, end: 6 - d },
     { id: "nextweek", label: "Next week", start: 7 - d, end: 13 - d },
-    { id: "nextweekend", label: "Next weekend", start: ws + 7, end: 13 - d },
+    { id: "nextweekend", label: "Next weekend", start: nws, end: nwe },
     { id: "week", label: "7 days", start: 0, end: 6 },
     { id: "14d", label: "14 days", start: 0, end: 13 },
     { id: "21d", label: "3 weeks", start: 0, end: 20 },

@@ -8,6 +8,11 @@ export function singaporeParts(iso: string) {
   return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
 }
 export function singaporeDay(now: number, offset = 0) { return singaporeParts(new Date(now + offset * 86400_000).toISOString()).date; }
+/** Day offsets for a weekend preset. d = weekday (Mon=0…Sun=6), extra = weeks ahead. "This weekend" on a weekend starts today; "next weekend" always covers the coming Saturday and Sunday. */
+export function weekendOffsets(d: number, extra: number): [number, number] {
+  const start = extra > 0 ? 5 - d : d >= 5 ? 0 : 5 - d;
+  return [start + extra, 6 - d + extra];
+}
 export function filterMiceEvents(events: MiceEvent[], filters: { query: string; categories: Set<string>; venues: Set<string>; when: MiceWhen; freshOnly?: boolean }, now: number) {
   const q = filters.query.trim().toLowerCase();
   return events.filter((e) => {

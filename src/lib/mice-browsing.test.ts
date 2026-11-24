@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { EMPTY_MICE_WHEN, filterMiceEvents, singaporeParts } from "./mice-browsing";
+import { EMPTY_MICE_WHEN, filterMiceEvents, singaporeParts, weekendOffsets } from "./mice-browsing";
 import type { MiceEvent } from "./mice";
 const now = Date.parse("2026-10-28T06:00:00Z");
 const base: MiceEvent = { id: "1", title: "Tech Expo", start_time: "2026-10-29T01:00:00Z", end_time: null, date_only: false, category: "Tech", venue_name: "Singapore EXPO", address: null, description: null, image_url: null, source_url: "https://example.com/expo", source_links: [], ticket_price: null, created_at: "2026-10-20T00:00:00Z", updated_at: "2026-10-20T00:00:00Z" };
@@ -34,4 +34,11 @@ test("MICE browsing retains the venue-activity exclusion", () => {
 });test("singaporeParts buckets late-night UTC starts onto the next Singapore day", () => {
   assert.equal(singaporeParts("2026-10-31T16:30:00Z").date, "2026-11-01");
   assert.equal(singaporeParts("2026-10-31T15:30:00Z").date, "2026-10-31");
+});
+test("next weekend always covers the coming Saturday and Sunday, even when picked on a Sunday", () => {
+  assert.deepEqual(weekendOffsets(6, 7), [6, 7]); // Sunday → next Sat+Sun
+  assert.deepEqual(weekendOffsets(5, 7), [7, 8]); // Saturday → next Sat+Sun
+  assert.deepEqual(weekendOffsets(2, 7), [10, 11]); // Wednesday → next Sat+Sun
+  assert.deepEqual(weekendOffsets(6, 0), [0, 0]); // this weekend on Sunday → today
+  assert.deepEqual(weekendOffsets(2, 0), [3, 4]); // this weekend from Wednesday
 });

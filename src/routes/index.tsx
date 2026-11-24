@@ -65,6 +65,7 @@ import { AnalyticsMark, ArchetypesMark, ClusterMark, MiceMark } from "@/componen
 import { eventVenueCluster, VENUE_CLUSTERS } from "@/lib/analytics";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceStartingSoon } from "@/lib/mice";
+import { weekendOffsets } from "@/lib/mice-browsing";
 import { countEventsOnDay, isEventToday, singaporeDayKey } from "@/lib/event-today";
 import { freshBySource, freshEvents, freshSummary } from "@/lib/fresh-events";
 import { liveState, sgDay, skyPhase } from "@/lib/time-horizon";
@@ -2264,10 +2265,8 @@ function sgWeekdayMon() {
   return (new Date(`${sgToday()}T12:00:00Z`).getUTCDay() + 6) % 7;
 }
 function weekendRange(extra: number): [string, string] {
-  const d = sgWeekdayMon();
-  const start = d >= 5 ? 0 : 5 - d; // already weekend → today
-  const end = 6 - d;
-  return [sgToday(start + extra), sgToday(end + extra)];
+  const [start, end] = weekendOffsets(sgWeekdayMon(), extra);
+  return [sgToday(start), sgToday(end)];
 }
 const TIME_PRESETS = [
   { id: "early", label: "Breakfast", range: ["06:00", "09:29"] },
