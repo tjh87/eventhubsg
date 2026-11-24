@@ -464,10 +464,7 @@ function Workspace() {
                 setFiltersCollapsed(false);
                 setFiltersBarHidden(false);
               }}
-              className={cn(
-                "border-r border-border bg-sidebar",
-                !filtersCollapsed && "overflow-y-auto p-4",
-              )}
+              className={cn("relative border-r border-border bg-sidebar", !filtersCollapsed && "overflow-visible")}
             >
               {filtersCollapsed ? (
                 filtersBarHidden ? (
@@ -477,10 +474,10 @@ function Workspace() {
                       aria-label="Show filters bar"
                       title="Show filters bar"
                       onClick={() => filtersPanelRef.current?.expand()}
-                      className="flex shrink-0 cursor-pointer flex-col items-center gap-2 rounded-full border border-primary/40 bg-primary px-1.5 py-3 text-primary-foreground shadow-md transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                      className="flex shrink-0 cursor-pointer flex-col items-center gap-2.5 rounded-full border border-primary/40 bg-primary px-2.5 py-4 text-primary-foreground shadow-md transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                      <PanelLeftOpen className="size-4" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.2em] [writing-mode:vertical-rl]">Filters</span>
+                      <PanelLeftOpen className="size-6" />
+                      <span className="font-mono text-[11px] uppercase tracking-[0.2em] [writing-mode:vertical-rl]">Filters</span>
                     </button>
                   </div>
                 ) : (
@@ -515,22 +512,33 @@ function Workspace() {
                 )
               ) : (
                 <>
-                  <div className="-mt-1 mb-1 flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Filters</span>
-                    <IconBtn label="Minimise filters" onClick={() => filtersPanelRef.current?.collapse()}>
-                      <PanelLeftClose className="size-4" />
-                    </IconBtn>
+                  <div className="h-full overflow-y-auto p-4">
+                    <div className="-mt-1 mb-1 flex items-center justify-between">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Filters</span>
+                      <IconBtn label="Minimise filters" onClick={() => filtersPanelRef.current?.collapse()}>
+                        <PanelLeftClose className="size-4" />
+                      </IconBtn>
+                    </div>
+                    <WhenFilterPanel value={when} onChange={setWhen} />
+                    <BranchedMenu
+                      branches={branches}
+                      selected={selected}
+                      onToggle={toggle}
+                      onClear={() => setSelected(new Set())}
+                      total={events.length}
+                    />
+                    <SyncDrawer selected={selected} />
+                    <Shortcuts />
                   </div>
-                  <WhenFilterPanel value={when} onChange={setWhen} />
-                  <BranchedMenu
-                    branches={branches}
-                    selected={selected}
-                    onToggle={toggle}
-                    onClear={() => setSelected(new Set())}
-                    total={events.length}
-                  />
-                  <SyncDrawer selected={selected} />
-                  <Shortcuts />
+                  <button
+                    type="button"
+                    aria-label="Minimise filters"
+                    title="Minimise filters"
+                    onClick={() => filtersPanelRef.current?.collapse()}
+                    className="absolute -right-3 top-1/2 z-10 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <PanelLeftClose className="size-4" />
+                  </button>
                 </>
               )}
             </Panel>
