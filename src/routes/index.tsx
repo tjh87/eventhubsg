@@ -737,7 +737,6 @@ function SearchField({
         ref={searchRef}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        list="featured-orgs"
         title="Searches titles, hosts, venues, tags and full descriptions — try a speaker or company"
         placeholder="Search events, speakers, companies"
         className={cn(
@@ -745,9 +744,6 @@ function SearchField({
           mobile ? "h-10" : "h-8",
         )}
       />
-      <datalist id="featured-orgs">
-        {FEATURED_ORGS.map((o) => <option key={o} value={o} />)}
-      </datalist>
       {!mobile && (
         <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
           /
@@ -756,8 +752,6 @@ function SearchField({
     </div>
   );
 }
-
-const FEATURED_ORGS = ["OpenAI", "Anthropic", "Google", "NVIDIA", "Microsoft", "AWS", "Meta", "ByteDance", "Grab", "Shopee", "Temasek", "GIC", "DBS", "OCBC", "MAS", "GovTech", "A*STAR", "NUS", "NTU", "SMU", "AI Singapore", "Antler", "Y Combinator"];
 
 function ThemeMenu({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme) => void }) {
   const [open, setOpen] = useState(false);
