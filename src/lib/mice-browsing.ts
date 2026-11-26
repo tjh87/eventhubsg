@@ -1,3 +1,4 @@
+import { matchesSearch } from "./search";
 import { isMiceTitle, miceActive, type MiceEvent } from "./mice";
 
 export type MiceWhen = { from: string; to: string; timeFrom: string; timeTo: string; preset: string };
@@ -19,7 +20,7 @@ export function filterMiceEvents(events: MiceEvent[], filters: { query: string; 
     if (!isMiceTitle(e.title) || !miceActive(e, now)) return false;
     if (filters.categories.size && (!e.category || !filters.categories.has(e.category))) return false;
     if (filters.venues.size && !filters.venues.has(e.venue_name)) return false;
-    if (q && ![e.title, e.description, e.venue_name, e.address].join(" ").toLowerCase().includes(q)) return false;
+    if (!matchesSearch(q, [e.title, e.description, e.venue_name, e.address, e.category])) return false;
     const { date, time } = singaporeParts(e.start_time);
     const w = filters.when;
     if ((w.from && date < w.from) || (w.to && date > w.to)) return false;

@@ -39,6 +39,7 @@ import { getMiceStatus } from "@/lib/mice-status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
 import { miceQuery } from "@/lib/mice-query";
+import { matchesSearch } from "@/lib/search";
 import { combineWorkspaceEvents, feedHasSource, feedMatchesWhen, isActiveFeedEvent, type FeedEvent as EventRow } from "@/lib/workspace-events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
 import {
@@ -208,11 +209,7 @@ function Workspace() {
         matchesWhen(e, when) &&
         (!tags.length || tags.some((t) => (e.tags ?? []).some((x) => x.toLowerCase() === t))) &&
         (!srcs.length || srcs.some((s) => feedHasSource(e, s))) &&
-        (!q ||
-          [e.title, e.summary, e.description, e.host_name, e.venue_name, e.address, ...(e.tags ?? [])]
-            .join(" ")
-            .toLowerCase()
-            .includes(q)),
+        matchesSearch(q, [e.title, e.summary, e.description, e.host_name, e.venue_name, e.address, e.category, e.ticket_price, ...(e.why_go ?? []), ...(e.tags ?? [])]),
     );
     return rows.sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
   }, [events, selected, query, when, workspaceNow]);
