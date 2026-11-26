@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef } fro
 import { createPortal } from "react-dom";
 import { Panel, PanelGroup } from "react-resizable-panels";
 import { PanelSlider } from "@/components/PanelSlider";
+import { ScrapeStatusIcon } from "@/components/StatusIndicator";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Search,
@@ -2068,9 +2069,10 @@ function Telemetry() {
             <div className="flex items-center gap-1.5">
               <span className={cn("size-1.5 rounded-full", SRC_DOT[r.platform])} />
               <span>{SOURCE_LABEL[r.platform]}</span>
+              <ScrapeStatusIcon status={r.status} found={r.found} className="ml-auto" />
               <span
                 className={cn(
-                  "ml-auto rounded-sm px-1 text-[9px] uppercase",
+                  "rounded-sm px-1 text-[9px] uppercase",
                   r.status === "ok"
                     ? "bg-primary/15 text-primary"
                     : r.status === "error"
@@ -2116,9 +2118,10 @@ function Telemetry() {
               <div className="flex items-center gap-1.5">
                 <MiceMark className="size-3.5 text-muted-foreground" />
                 <span>MICE</span>
+                <ScrapeStatusIcon status={status} found={kept} className="ml-auto" />
                 <span
                   className={cn(
-                    "ml-auto rounded-sm px-1 text-[9px] uppercase",
+                    "rounded-sm px-1 text-[9px] uppercase",
                     status === "ok"
                       ? "bg-primary/15 text-primary"
                       : status === "error"
