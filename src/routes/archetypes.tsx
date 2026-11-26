@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { matchesSearch } from "@/lib/search";
 import { useState } from "react";
 import { ArrowLeft, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/archetypes")({
 function ArchetypesPage() {
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
-  const list = ARCHETYPES.filter((a) => !needle || `${a.name} ${a.sub} ${a.desc}`.toLowerCase().includes(needle));
+  const list = ARCHETYPES.filter((a) => matchesSearch(needle, [a.name, a.sub, a.desc]));
   return (
     <div className="touch-workspace h-dvh overflow-y-auto bg-background text-foreground">
       <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/95 px-3 py-2 backdrop-blur sm:px-4">
