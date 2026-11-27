@@ -1,5 +1,6 @@
 import { classifyBatch, type AiUsage, type RawEvent } from "./classify.server";
 import { eventUpdate, hasEventChanges } from "./event-changes";
+import { exactRsvpCount, meetupRsvpCount } from "./rsvp-counts";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Platform = "luma" | "eventbrite" | "meetup";
@@ -105,7 +106,7 @@ async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
         source_url: canonicalUrl(`https://luma.com/${ev.url}`),
         image_url: ev.cover_url ?? x.cover_image ?? undefined,
         host_name: x.hosts?.[0]?.name ?? x.calendar?.name ?? undefined,
-        rsvp_count: typeof x.guest_count === "number" ? x.guest_count : 0,
+        rsvp_count: exactRsvpCount(x.guest_count),
         tickets_remaining: typeof ti.spots_remaining === "number" ? ti.spots_remaining : undefined,
         price_tier: ti.is_free ? "Free" : ti.price?.cents ? `$${(ti.price.cents / 100).toFixed(0)}` : undefined,
         is_approval_required: !!ti.require_approval,
@@ -225,7 +226,20 @@ async function scrapeEventbrite(city: string): Promise<RawEvent[]> {
 
 async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
   if (platform === "eventbrite") return fillCovers(await scrapeEventbrite(city));
-  if (platform !== "luma") return fillCovers(await scrapePublic(platform, city));
+  if (platform === "meetup") {
+    const events = await fillCovers(await scrapePublic(platform, city));
+    // The event's public structured data is authoritative; search extraction is not.
+    for (let i = 0; i < events.length; i += 6) {
+      await Promise.all(events.slice(i, i + 6).map(async (event) => {
+        event.rsvp_count = undefined;
+        try {
+          const response = await fetch(event.source_url, { signal: AbortSignal.timeout(10_000) });
+          if (response.ok) event.rsvp_count = meetupRsvpCount(await response.text(), event.source_url);
+        } catch { /* Hidden or unavailable counts remain unknown, never estimated. */ }
+      }));
+    }
+    return events;
+  }
   return enrichLuma(await fetchLumaDiscover(city));
 }
 
@@ -341,7 +355,9 @@ function normalizeScraped(json: unknown, platform: Platform, city: string): RawE
       tickets_sold: sold,
       tickets_remaining: remaining,
       is_approval_required: Boolean(r.is_approval_required),
-      rsvp_count: Number(r.rsvp_count) || 0,
+      // Ignore AI-extracted audience estimates, capacity, followers and sales.
+      // Meetup is verified from its event page; Luma uses the public guest_count.
+      rsvp_count: undefined,
       host_name: r.host_name ? String(r.host_name) : undefined,
       host_followers: optionalCount(r.host_followers),
       host_event_count: optionalCount(r.host_event_count),

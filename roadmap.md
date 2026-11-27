@@ -1,3 +1,4 @@
+- [x] Verify source-reported attendee counts: checked 20 Luma and 26 Meetup listings, refreshed 34 stored figures, removed unsupported estimates, and verified RSVP/unknown displays; 65 tests passed.
 - [x] Tighten ticket inventory extraction to source-published figures only.
 - [x] Add organiser archive history, reported RSVP averages, recurring-event rate and conservative series with past editions; verified real five-event history on desktop, phone and standalone details; 107 tests passed.
 - [x] Add physical venue cluster mappings, Venues/Clusters toggle and district drilldowns; test and verify.

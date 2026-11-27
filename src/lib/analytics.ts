@@ -1,5 +1,6 @@
 import type { EventRow } from "./events";
 import { miceTitleKey } from "./mice";
+import { exactRsvpCount } from "./rsvp-counts";
 
 export type AnalyticsEvent = Omit<EventRow, "category" | "primary_source"> & {
   category: EventRow["category"] | "Other";
@@ -173,7 +174,8 @@ export function eventSources(e: Pick<AnalyticsEvent, "primary_source" | "additio
 }
 /** Existing imports store missing RSVPs as zero, so zero is not verified coverage. */
 export function reportedRsvps(e: Pick<EventRow, "rsvp_count">): number | null {
-  return Number.isFinite(e.rsvp_count) && e.rsvp_count > 0 ? e.rsvp_count : null;
+  const count = exactRsvpCount(e.rsvp_count);
+  return count !== undefined && count > 0 ? count : null;
 }
 export function audienceStats(events: AnalyticsEvent[]) {
   const counts = events.map(reportedRsvps).filter((count): count is number => count !== null);

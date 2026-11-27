@@ -6,7 +6,7 @@ import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { ApprovalPill, SourceStamp, TagPill, TicketAvailability, TimeRange } from "@/components/EventBits";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/components/Countdown";
-import { isActiveEvent } from "@/lib/analytics";
+import { isActiveEvent, reportedRsvps } from "@/lib/analytics";
 import { EventImage } from "@/components/EventImage";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
 
@@ -71,7 +71,7 @@ function Detail({ e }: { e: EventRow }) {
             <Metric label="Host" value={e.host_name ?? "—"} />
             <Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} />
             <Metric label="Events hosted" value={e.host_event_count?.toString() ?? "—"} />
-            <Metric label="Going" value={e.rsvp_count ? e.rsvp_count.toLocaleString() : "—"} />
+            <Metric label="Reported RSVPs" value={reportedRsvps(e)?.toLocaleString() ?? "Not published"} />
           </div>
         </Block>
         {e.tags?.length ? <Block title="Tags"><div className="flex flex-wrap gap-1.5">{e.tags.map((t) => <TagPill key={t} tag={t} />)}</div></Block> : null}

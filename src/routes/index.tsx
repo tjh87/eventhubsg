@@ -64,7 +64,7 @@ import { Countdown, useNow } from "@/components/Countdown";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
 import { Button } from "@/components/ui/button";
 import { AnalyticsMark, ArchetypesMark, ClusterMark, MiceMark } from "@/components/Marks";
-import { eventVenueCluster, VENUE_CLUSTERS } from "@/lib/analytics";
+import { eventVenueCluster, VENUE_CLUSTERS, reportedRsvps } from "@/lib/analytics";
 import logoMark from "@/assets/event-hub-sg-mark-transparent.png";
 import { miceStartingSoon } from "@/lib/mice";
 import { weekendOffsets } from "@/lib/mice-browsing";
@@ -1830,7 +1830,7 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
           </div>
           <Metric label="Followers" value={e.host_followers?.toLocaleString() ?? "—"} />
           <Metric label="Events" value={e.host_event_count?.toString() ?? "—"} />
-          <Metric label="Going" value={e.primary_source === "mice" ? "—" : e.rsvp_count.toString()} />
+          <Metric label="Reported RSVPs" value={reportedRsvps(e)?.toLocaleString() ?? "Not published"} />
         </div>
       </Section>
       <OrganiserHistory event={e} />

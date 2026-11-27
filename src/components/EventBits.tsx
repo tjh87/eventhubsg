@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { MiceMark } from "@/components/Marks";
 import type { FeedEvent } from "@/lib/workspace-events";
+import { exactRsvpCount } from "@/lib/rsvp-counts";
 
 export const CAT_CLASS = {
   AI: "text-cat-ai border-cat-ai/40 bg-cat-ai/15",
@@ -111,9 +112,11 @@ export function ApprovalPill() {
 }
 
 export function RsvpSignal({ n }: { n: number }) {
+  if (!exactRsvpCount(n)) return null;
   const hot = n >= 150;
   return (
     <span
+      title="Source-reported RSVPs at the latest import, not verified turnout; counts from other platforms are not added"
       className={cn(
         "inline-flex items-center gap-1 font-mono text-[11px] tabular-nums",
         hot ? "text-primary" : "text-muted-foreground",
@@ -126,7 +129,7 @@ export function RsvpSignal({ n }: { n: number }) {
         </span>
       ) : null}
       {hot && <Flame className="size-3" />}
-      {n} going
+      {n.toLocaleString()} RSVPs
     </span>
   );
 }
