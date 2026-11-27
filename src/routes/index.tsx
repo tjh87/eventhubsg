@@ -38,7 +38,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getAiUsage, getScrapeStatus } from "@/lib/status.functions";
 import { getMiceStatus } from "@/lib/mice-status.functions";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { eventsQuery, CATEGORY_LABEL, SOURCE_LABEL } from "@/lib/events";
+import { eventsQuery, SOURCE_LABEL } from "@/lib/events";
 import { miceQuery } from "@/lib/mice-query";
 import { matchesSearch } from "@/lib/search";
 import { combineWorkspaceEvents, feedHasSource, feedMatchesWhen, isActiveFeedEvent, type FeedEvent as EventRow } from "@/lib/workspace-events";
@@ -166,16 +166,6 @@ function Workspace() {
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 30);
     return [
-      {
-        id: "cat",
-        label: "Domain",
-        children: (["AI", "Tech", "Finance"] as const).map((c) => ({
-          id: `cat:${c}`,
-          label: CATEGORY_LABEL[c],
-          count: count((e) => e.category === c),
-          dot: CAT_DOT[c],
-        })),
-      },
       {
         id: "tag",
         label: "Tags",
