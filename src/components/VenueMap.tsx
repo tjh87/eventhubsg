@@ -3,12 +3,53 @@ import "leaflet/dist/leaflet.css";
 import type { Map as LMap, LayerGroup } from "leaflet";
 import { CLUSTER_CENTRES, type LatLng } from "@/lib/venue-geo";
 import type { VenueCluster } from "@/lib/analytics";
+import { externalEventHref } from "@/lib/event-urls";
 
 export type MapVenue = { key: string; label: string; cluster: VenueCluster; pos: LatLng; approximate: boolean; count: number; color: string;
   events: { id: string; title: string; when: string; href: string; external: boolean }[] };
 export type MapDistrict = { id: VenueCluster; label: string; count: number };
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function venuePopup(venue: MapVenue): HTMLElement {
+  const popup = document.createElement("div");
+  popup.className = "map-pop";
+  const title = document.createElement("strong");
+  title.textContent = venue.label;
+  popup.append(title);
+  if (venue.approximate) {
+    const hint = document.createElement("em");
+    hint.textContent = "Approximate spot in district";
+    popup.append(hint);
+  }
+  const list = document.createElement("ul");
+  for (const event of venue.events.slice(0, 8)) {
+    const item = document.createElement("li");
+    const href = event.external ? externalEventHref(event.href) : `/events/${encodeURIComponent(event.id)}`;
+    if (href) {
+      const link = document.createElement("a");
+      link.href = href;
+      if (event.external) {
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
+      link.textContent = event.title;
+      item.append(link);
+    } else {
+      item.append(document.createTextNode(event.title));
+    }
+    const when = document.createElement("span");
+    when.textContent = event.when;
+    item.append(when);
+    list.append(item);
+  }
+  popup.append(list);
+  if (venue.events.length > 8) {
+    const more = document.createElement("p");
+    more.className = "map-more";
+    more.textContent = `+${venue.events.length - 8} more`;
+    popup.append(more);
+  }
+  return popup;
+}
 
 export default function VenueMap({ venues, districts, focus, onDistrict }: { venues: MapVenue[]; districts: MapDistrict[]; focus: VenueCluster | null; onDistrict: (id: VenueCluster) => void }) {
   const el = useRef<HTMLDivElement>(null);
@@ -35,9 +76,7 @@ export default function VenueMap({ venues, districts, focus, onDistrict }: { ven
     }
     for (const v of venues) {
       const icon = L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="map-pin" style="--pin:${v.color}">${v.count}</div>` });
-      const list = v.events.slice(0, 8).map((e) => `<li><a href="${esc(e.href)}"${e.external ? ' target="_blank" rel="noopener"' : ""}>${esc(e.title)}</a><span>${esc(e.when)}</span></li>`).join("");
-      const more = v.events.length > 8 ? `<p class="map-more">+${v.events.length - 8} more</p>` : "";
-      L.marker(v.pos, { icon, title: v.label }).bindPopup(`<div class="map-pop"><strong>${esc(v.label)}</strong>${v.approximate ? '<em>Approximate spot in district</em>' : ""}<ul>${list}</ul>${more}</div>`, { maxWidth: 280 }).addTo(g);
+      L.marker(v.pos, { icon, title: v.label }).bindPopup(() => venuePopup(v), { maxWidth: 280 }).addTo(g);
     }
   };
 

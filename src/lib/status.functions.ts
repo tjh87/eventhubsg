@@ -69,9 +69,11 @@ export const getScrapeStatus = createServerFn({ method: "GET" }).handler(async (
       merged: last?.merged ?? 0,
       error: lastError || okError || countError
         ? "Status temporarily unavailable"
-        : last?.error
-          ? String(last.error).replace(/https?:\/\/\S+/g, "").slice(0, 160)
-          : null,
+        : last?.status === "error"
+          ? "Latest import failed"
+          : last?.status === "ok" && last.error
+            ? "Imported using fallback classification"
+            : null,
       events: count ?? 0,
       last_success: ok?.finished_at ?? null,
     });

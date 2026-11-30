@@ -2,8 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { generateIcs, type IcsEvent } from "@/lib/ics.server";
 
-// Last good feed kept in memory so a backend hiccup still serves a valid calendar.
-let lastGood: { key: string; body: string } | null = null;
+// Keep a bounded set of recent feeds so one subscription cannot displace all others.
+const MAX_CACHED_FEEDS = 12;
+const lastGood = new Map<string, string>();
 
 const CATEGORIES = ["AI", "Tech", "Finance"];
 const SOURCES = ["luma", "eventbrite", "meetup"];
@@ -13,13 +14,11 @@ export const Route = createFileRoute("/api/public/calendar/feed.ics")({
     handlers: {
       GET: async ({ request }) => {
         const url = new URL(request.url);
-        const categories = (url.searchParams.get("category") ?? "")
-          .split(",")
-          .filter((value) => CATEGORIES.includes(value));
-        const sources = (url.searchParams.get("source") ?? "")
-          .split(",")
-          .filter((value) => SOURCES.includes(value));
-        const cacheKey = url.search;
+        const requestedCategories = new Set((url.searchParams.get("category") ?? "").split(","));
+        const requestedSources = new Set((url.searchParams.get("source") ?? "").split(","));
+        const categories = CATEGORIES.filter((value) => requestedCategories.has(value));
+        const sources = SOURCES.filter((value) => requestedSources.has(value));
+        const cacheKey = `${categories.join(",")}:${sources.join(",")}`;
         const headers = {
           "Content-Type": "text/calendar; charset=utf-8",
           "Content-Disposition": 'inline; filename="event-hub-sg-events.ics"',
@@ -61,11 +60,16 @@ export const Route = createFileRoute("/api/public/calendar/feed.ics")({
               )
             : (data ?? []);
           const body = generateIcs(filtered as IcsEvent[]);
-          lastGood = { key: cacheKey, body };
+          lastGood.delete(cacheKey);
+          lastGood.set(cacheKey, body);
+          if (lastGood.size > MAX_CACHED_FEEDS) {
+            const oldest = lastGood.keys().next().value;
+            if (oldest !== undefined) lastGood.delete(oldest);
+          }
           return new Response(body, { headers });
         } catch (err) {
           console.error("ics feed error", err);
-          const body = lastGood?.key === cacheKey ? lastGood.body : generateIcs([]);
+          const body = lastGood.get(cacheKey) ?? generateIcs([]);
           return new Response(body, { headers });
         }
       },

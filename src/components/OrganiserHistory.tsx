@@ -1,3 +1,4 @@
+import { ExternalEventLink } from "@/components/ExternalEventLink";
 import { useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -50,7 +51,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 function Editions({ events }: { events: AnalyticsEvent[] }) {
   return <div className="mt-2 max-h-64 overflow-y-auto overscroll-contain divide-y divide-border">{events.map((event) => <div key={event.id} className="py-2">
-    <Button asChild variant="link" className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs"><a href={event.source_url} target="_blank" rel="noopener noreferrer">{event.title}<ArrowUpRight className="size-3 shrink-0"/></a></Button>
+    <Button asChild variant="link" className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs"><ExternalEventLink href={event.source_url} fallback={event.title}>{event.title}<ArrowUpRight className="size-3 shrink-0"/></ExternalEventLink></Button>
     <p className="mt-1 font-mono text-[10px] text-muted-foreground">{date(event.start_time)} · {event.venue_name ?? "Venue unannounced"}{event.rsvp_count > 0 ? ` · ${event.rsvp_count.toLocaleString()} reported RSVPs` : ""}</p>
   </div>)}</div>;
 }

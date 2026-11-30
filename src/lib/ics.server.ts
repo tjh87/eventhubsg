@@ -1,6 +1,8 @@
 // RFC 5545 calendar generation: CRLF endings, 75-octet folding (UTF-8 safe),
 // UTC timestamps, deterministic UIDs so subscribed calendars update in place.
 
+import { externalEventHref } from "./event-urls";
+
 export type IcsEvent = {
   id: string;
   title: string;
@@ -43,10 +45,11 @@ export function escapeText(s: string): string {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n?|\n/g, "\\n")
+    .replace(/\p{Cc}/gu, (character) => (character === "\t" ? character : ""));
 }
 
-function utc(d: string | Date): string {
+function utc(d: number): string {
   return new Date(d).toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
 }
 
@@ -62,29 +65,32 @@ export function generateIcs(events: IcsEvent[], name = "Event Hub SG · Tech, AI
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     "X-PUBLISHED-TTL:PT1H",
   ];
-  const stamp = utc(new Date());
+  const stamp = utc(Date.now());
   for (const e of events) {
-    const start = new Date(e.start_time);
-    const end = e.end_time ? new Date(e.end_time) : new Date(start.getTime() + 2 * 3600_000);
+    const start = Date.parse(e.start_time);
+    if (!Number.isFinite(start)) continue;
+    const listedEnd = e.end_time ? Date.parse(e.end_time) : NaN;
+    const end = listedEnd > start ? listedEnd : start + 2 * 3600_000;
+    const modified = Date.parse(e.updated_at);
+    const href = externalEventHref(e.source_url);
     const desc = [
       e.summary ?? e.title,
       ...(e.why_go?.length ? ["", "Why go:", ...e.why_go.map((w) => `• ${w}`)] : []),
-      "",
-      `RSVP: ${e.source_url}`,
+      ...(href ? ["", `RSVP: ${href}`] : []),
     ].join("\n");
     const loc = [e.venue_name, e.address, e.city].filter(Boolean).join(", ");
     lines.push(
       "BEGIN:VEVENT",
-      `UID:event_${e.id}@highsignal.events`,
+      `UID:${escapeText(`event_${e.id}@highsignal.events`)}`,
       `DTSTAMP:${stamp}`,
-      `LAST-MODIFIED:${utc(e.updated_at)}`,
+      `LAST-MODIFIED:${Number.isFinite(modified) ? utc(modified) : stamp}`,
       `DTSTART:${utc(start)}`,
       `DTEND:${utc(end)}`,
       `SUMMARY:${escapeText(e.title)}`,
       `DESCRIPTION:${escapeText(desc)}`,
       `LOCATION:${escapeText(loc)}`,
       `CATEGORIES:${escapeText(e.category)}`,
-      `URL:${e.source_url}`,
+      ...(href ? [`URL:${href}`] : []),
       "STATUS:CONFIRMED",
       "TRANSP:OPAQUE",
       "END:VEVENT",

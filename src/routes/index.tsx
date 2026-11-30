@@ -1,3 +1,5 @@
+import { ExternalEventLink } from "@/components/ExternalEventLink";
+import { externalEventHref } from "@/lib/event-urls";
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
@@ -254,7 +256,10 @@ function Workspace() {
         e.preventDefault();
         searchRef.current?.focus();
       }
-      if (e.key === "o" && active) window.open(active.source_url, "_blank");
+      if (e.key === "o" && active) {
+        const href = externalEventHref(active.source_url);
+        if (href) window.open(href, "_blank", "noopener,noreferrer");
+      }
       if (e.key === "g") setView((current) => (current === "list" ? "grid" : "list"));
     };
     window.addEventListener("keydown", onKey);
@@ -1646,27 +1651,23 @@ function EventCard({
             >
               Details
             </Button>
-            <a
+            <ExternalEventLink
               href={e.source_url}
-              target="_blank"
-              rel="noreferrer"
               onClick={openLink}
               aria-label={`Open ${e.title} on ${SOURCE_LABEL[e.primary_source]}`}
               className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-primary hover:underline"
             >
               Event <ArrowUpRight className="size-3" />
-            </a>
-            <a
+            </ExternalEventLink>
+            <ExternalEventLink
               href={e.source_url}
-              target="_blank"
-              rel="noreferrer"
               onClick={openLink}
               aria-label={`Get tickets for ${e.title}`}
               className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary hover:bg-primary/25"
             >
               <Ticket className="size-3" />
               {e.primary_source === "mice" ? "Register" : "Tickets"}
-            </a>
+            </ExternalEventLink>
             <Button
               variant="ghost"
               aria-expanded={expanded}
@@ -1711,10 +1712,10 @@ function EventCard({
               {e.description || e.summary || "No description provided."}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <a href={e.source_url} target="_blank" rel="noreferrer"
+              <ExternalEventLink href={e.source_url}
                 className="inline-flex items-center gap-1 rounded-sm bg-primary px-2 py-1 font-mono text-[10px] font-semibold text-primary-foreground">
                 <Ticket className="size-3" /> {e.primary_source === "mice" ? "Register" : "Get tickets"}{e.ticket_price ? ` · ${e.ticket_price}` : ""}
-              </a>
+              </ExternalEventLink>
               <TicketAvailability e={e} />
             </div>
           </div>
@@ -1777,22 +1778,18 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
           </div>
         )}
       </div>
-      <a
+      <ExternalEventLink
         href={e.source_url}
-        target="_blank"
-        rel="noreferrer"
         className={cn(
           "mt-5 flex items-center justify-center gap-1.5 rounded bg-primary font-semibold text-primary-foreground transition-opacity hover:opacity-90",
           mobile ? "h-12 text-sm" : "h-10 text-[13px]",
         )}
       >
         {e.primary_source === "mice" ? "Register on event website" : `RSVP on ${SOURCE_LABEL[e.primary_source]}`} <ArrowUpRight className="size-4" />
-      </a>
+      </ExternalEventLink>
       {e.primary_source !== "mice" && (
-        <a
+        <ExternalEventLink
           href={e.source_url}
-          target="_blank"
-          rel="noreferrer"
           className={cn(
             "mt-2 flex items-center justify-center gap-1.5 rounded border border-primary/40 font-semibold text-primary transition-colors hover:bg-primary/10",
             mobile ? "h-11 text-sm" : "h-9 text-[13px]",
@@ -1800,7 +1797,7 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
         >
           <Ticket className="size-4" />
           Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}
-        </a>
+        </ExternalEventLink>
       )}
       <Section title="Why go">
         <ul className="space-y-2">
