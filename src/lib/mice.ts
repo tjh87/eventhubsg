@@ -1,3 +1,5 @@
+import { externalEventHref } from "./event-urls";
+
 export const MICE_SOURCES = [
   { id: "singapore-expo", label: "Singapore EXPO", url: "https://www.singaporeexpo.com.sg/what-s-on/events-expo" },
   { id: "marina-bay-sands", label: "Marina Bay Sands", url: "https://www.marinabaysands.com/whats-on" },
@@ -66,14 +68,13 @@ export function miceSameEvent(a: Pick<MiceEvent, "title" | "start_time" | "venue
 export function normalizeMiceEvents(input: unknown, source: string, now: number): Omit<MiceEvent, "id" | "created_at" | "updated_at">[] {
   const rows = Array.isArray(input) ? input : input && typeof input === "object" ? Object.values(input).find(Array.isArray) ?? [] : [];
   const text = (v: unknown) => typeof v === "string" && v.trim() && !/^(?:null|undefined|n\/?a|tba|tbd)$/i.test(v.trim()) ? v.trim() : null;
-  const https = (v: unknown) => { try { const u = new URL(String(v)); return u.protocol === "https:" ? u.href : null; } catch { return null; } };
   const date = (v: unknown) => { const s = text(v); if (!s || !/^\d{4}-\d{2}-\d{2}(?:$|T.*(?:Z|[+-]\d{2}:\d{2})$)/.test(s)) return null; const t = Date.parse(s.length === 10 ? `${s}T00:00:00+08:00` : s); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
   return rows.flatMap((raw) => {
     if (!raw || typeof raw !== "object") return [];
     const r = raw as Record<string, unknown>;
     const title = text(r["title"]); const start_time = date(r["start_time"]);
     const venue_name = miceVenue(`${text(r["venue_name"]) ?? ""} ${text(r["address"]) ?? ""}`);
-    const source_url = https(r["source_url"]);
+    const source_url = externalEventHref(r["source_url"]);
     if (!title || !isMiceTitle(title) || !start_time || !venue_name || !source_url || r["is_mice"] !== true) return [];
     const end = date(r["end_time"]);
     const end_time = end && Date.parse(end) > Date.parse(start_time) ? end : null;
@@ -82,7 +83,7 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
     const date_only = r["date_only"] === true || /^\d{4}-\d{2}-\d{2}$/.test(String(r["start_time"])) || sgtMidnight;
     const event = { title, start_time, end_time, venue_name, source_url, source_links: [...new Set([source, source_url])], date_only,
       category: miceCategory(title, text(r["description"])),
-      address: text(r["address"]), description: text(r["description"]), image_url: https(r["image_url"]), ticket_price: text(r["ticket_price"]) };
+      address: text(r["address"]), description: text(r["description"]), image_url: externalEventHref(r["image_url"]) ?? null, ticket_price: text(r["ticket_price"]) };
     return miceActive(event, now) ? [event] : [];
   });
 }

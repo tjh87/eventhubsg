@@ -89,9 +89,10 @@ export async function classifyBatch(events: RawEvent[], usage?: AiUsage): Promis
   try {
     return { classes: await classifyBatchAI(events, usage), heuristic: false };
   } catch (error) {
-    const msg = (error as Error).message;
-    console.error("AI classify failed, using keyword fallback:", msg);
-    if (usage) usage.fallbackError = `AI sorting failed, used keyword fallback: ${msg}`.slice(0, 300);
+    console.error("AI classification failed; using keyword fallback", {
+      status: error instanceof GatewayError ? error.status : undefined,
+    });
+    if (usage) usage.fallbackError = "AI sorting failed; used keyword fallback";
     return { classes: classifyHeuristic(events), heuristic: true };
   }
 }
@@ -132,9 +133,8 @@ async function classifyBatchAI(events: RawEvent[], usage?: AiUsage): Promise<Cla
       usage.provider = openaiKey ? `openai/${modelId}` : modelId;
     }
   } catch (error) {
-    const status = (error as { statusCode?: number }).statusCode ?? 500;
-    const body = (error as { responseBody?: string }).responseBody ?? "";
-    throw new GatewayError(status, `AI ${status}: ${(error as Error).message} ${body}`.slice(0, 400));
+    const status = (error as { statusCode?: number } | null)?.statusCode ?? 500;
+    throw new GatewayError(status, "AI classification request failed");
   }
   const match = text.match(/\[[\s\S]*\]/);
   if (!match) return [];

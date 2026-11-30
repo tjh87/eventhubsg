@@ -1,9 +1,15 @@
 import { classifyBatch, type AiUsage, type RawEvent } from "./classify.server";
 import { eventUpdate, hasEventChanges } from "./event-changes";
+import { externalEventHref } from "./event-urls";
+import {
+  fetchProviderPage,
+  isProviderPlatform,
+  providerEventUrl,
+  readPageText,
+  type Platform,
+} from "./provider-pages.server";
 import { exactRsvpCount, meetupRsvpCount } from "./rsvp-counts";
 import type { Tables } from "@/integrations/supabase/types";
-
-type Platform = "luma" | "eventbrite" | "meetup";
 
 const FIELDS =
   "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number, only when explicitly shown), ticket_capacity (number, only when explicitly shown), tickets_sold (number, only when explicitly shown as sold/registered), tickets_remaining (number, only when explicitly shown as remaining/available), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number). Never estimate or invent ticket counts";
@@ -54,6 +60,7 @@ async function scrapeFirecrawl(platform: Platform, city: string, t = target(plat
       : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape",
     {
       method: "POST",
+      redirect: "error",
       // Cap slow scrapes so a hung page can't block the whole import.
       signal: AbortSignal.timeout(4 * 60_000),
       headers: useDirect
@@ -71,9 +78,12 @@ async function scrapeFirecrawl(platform: Platform, city: string, t = target(plat
       location: { country: "SG", languages: ["en"] },
     }),
   });
-  if (!res.ok)
-    throw new Error(`Firecrawl ${platform} ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const response = (await res.json()) as { data?: { json?: unknown }; json?: unknown };
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new Error(`Firecrawl ${platform} returned HTTP ${res.status}`);
+  }
+  const response = (await res.json()) as { success?: boolean; data?: { json?: unknown }; json?: unknown };
+  if (response.success === false) throw new Error(`Firecrawl ${platform} reported an unsuccessful scrape`);
   return normalizeScraped(response.data?.json ?? response.json, platform, city);
 }
 
@@ -86,12 +96,14 @@ async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
     u.searchParams.set("discover_place_api_id", "discplace-mUbtdfNjfWaLQ72");
     u.searchParams.set("pagination_limit", "50");
     if (cursor) u.searchParams.set("pagination_cursor", cursor);
-    const res = await fetch(u, { signal: AbortSignal.timeout(30_000) });
+    const res = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`Luma discover ${res.status}`);
     const d = (await res.json()) as { entries?: any[]; has_more?: boolean; next_cursor?: string };
     for (const x of d.entries ?? []) {
       const ev = x.event ?? {};
-      if (!ev.url || !ev.start_at || ev.location_type === "online") continue;
+      if (typeof ev.url !== "string" || !ev.url || !ev.start_at || ev.location_type === "online") continue;
+      const sourceUrl = providerEventUrl(`https://luma.com/${ev.url}`, "luma");
+      if (!sourceUrl) continue;
       const geo = ev.geo_address_info ?? {};
       const ti = x.ticket_info ?? {};
       out.push({
@@ -103,8 +115,8 @@ async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
         address: geo.full_address ?? undefined,
         city,
         source_platform: "luma",
-        source_url: canonicalUrl(`https://luma.com/${ev.url}`),
-        image_url: ev.cover_url ?? x.cover_image ?? undefined,
+        source_url: canonicalUrl(sourceUrl.href),
+        image_url: externalEventHref(ev.cover_url) ?? externalEventHref(x.cover_image),
         host_name: x.hosts?.[0]?.name ?? x.calendar?.name ?? undefined,
         rsvp_count: exactRsvpCount(x.guest_count),
         tickets_remaining: typeof ti.spots_remaining === "number" ? ti.spots_remaining : undefined,
@@ -119,24 +131,19 @@ async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
 }
 
 // Fill in missing cover pictures from the event's own page.
-async function fetchCover(url: string): Promise<string | undefined> {
+async function fetchCover(url: string, platform: Platform): Promise<string | undefined> {
   try {
-    const slug = url.match(/^https:\/\/(?:luma\.com|lu\.ma)\/([^/?#]+)/i)?.[1];
-    if (slug) {
-      const r = await fetch(`https://api.lu.ma/url?url=${slug}`, { signal: AbortSignal.timeout(10_000) });
-      if (r.ok) {
-        const d = (await r.json()) as { data?: { event?: { cover_url?: string } } };
-        if (d.data?.event?.cover_url) return d.data.event.cover_url;
-      }
+    if (platform === "luma") {
+      const cover = (await lumaPage(url)).cover;
+      if (cover) return cover;
     }
-    const r = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Mozilla/5.0" } });
-    if (!r.ok) return undefined;
-    const html = (await r.text()).slice(0, 300_000);
+    const response = await fetchProviderPage(url, platform);
+    if (!response) return undefined;
+    const html = await readPageText(response, 300_000);
     const m =
       html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)/i) ??
       html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/i);
-    const img = m?.[1]?.replace(/&amp;/g, "&");
-    return img && /^https:\/\//i.test(img) ? img : undefined;
+    return externalEventHref(m?.[1]?.replace(/&amp;/g, "&"));
   } catch {
     return undefined;
   }
@@ -147,7 +154,7 @@ async function fillCovers(events: RawEvent[]): Promise<RawEvent[]> {
   for (let i = 0; i < missing.length; i += 6) {
     await Promise.all(
       missing.slice(i, i + 6).map(async (e) => {
-        e.image_url = await fetchCover(e.source_url);
+        e.image_url = await fetchCover(e.source_url, e.source_platform);
       }),
     );
   }
@@ -170,13 +177,16 @@ function lumaPlain(node: any): string {
 const TRUNCATED = /…|\.\.\./;
 
 async function lumaPage(url: string): Promise<{ cover?: string | undefined; description?: string | undefined }> {
-  const slug = url.match(/^https:\/\/(?:luma\.com|lu\.ma)\/([^/?#]+)/i)?.[1];
+  const slug = providerEventUrl(url, "luma")?.pathname.split("/")[1];
   if (!slug) return {};
   try {
-    const r = await fetch(`https://api.lu.ma/url?url=${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(10_000) });
+    const r = await fetch(`https://api.lu.ma/url?url=${encodeURIComponent(slug)}`, {
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!r.ok) return {};
     const d = (await r.json()) as { data?: { event?: { cover_url?: string }; description_mirror?: unknown } };
-    const cover = typeof d.data?.event?.cover_url === "string" ? d.data.event.cover_url : undefined;
+    const cover = externalEventHref(d.data?.event?.cover_url);
     const text = lumaPlain(d.data?.description_mirror).replace(/\n{3,}/g, "\n\n").trim();
     return { cover, description: text ? text.slice(0, 4000) : undefined };
   } catch {
@@ -233,8 +243,11 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
       await Promise.all(events.slice(i, i + 6).map(async (event) => {
         event.rsvp_count = undefined;
         try {
-          const response = await fetch(event.source_url, { signal: AbortSignal.timeout(10_000) });
-          if (response.ok) event.rsvp_count = meetupRsvpCount(await response.text(), event.source_url);
+          const response = await fetchProviderPage(event.source_url, platform);
+          if (response) {
+            const html = await readPageText(response, 4 * 1024 * 1024);
+            event.rsvp_count = meetupRsvpCount(html, event.source_url);
+          }
         } catch { /* Hidden or unavailable counts remain unknown, never estimated. */ }
       }));
     }
@@ -247,13 +260,15 @@ export async function backfillCovers(): Promise<number> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("events")
-    .select("id,source_url")
+    .select("id,source_url,primary_source")
     .is("image_url", null)
+    .eq("city", "Singapore")
     .gte("start_time", new Date(Date.now() - 86400_000).toISOString())
     .limit(100);
   let n = 0;
   for (const row of data ?? []) {
-    const img = await fetchCover(row.source_url);
+    if (!isProviderPlatform(row.primary_source)) continue;
+    const img = await fetchCover(row.source_url, row.primary_source);
     if (img) {
       await supabaseAdmin.from("events").update({ image_url: img, updated_at: new Date().toISOString() }).eq("id", row.id);
       n++;
@@ -262,7 +277,12 @@ export async function backfillCovers(): Promise<number> {
   return n;
 }
 
-function normalizeScraped(json: unknown, platform: Platform, city: string): RawEvent[] {
+export function normalizeScraped(
+  json: unknown,
+  platform: Platform,
+  city: string,
+  now = Date.now(),
+): RawEvent[] {
   const result = Array.isArray(json)
     ? json
     : json && typeof json === "object"
@@ -287,70 +307,50 @@ function normalizeScraped(json: unknown, platform: Platform, city: string): RawE
     host_followers?: unknown;
     host_event_count?: unknown;
   };
-  const earliest = Date.now() - 12 * 60 * 60_000;
-  const allowedHost = {
-    luma: /(^|\.)(?:luma\.com|lu\.ma)$/i,
-    eventbrite: /(^|\.)eventbrite\.com$/i,
-    meetup: /(^|\.)meetup\.com$/i,
-  }[platform];
-  const normalizeUpcomingDate = (value: unknown) => {
-    const date = new Date(String(value ?? ""));
-    if (!Number.isFinite(date.getTime())) return undefined;
-    if (date.getTime() < earliest) {
-      const now = new Date();
-      date.setUTCFullYear(now.getUTCFullYear());
-      if (date.getTime() < earliest) date.setUTCFullYear(now.getUTCFullYear() + 1);
-    }
-    return date.toISOString();
+  const earliest = now - 12 * 60 * 60_000;
+  const parseDate = (value: unknown) => {
+    if (
+      typeof value !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
+    ) return undefined;
+    const timestamp = Date.parse(value);
+    return Number.isFinite(timestamp) ? timestamp : undefined;
   };
   const optionalCount = (value: unknown) => {
     if (value === null || value === undefined || value === "") return undefined;
     const count = Number(value);
     return Number.isInteger(count) && count >= 0 ? count : undefined;
   };
-  return ((result as Scraped[]) ?? [])
-    .filter((r) => {
-      const timestamp = Date.parse(normalizeUpcomingDate(r?.start_time) ?? "");
-      const url = String(r?.source_url ?? "");
-      const location = `${String(r?.location ?? "")} ${String(r?.address ?? "")}`;
-      const meetupContext = `${location} ${String(r?.host_name ?? "")} ${String(r?.title ?? "")}`;
-      const isUnqualifiedOnlineMeetup =
-        platform === "meetup" &&
-        /\bonline\b/i.test(location) &&
-        !/\bsingapore\b|\bsg\b/i.test(meetupContext);
-      let host = "";
-      try {
-        host = new URL(url).hostname;
-      } catch {
-        return false;
-      }
-      return (
-        r?.title &&
-        Number.isFinite(timestamp) &&
-        timestamp >= earliest &&
-        allowedHost.test(host) &&
-        !isUnqualifiedOnlineMeetup
-      );
-    })
-    .map((r) => {
-      const sold = optionalCount(r.tickets_sold);
-      const explicitRemaining = optionalCount(r.tickets_remaining);
-      const capacity = optionalCount(r.ticket_capacity);
-      const remaining = explicitRemaining ?? (capacity !== undefined && sold !== undefined
-        ? Math.max(0, capacity - sold)
-        : undefined);
-      return {
+  return (result as (Scraped | null)[]).flatMap((r) => {
+    if (!r?.title) return [];
+    const start = parseDate(r.start_time);
+    const sourceUrl = providerEventUrl(r.source_url, platform);
+    if (start === undefined || start < earliest || !sourceUrl) return [];
+
+    const location = `${String(r.location ?? "")} ${String(r.address ?? "")}`;
+    const meetupContext = `${location} ${String(r.host_name ?? "")} ${String(r.title)}`;
+    if (
+      platform === "meetup" &&
+      /\bonline\b/i.test(location) &&
+      !/\bsingapore\b|\bsg\b/i.test(meetupContext)
+    ) return [];
+
+    const end = parseDate(r.end_time);
+    const sold = optionalCount(r.tickets_sold);
+    const capacity = optionalCount(r.ticket_capacity);
+    const remaining = optionalCount(r.tickets_remaining) ??
+      (capacity !== undefined && sold !== undefined ? Math.max(0, capacity - sold) : undefined);
+    return [{
       title: String(r.title),
       description: r.description ? String(r.description) : undefined,
-      start_time: normalizeUpcomingDate(r.start_time) ?? new Date().toISOString(),
-      end_time: r.end_time ? normalizeUpcomingDate(r.end_time) : undefined,
+      start_time: new Date(start).toISOString(),
+      end_time: end !== undefined && end > start ? new Date(end).toISOString() : undefined,
       location: r.location ? String(r.location) : undefined,
       address: r.address ? String(r.address) : undefined,
       city,
       source_platform: platform,
-      source_url: canonicalUrl(String(r.source_url)),
-      image_url:
-        r.image_url && /^https:\/\//i.test(String(r.image_url)) ? String(r.image_url) : undefined,
+      source_url: canonicalUrl(sourceUrl.href),
+      image_url: externalEventHref(r.image_url),
       price_tier: r.price_tier ? String(r.price_tier) : undefined,
       tickets_sold: sold,
       tickets_remaining: remaining,
@@ -361,8 +361,8 @@ function normalizeScraped(json: unknown, platform: Platform, city: string): RawE
       host_name: r.host_name ? String(r.host_name) : undefined,
       host_followers: optionalCount(r.host_followers),
       host_event_count: optionalCount(r.host_event_count),
-      };
-    });
+    }];
+  });
 }
 
 // ---- Dedup ----
@@ -393,8 +393,8 @@ export function canonicalUrl(raw: string) {
     u.search = "";
     u.hostname = u.hostname
       .toLowerCase()
-      .replace(/^lu\.ma$/, "luma.com")
-      .replace(/^(www\.)?eventbrite\.[a-z.]+$/, "www.eventbrite.com");
+      .replace(/^(?:www\.)?(?:lu\.ma|luma\.com)$/, "luma.com")
+      .replace(/^(?:www\.)?eventbrite\.(?:com|sg)$/, "www.eventbrite.com");
     return u.toString().replace(/\/$/, "");
   } catch {
     return raw;
@@ -424,30 +424,32 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
   const summary: Record<string, unknown> = {};
 
   // Close out runs whose request was killed mid-scrape so they never stay "running" forever.
-  await supabaseAdmin
+  const { error: cleanupError } = await supabaseAdmin
     .from("ingestion_runs")
     .update({ status: "error", error: "timed out", finished_at: new Date().toISOString() })
     .eq("status", "running")
     .lt("started_at", new Date(Date.now() - 20 * 60_000).toISOString());
 
   // Single-flight: skip if another run started in the last 20 minutes and is still running.
-  const { data: busy } = await supabaseAdmin
+  const { data: busy, error: busyError } = await supabaseAdmin
     .from("ingestion_runs")
     .select("id")
     .eq("status", "running")
     .gte("started_at", new Date(Date.now() - 20 * 60_000).toISOString())
     .limit(1);
+  if (cleanupError || busyError) return { error: "Import status temporarily unavailable" };
   if (busy?.length) return { skipped: "another run in progress" };
 
   // Run platforms in parallel (3 concurrent scrapes, within the 6-connection budget).
   const results = await Promise.all(
     opts.platforms.map(async (platform) => {
-      const { data: run } = await supabaseAdmin
+      const { data: run, error: runError } = await supabaseAdmin
         .from("ingestion_runs")
         .insert({ platform, city: opts.city })
         .select("id")
         .single();
-      const runId = run?.id;
+      if (runError || !run) return [platform, { error: "Unable to start import" }] as const;
+      const runId = run.id;
       try {
         const raw = (await scrape(platform, opts.city)).slice(0, platform === "luma" ? 150 : 60);
         let kept = 0;
@@ -458,6 +460,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
       const { data: existingRows } = await supabaseAdmin
         .from("events")
         .select("*")
+        .eq("city", opts.city)
         .gte("start_time", from);
       const existing = (existingRows ?? []) as Existing[];
 
@@ -551,7 +554,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           error: usage.fallbackError ?? null,
           finished_at: new Date().toISOString(),
         })
-        .eq("id", runId ?? "");
+        .eq("id", runId);
         return [platform, { found: raw.length, kept, merged }] as const;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -562,8 +565,8 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             error: msg.slice(0, 500),
             finished_at: new Date().toISOString(),
           })
-          .eq("id", runId ?? "");
-        return [platform, { error: msg }] as const;
+          .eq("id", runId);
+        return [platform, { error: "Import failed" }] as const;
       }
     }),
   );

@@ -22,6 +22,9 @@ const Body = z.object({
   city: z.literal("Singapore").default("Singapore"),
   platforms: z
     .array(z.enum(["luma", "eventbrite", "meetup"]))
+    .min(1)
+    .max(3)
+    .transform((platforms) => [...new Set(platforms)])
     .default(["luma", "eventbrite", "meetup"]),
 });
 
@@ -31,7 +34,9 @@ export const Route = createFileRoute("/api/public/hooks/ingest")({
       POST: async ({ request }) => {
         const denied = await authenticateCronRequest(request);
         if (denied && !(await isSchedulerToken(request))) return denied;
-        const parsed = Body.safeParse(await request.json().catch(() => ({})));
+        const parsed = Body.safeParse(
+          request.body === null ? {} : await request.json().catch(() => undefined),
+        );
         if (!parsed.success) return Response.json({ error: "Invalid body" }, { status: 400 });
         const result = await runIngestion(parsed.data);
         return Response.json({ ok: true, result });

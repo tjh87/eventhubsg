@@ -1,3 +1,4 @@
+import { ExternalEventLink } from "@/components/ExternalEventLink";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
@@ -78,8 +79,8 @@ function Detail({ e }: { e: EventRow }) {
         <OrganiserHistory event={e} />
       </div>
       <aside className="space-y-4 md:sticky md:top-16 md:self-start">
-        <a href={e.source_url} target="_blank" rel="noreferrer" className="flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded bg-primary px-2 py-2 text-center text-sm font-semibold text-primary-foreground hover:opacity-90">RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4 shrink-0" /></a>
-        <a href={e.source_url} target="_blank" rel="noreferrer" className="flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded border border-primary/40 px-2 py-2 text-center text-sm font-semibold text-primary hover:bg-primary/10"><Ticket className="size-4 shrink-0" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</a>
+        <ExternalEventLink href={e.source_url} className="flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded bg-primary px-2 py-2 text-center text-sm font-semibold text-primary-foreground hover:opacity-90">RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4 shrink-0" /></ExternalEventLink>
+        <ExternalEventLink href={e.source_url} className="flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded border border-primary/40 px-2 py-2 text-center text-sm font-semibold text-primary hover:bg-primary/10"><Ticket className="size-4 shrink-0" />Get tickets{e.ticket_price ? ` · ${e.ticket_price}` : ""}</ExternalEventLink>
         <TicketAvailability e={e} />
         <div className="space-y-3 rounded border border-border bg-card p-4 text-sm">
           <Row icon={<CalendarDays className="size-4" />}>{date}</Row>

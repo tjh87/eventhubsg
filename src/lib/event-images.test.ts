@@ -16,3 +16,8 @@ test("missing and unsafe image URLs do not create image requests", () => {
   assert.deepEqual(eventImageCandidates(null), []);
   assert.deepEqual(eventImageCandidates("javascript:alert(1)"), []);
 });
+
+test("keeps a valid CDN image when it has no accessible original", () => {
+  const url = "https://img.evbuc.com/image.jpg?w=640";
+  assert.deepEqual(eventImageCandidates(url), [url]);
+});
