@@ -2091,7 +2091,7 @@ function Telemetry() {
                 {r.events} upcoming listed · {r.found} found / {r.kept} kept / {r.merged} merged
               </div>
               {r.status === "error" && <div>last success {ago(r.last_success)}</div>}
-              {r.error && <div className="line-clamp-2 text-destructive">{r.error}</div>}
+              {r.error && <div className="break-words text-destructive">{r.status === "error" ? "Why: " : ""}{r.error}</div>}
               {r.status === "ok" && r.found === 0 && (
                 <div className="text-warn">No listings returned last run</div>
               )}
@@ -2107,6 +2107,8 @@ function Telemetry() {
                 ? "ok"
                 : "idle";
           const kept = miceRows.reduce((n, r) => n + r.kept, 0);
+          const failures = miceRows.filter((r) => r.error);
+          const reasons = [...new Set(failures.map((r) => r.error))];
           const lastRun = miceRows.map((r) => r.finished_at).filter((v): v is string => !!v).sort().at(-1) ?? null;
           return (
             <div className="bg-background p-3">
@@ -2139,6 +2141,7 @@ function Telemetry() {
                 <div className="text-foreground">
                   {kept} kept across {miceRows.length} sources · Saturdays 07:00 SGT
                 </div>
+                {failures.length > 0 && <div className="break-words text-destructive">{failures.length} sources failed · Why: {reasons.join(" ")}</div>}
               </div>
             </div>
           );

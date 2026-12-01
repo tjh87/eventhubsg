@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { latestTimestamp } from "./analytics-version";
+import { importFailureReason } from "./import-failure";
 
 /** Bumps whenever any main or MICE import finishes — analytics polls this to stay current. */
 export const getAnalyticsVersion = createServerFn({ method: "GET" }).handler(async (): Promise<string> => {
@@ -70,7 +71,7 @@ export const getScrapeStatus = createServerFn({ method: "GET" }).handler(async (
       error: lastError || okError || countError
         ? "Status temporarily unavailable"
         : last?.status === "error"
-          ? "Latest import failed"
+          ? importFailureReason(last.error)
           : last?.status === "ok" && last.error
             ? "Imported using fallback classification"
             : null,
