@@ -43,6 +43,14 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { eventsQuery, SOURCE_LABEL } from "@/lib/events";
 import { miceQuery } from "@/lib/mice-query";
 import { matchesSearch } from "@/lib/search";
+import {
+  MAX_DAYS_AHEAD,
+  daysAheadCount,
+  daysAheadLabel,
+  daysAheadOffset,
+  daysAheadPreset,
+  typedDaysToOffset,
+} from "@/lib/days-ahead";
 import { combineWorkspaceEvents, feedHasSource, feedMatchesWhen, isActiveFeedEvent, type FeedEvent as EventRow } from "@/lib/workspace-events";
 import { BranchedMenu, type Branch } from "@/components/BranchedMenu";
 import {
@@ -2381,38 +2389,62 @@ function WhenFilterPanel({
 }
 
 
-/** Draggable slider picking how many days ahead (from today, Singapore time) the feed covers. */
+/** Slider plus a typed box picking how many days ahead (from today, Singapore time) the feed covers. */
 function DaysAheadSlider({ value, onChange }: { value: WhenFilter; onChange: (v: WhenFilter) => void }) {
   const today = sgToday();
-  const days =
-    value.from === today && value.to
-      ? Math.round((Date.parse(`${value.to}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400_000)
-      : null;
-  const inRange = days !== null && days <= 20;
-  const label = !inRange ? "Any" : days === 0 ? "Today only" : `Next ${days + 1} days`;
+  const offset = daysAheadOffset(value.from, value.to, today);
+  const count = daysAheadCount(offset);
+  const [draft, setDraft] = useState(count === null ? "" : String(count));
+  useEffect(() => {
+    setDraft(count === null ? "" : String(count));
+  }, [count]);
+  const apply = (n: number) => onChange({ ...value, from: sgToday(), to: sgToday(n), preset: daysAheadPreset(n) });
+  const clearWindow = () => onChange({ ...value, from: "", to: "", preset: "" });
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-muted-foreground">
         <span>Days ahead</span>
-        <span className="text-foreground">{label}</span>
+        <span className="flex items-center gap-1">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_DAYS_AHEAD}
+            value={draft}
+            placeholder="Any"
+            aria-label="Days ahead to view"
+            title={daysAheadLabel(offset)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              const n = typedDaysToOffset(e.target.value);
+              if (n !== null) apply(n);
+            }}
+            onBlur={() => {
+              const n = typedDaysToOffset(draft);
+              if (n === null) clearWindow();
+              else apply(n);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            }}
+            className="h-6 w-14 rounded border border-input bg-secondary/60 px-1.5 text-right font-mono text-[11px] text-foreground outline-none focus:border-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+          <span className="text-muted-foreground/70">days</span>
+        </span>
       </div>
       <input
         type="range"
         min={0}
-        max={20}
+        max={MAX_DAYS_AHEAD - 1}
         step={1}
-        value={inRange ? days : 20}
+        value={offset ?? MAX_DAYS_AHEAD - 1}
         aria-label="Days ahead"
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          const preset = n === 0 ? "today" : n === 6 ? "week" : n === 13 ? "14d" : n === 20 ? "21d" : "";
-          onChange({ ...value, from: sgToday(), to: sgToday(n), preset });
-        }}
+        onChange={(e) => apply(Number(e.target.value))}
         className="h-1.5 w-full cursor-pointer accent-primary"
       />
       <div className="flex justify-between font-mono text-[9px] text-muted-foreground/70">
-        <span>0</span>
-        <span>21</span>
+        <span>1</span>
+        <span>{MAX_DAYS_AHEAD}</span>
       </div>
     </div>
   );
