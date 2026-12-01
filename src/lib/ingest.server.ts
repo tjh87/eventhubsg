@@ -1,5 +1,6 @@
 import { classifyBatch, type AiUsage, type RawEvent } from "./classify.server";
 import { eventUpdate, hasEventChanges } from "./event-changes";
+import { fetchImport } from "./import-fetch.server";
 import { externalEventHref } from "./event-urls";
 import {
   fetchProviderPage,
@@ -54,20 +55,19 @@ async function scrapeFirecrawl(platform: Platform, city: string, t = target(plat
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const useDirect = Boolean(directKey);
   if (!useDirect && (!connectionKey || !lovableKey)) throw new Error("Firecrawl is not configured");
-  const res = await fetch(
+  const res = await fetchImport(
     useDirect
       ? "https://api.firecrawl.dev/v2/scrape"
       : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape",
     {
       method: "POST",
-      redirect: "error",
       // Cap slow scrapes so a hung page can't block the whole import.
       signal: AbortSignal.timeout(4 * 60_000),
       headers: useDirect
         ? { Authorization: `Bearer ${directKey}`, "Content-Type": "application/json" }
         : {
             Authorization: `Bearer ${lovableKey}`,
-            "X-Connection-Api-Key": connectionKey!,
+            "X-Connection-Api-Key": connectionKey ?? "",
             "Content-Type": "application/json",
           },
     body: JSON.stringify({
@@ -96,7 +96,7 @@ async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
     u.searchParams.set("discover_place_api_id", "discplace-mUbtdfNjfWaLQ72");
     u.searchParams.set("pagination_limit", "50");
     if (cursor) u.searchParams.set("pagination_cursor", cursor);
-    const res = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(30_000) });
+    const res = await fetchImport(u, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`Luma discover ${res.status}`);
     const d = (await res.json()) as { entries?: any[]; has_more?: boolean; next_cursor?: string };
     for (const x of d.entries ?? []) {
@@ -180,8 +180,7 @@ async function lumaPage(url: string): Promise<{ cover?: string | undefined; desc
   const slug = providerEventUrl(url, "luma")?.pathname.split("/")[1];
   if (!slug) return {};
   try {
-    const r = await fetch(`https://api.lu.ma/url?url=${encodeURIComponent(slug)}`, {
-      redirect: "error",
+    const r = await fetchImport(`https://api.lu.ma/url?url=${encodeURIComponent(slug)}`, {
       signal: AbortSignal.timeout(10_000),
     });
     if (!r.ok) return {};

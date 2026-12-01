@@ -1,5 +1,6 @@
 import { MICE_SOURCES, miceSameEvent, normalizeMiceEvents, type MiceEvent } from "./mice";
 import { eventUpdate } from "./event-changes";
+import { fetchImport } from "./import-fetch.server";
 
 export async function runMiceIngestion(sourceId: string) {
   const source = MICE_SOURCES.find((s) => s.id === sourceId);
@@ -18,8 +19,8 @@ export async function runMiceIngestion(sourceId: string) {
     const headers = new Headers({ "Content-Type": "application/json" });
     if (directKey) headers.set("Authorization", `Bearer ${directKey}`);
     else if (connectionKey && lovableKey) { headers.set("Authorization", `Bearer ${lovableKey}`); headers.set("X-Connection-Api-Key", connectionKey); }
-    const scrape = () => fetch(directKey ? "https://api.firecrawl.dev/v2/scrape" : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
-      method: "POST", headers, redirect: "error", signal: AbortSignal.timeout(240_000),
+    const scrape = () => fetchImport(directKey ? "https://api.firecrawl.dev/v2/scrape" : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
+      method: "POST", headers, signal: AbortSignal.timeout(240_000),
       body: JSON.stringify({ url: source.url, location: { country: "SG", languages: ["en"] }, onlyMainContent: true, waitFor: 3000,
         formats: [{ type: "json", prompt: `Today is ${new Date().toISOString().slice(0, 10)}. Extract all upcoming or ongoing MICE events (meetings, trade fairs, exhibitions, conferences, conventions) physically at Singapore EXPO, Sands Expo/Marina Bay Sands, Suntec, or another explicitly named Singapore convention/exhibition centre. Exclude shopping promotions, concerts, attractions, venue advertisements and events outside Singapore. Return an events array with title, description, start_time, end_time, date_only, venue_name, address, source_url (event detail URL, never the generic directory), image_url (published cover), ticket_price and is_mice=true. Use only explicitly published dates, year and location. Never change a past year into the current or next year. ISO dates must include timezone +08:00; use YYYY-MM-DD and date_only=true when only a date is published. Missing end time is null; for published inclusive date-only end dates return midnight +08:00 the following day. Do not invent events, prices, times or URLs. If no qualifying dated events are published return events: [].` }] }),
     });
