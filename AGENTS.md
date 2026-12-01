@@ -25,7 +25,8 @@
 - Paper is the default theme for first-time visitors; preserve any explicit theme saved on their device.
 - Shared Button renders delayed Radix tooltips from explicit hints, existing titles or icon labels; HelpHint provides tappable metric explanations under the root provider — keeps hints consistent without extra layout wrappers or duplicate native tips.
 - Event cards use a live Singapore-day predicate for today's highlight; shared EventImage resets per URL, retries once and tries source-CDN variants before a stable placeholder — daily rollover and transient image failures must not require reloads.
-- Ingestion via pg_cron: Luma every 5h, Eventbrite+Meetup every 12h (01:30/13:30 UTC, offset from Luma) → /api/public/hooks/ingest, authenticated by a private scheduler_config token (or LOVABLE_CRON_SECRET); scrapes as SG — keeps listings fresh without exposing spend.
+
+- Ingestion via pg_cron: one daily job `ingest-daily` at 23:00 UTC (07:00 SGT) imports Luma, Eventbrite and Meetup → /api/public/hooks/ingest, authenticated by a private scheduler_config token (or LOVABLE_CRON_SECRET); scrapes as SG — keeps listings fresh without exposing spend.
 - ingestion_runs is service-role only; the UI reads sanitized status via getScrapeStatus — raw error text stays private.
 - App is Singapore-only: queries, feed and ingestion are pinned to city = Singapore.
 - RSVP ingestion uses exact public Luma guest counts and requested-event Meetup going counts, never AI estimates, capacity, followers or ticket sales; unknown legacy zeros are not displayed as attendance.
