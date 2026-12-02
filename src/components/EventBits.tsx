@@ -4,6 +4,7 @@ import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { MiceMark } from "@/components/Marks";
 import type { FeedEvent } from "@/lib/workspace-events";
 import { exactRsvpCount } from "@/lib/rsvp-counts";
+import { miceEndDay } from "@/lib/mice-dates";
 
 export const CAT_CLASS = {
   AI: "text-cat-ai border-cat-ai/40 bg-cat-ai/15",
@@ -189,6 +190,12 @@ export function TicketAvailability({ e, compact = false }: { e: Pick<EventRow, "
       {label} <span className="font-normal opacity-70">· source</span>
     </span>
   );
+}
+
+export function MiceEndDate({ event }: { event: { start_time: string; end_time?: string | null; date_only?: boolean } }) {
+  const day = miceEndDay(event);
+  const label = day ? new Date(`${day}T12:00:00Z`).toLocaleDateString("en-SG", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }) : "unannounced";
+  return <span className="inline-block">Ends {label}</span>;
 }
 
 /** Start → end time with a green arrow; shows "end TBA" when no end is published. */

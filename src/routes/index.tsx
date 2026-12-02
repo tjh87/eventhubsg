@@ -69,6 +69,7 @@ import {
   MICE_GLOW_ACTIVE,
   TicketAvailability,
   TimeRange,
+  MiceEndDate,
 } from "@/components/EventBits";
 import { Countdown, useNow } from "@/components/Countdown";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
@@ -1734,7 +1735,7 @@ function EventCard({
 }
 
 function FeedTime({ e }: { e: EventRow }) {
-  return e.date_only ? <span>Time unannounced</span> : <TimeRange start={e.start_time} end={e.end_time} />;
+  return <>{e.date_only ? <span>Time unannounced</span> : <TimeRange start={e.start_time} end={e.end_time} />}{e.is_mice && <> · <MiceEndDate event={e} /></>}</>;
 }
 function EventThumbnail({ e }: { e: EventRow }) {
   return (

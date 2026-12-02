@@ -1,3 +1,5 @@
+- [x] Run imports now: Luma 16 kept, Eventbrite 8, Meetup 14; MICE 13/16 sources completed, 6 listings kept across sources, 3 Firecrawl HTTP 500 failures (Singapore EXPO, Marina Bay Sands, 10times EXPO).
+- [x] Show published MICE end dates in dedicated and merged listings/details; verified desktop/phone and corrected ATF to its source-published 4 December end; 138 tests passed.
 - [x] Verify source-reported attendee counts: checked 20 Luma and 26 Meetup listings, refreshed 34 stored figures, removed unsupported estimates, and verified RSVP/unknown displays; 65 tests passed.
 - [x] Tighten ticket inventory extraction to source-published figures only.
 - [x] Add organiser archive history, reported RSVP averages, recurring-event rate and conservative series with past editions; verified real five-event history on desktop, phone and standalone details; 107 tests passed.

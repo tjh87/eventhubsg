@@ -33,6 +33,7 @@
 - Ticket inventory is accepted only when a source explicitly publishes sold, remaining, or capacity figures; never infer sales from generic RSVP counts — keeps availability truthful.
 - Section marks (src/components/Marks.tsx) draw in currentColor and appear wherever a pill/header names that section — consistent branding.
 - Share CalendarDensityDots across calendars for consistent colours; confine Skyline to headers.
+- MICE end-date displays use miceEndDay to translate exclusive date-only ends into inclusive Singapore dates; never invent missing ends.
 - Organiser insights share the canonical paginated analytics archive and conservative host/venue/title series matching; RSVP averages and event-recurrence rates never imply verified turnout or repeat attendees, and history links use official sources rather than expired detail routes.
 
 - Retired personal ICS URLs return an empty, non-cached calendar without reading user records; obsolete attendance functions/hooks are removed, and Luma ingestion reads public discovery only — prevents personal tracking while keeping old subscriptions safe.
