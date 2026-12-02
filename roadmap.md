@@ -43,3 +43,4 @@
 - [x] Show a per-day event counter beside every date ribbon (green "N today" on the current day), counted with the live Singapore-day predicate so events already running still count; verified on desktop and phone, 101 tests passed.
 
 - [x] Remove attendance, private registration tracking, saved-event clashes and personal calendar controls; verified real event details and official links on desktop/phone, empty retired personal calendar and working public feed; 23 tests passed.
+- [x] Fix incompatible redirect settings across Luma discovery/details, Eventbrite/Meetup scraping and MICE imports; preserve credential-safe redirect rejection. Verified Luma 16 kept, Eventbrite 11, Meetup 5 after timeout retry and Singapore EXPO 3; 9 tests passed. Publishing is required to activate the corrected code for live scheduled imports.
