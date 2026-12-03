@@ -837,16 +837,16 @@ function QuickFilters({
   const none = !cats.some((c) => selected.has(`cat:${c}`));
   const allSources = !sources.some((source) => selected.has(`src:${source}`));
   const base =
-    "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-semibold transition-all active:scale-95";
+    "h-auto min-w-0 shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[11px] font-semibold transition-all active:scale-95 [&_svg]:size-3";
   return (
     <div
       className={cn(
         "border-b border-border",
-        desktop ? "px-3 py-2" : "px-4 py-3",
+        desktop ? "px-2 py-1.5" : "px-3 py-2",
       )}
     >
-      <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none]">
-        <button
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(4.25rem,max-content))] items-center gap-1">
+        <Button variant="ghost"
           onClick={onClearCats}
           className={cn(
             base,
@@ -856,11 +856,11 @@ function QuickFilters({
           )}
         >
           All
-        </button>
+        </Button>
         {cats.map((cat) => {
           const on = selected.has(`cat:${cat}`);
           return (
-            <button
+            <Button variant="ghost"
               key={cat}
               aria-pressed={on}
               onClick={() => onToggle(`cat:${cat}`)}
@@ -872,24 +872,21 @@ function QuickFilters({
                 <span className={cn("size-1.5 rounded-full", CAT_DOT[cat])} />
               )}
               {cat}
-            </button>
+            </Button>
           );
         })}
         {!desktop && onOpen && (
-          <button
+          <Button variant="ghost"
             onClick={onOpen}
             className={cn(base, "border-border bg-card text-muted-foreground")}
           >
             <SlidersHorizontal className="size-3" />
             More{selected.size > 0 && <span className="text-primary">{selected.size}</span>}
-          </button>
+          </Button>
         )}
-        <span className="ml-auto hidden shrink-0 font-mono text-[10px] text-muted-foreground sm:inline">
-          Tap several to combine
-        </span>
       </div>
-      <div className="mt-2 flex items-center gap-2 overflow-x-auto [scrollbar-width:none]">
-        <button
+      <div className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] items-center gap-1">
+        <Button variant="ghost"
           onClick={onClearSources}
           className={cn(
             base,
@@ -899,11 +896,11 @@ function QuickFilters({
           )}
         >
           All platforms
-        </button>
+        </Button>
         {sources.map((source) => {
           const on = selected.has(`src:${source}`);
           return (
-            <button
+            <Button variant="ghost"
               key={source}
               aria-pressed={on}
               onClick={() => onToggle(`src:${source}`)}
@@ -921,16 +918,15 @@ function QuickFilters({
               )}
               {SOURCE_LABEL[source]}
               {on && <Check className="size-3" />}
-            </button>
+            </Button>
           );
         })}
-        <button
+        <Button variant="ghost"
           onClick={onCalendar}
           aria-pressed={calendarActive}
           title="Calendar view"
           className={cn(
             base,
-            "ml-auto",
             calendarActive
               ? "border-go bg-go/15 text-go"
               : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
@@ -939,7 +935,7 @@ function QuickFilters({
           <CalendarDays className="size-3.5" />
           Calendar
           {calendarActive && <Check className="size-3" />}
-        </button>
+        </Button>
         <Link
           to="/analytics"
           title="Analytics studio"
