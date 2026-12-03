@@ -61,7 +61,6 @@ import {
   fmtDate,
   TagPill,
   CAT_CLASS,
-  CAT_SOLID,
   CAT_EDGE,
   CAT_GLOW,
   CAT_GLOW_ACTIVE,
@@ -227,8 +226,6 @@ function Workspace() {
     setMobileView("feed");
   }
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0] ?? null;
-  const clearCats = () =>
-    setSelected((current) => new Set([...current].filter((id) => !id.startsWith("cat:"))));
   const clearSources = () =>
     setSelected((current) => new Set([...current].filter((id) => !id.startsWith("src:"))));
   const toggle = (id: string) =>
@@ -299,7 +296,6 @@ function Workspace() {
                   selected={selected}
                   onToggle={toggle}
                   onOpen={() => setMobileView("filters")}
-                  onClearCats={clearCats}
                   onClearSources={clearSources}
                   calendarActive={false}
                   onCalendar={() => setMobileView("calendar")}
@@ -549,7 +545,6 @@ function Workspace() {
               <QuickFilters
                 selected={selected}
                 onToggle={toggle}
-                onClearCats={clearCats}
                 onClearSources={clearSources}
                 desktop
                 calendarActive={view === "calendar"}
@@ -817,7 +812,6 @@ function QuickFilters({
   selected,
   onToggle,
   onOpen,
-  onClearCats,
   onClearSources,
   desktop,
   calendarActive,
@@ -826,18 +820,15 @@ function QuickFilters({
   selected: Set<string>;
   onToggle: (id: string) => void;
   onOpen?: () => void;
-  onClearCats: () => void;
   onClearSources: () => void;
   desktop?: boolean;
   calendarActive: boolean;
   onCalendar: () => void;
 }) {
-  const cats = ["AI", "Tech", "Finance"] as const;
   const sources = ["luma", "eventbrite", "meetup", "mice"] as const;
-  const none = !cats.some((c) => selected.has(`cat:${c}`));
   const allSources = !sources.some((source) => selected.has(`src:${source}`));
   const base =
-    "h-auto min-w-0 shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[13px] font-semibold transition-all active:scale-95 [&_svg]:size-4";
+    "h-auto min-w-0 shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[12px] sm:px-2.5 sm:text-[13px] font-semibold transition-all active:scale-95 [&_svg]:size-4";
   return (
     <div
       className={cn(
@@ -846,46 +837,6 @@ function QuickFilters({
       )}
     >
       <div className="flex flex-wrap items-center gap-1">
-        <Button variant="ghost"
-          onClick={onClearCats}
-          className={cn(
-            base,
-            none
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-border bg-card text-muted-foreground",
-          )}
-        >
-          All
-        </Button>
-        {cats.map((cat) => {
-          const on = selected.has(`cat:${cat}`);
-          return (
-            <Button variant="ghost"
-              key={cat}
-              aria-pressed={on}
-              onClick={() => onToggle(`cat:${cat}`)}
-              className={cn(base, on ? CAT_SOLID[cat] : CAT_CLASS[cat])}
-            >
-              {on ? (
-                <Check className="size-3" />
-              ) : (
-                <span className={cn("size-1.5 rounded-full", CAT_DOT[cat])} />
-              )}
-              {cat}
-            </Button>
-          );
-        })}
-        {!desktop && onOpen && (
-          <Button variant="ghost"
-            onClick={onOpen}
-            className={cn(base, "border-border bg-card text-muted-foreground")}
-          >
-            <SlidersHorizontal className="size-3" />
-            More{selected.size > 0 && <span className="text-primary">{selected.size}</span>}
-          </Button>
-        )}
-      </div>
-      <div className="mt-1 flex flex-wrap items-center gap-1">
         <Button variant="ghost"
           onClick={onClearSources}
           className={cn(
@@ -971,6 +922,15 @@ function QuickFilters({
           <ClusterMark id="other" className="size-3.5 text-cat-tech" />
           Map
         </Link>
+        {!desktop && onOpen && (
+          <Button variant="ghost"
+            onClick={onOpen}
+            className={cn(base, "border-border bg-card text-muted-foreground")}
+          >
+            <SlidersHorizontal className="size-3" />
+            More{selected.size > 0 && <span className="text-primary">{selected.size}</span>}
+          </Button>
+        )}
       </div>
     </div>
   );
