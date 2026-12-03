@@ -837,7 +837,7 @@ function QuickFilters({
   const none = !cats.some((c) => selected.has(`cat:${c}`));
   const allSources = !sources.some((source) => selected.has(`src:${source}`));
   const base =
-    "h-auto min-w-0 shrink-0 inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 font-mono text-[11px] font-semibold transition-all active:scale-95 [&_svg]:size-3";
+    "h-auto min-w-0 shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[12px] font-semibold transition-all active:scale-95 [&_svg]:size-3.5";
   return (
     <div
       className={cn(
