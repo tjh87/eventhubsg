@@ -837,15 +837,15 @@ function QuickFilters({
   const none = !cats.some((c) => selected.has(`cat:${c}`));
   const allSources = !sources.some((source) => selected.has(`src:${source}`));
   const base =
-    "h-auto min-w-0 shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[11px] font-semibold transition-all active:scale-95 [&_svg]:size-3";
+    "h-auto min-w-0 shrink-0 inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 font-mono text-[11px] font-semibold transition-all active:scale-95 [&_svg]:size-3";
   return (
     <div
       className={cn(
         "border-b border-border",
-        desktop ? "px-2 py-1.5" : "px-3 py-2",
+        desktop ? "px-1.5 py-1" : "px-2 py-1",
       )}
     >
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(4.25rem,max-content))] items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Button variant="ghost"
           onClick={onClearCats}
           className={cn(
@@ -885,7 +885,7 @@ function QuickFilters({
           </Button>
         )}
       </div>
-      <div className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] items-center gap-1">
+      <div className="mt-1 flex flex-wrap items-center gap-1">
         <Button variant="ghost"
           onClick={onClearSources}
           className={cn(
@@ -921,6 +921,8 @@ function QuickFilters({
             </Button>
           );
         })}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-1">
         <Button variant="ghost"
           onClick={onCalendar}
           aria-pressed={calendarActive}
