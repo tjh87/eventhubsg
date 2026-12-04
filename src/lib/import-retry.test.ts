@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { retryImport } from "./import-retry.server";
+
+describe("MICE transient import recovery without real requests", () => {
+  it("recovers from the observed HTTP 500 failure", async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const response = await retryImport(async () => new Response("", { status: ++calls === 1 ? 500 : 200 }), { sleep: async (ms) => { delays.push(ms); } });
+    expect(response.status).toBe(200);
+    expect(calls).toBe(2);
+    expect(delays).toEqual([5000]);
+  });
+  it("stops after three retries when service errors persist", async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const response = await retryImport(async () => { calls++; return new Response("", { status: 503 }); }, { sleep: async (ms) => { delays.push(ms); } });
+    expect(response.status).toBe(503);
+    expect(calls).toBe(4);
+    expect(delays).toEqual([5000, 10000, 20000]);
+  });
+  it.each([400, 401, 402, 403, 404])("does not retry permanent HTTP %i failures", async (status) => {
+    let calls = 0;
+    await retryImport(async () => { calls++; return new Response("", { status }); }, { sleep: async () => { throw new Error("Must not wait"); } });
+    expect(calls).toBe(1);
+  });
+  it("retains the rate-limit recovery window", async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    await retryImport(async () => new Response("", { status: ++calls === 1 ? 429 : 200 }), { sleep: async (ms) => { delays.push(ms); } });
+    expect(delays).toEqual([62000]);
+  });
+  it("recovers from a network timeout", async () => {
+    let calls = 0;
+    const response = await retryImport(async () => { if (++calls === 1) throw new DOMException("Timeout", "TimeoutError"); return new Response("ok"); }, { sleep: async () => {} });
+    expect(calls).toBe(2);
+    expect(response.status).toBe(200);
+  });
+  it("caps retries at the eight-minute deadline", async () => {
+    let clock = 0;
+    let calls = 0;
+    const budgets: number[] = [];
+    const response = await retryImport(async (remaining) => { calls++; budgets.push(remaining); clock += 240000; return new Response("", { status: 500 }); }, { now: () => clock, sleep: async (ms) => { clock += ms; } });
+    expect(calls).toBe(2);
+    expect(budgets).toEqual([480000, 235000]);
+    expect(response.status).toBe(500);
+  });
+});

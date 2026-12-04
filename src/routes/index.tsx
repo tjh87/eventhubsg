@@ -7,6 +7,8 @@ import { createPortal } from "react-dom";
 import { Panel, PanelGroup } from "react-resizable-panels";
 import { PanelSlider } from "@/components/PanelSlider";
 import { ScrapeStatusIcon } from "@/components/StatusIndicator";
+import { ImportCountdown } from "@/components/ImportCountdown";
+import { nextScheduledImport } from "@/lib/import-schedule";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Search,
@@ -1926,15 +1928,7 @@ function Shortcuts() {
 
 /** Next scheduled scrape (UTC): all sources daily at 23:00 UTC (7am Singapore). */
 function nextRefreshMs(now: number) {
-  const slots: [number, number][] = [[23, 0]];
-  const d = new Date(now);
-  let best: number | null = null;
-  for (let day = 0; day <= 1; day++) {
-    for (const [h, m] of slots) {
-      const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + day, h, m);
-      if (t > now && (best === null || t < best)) best = t;
-    }
-  }
+  const best = nextScheduledImport("luma", now);
   return best === null ? null : best - now;
 }
 
@@ -2040,6 +2034,7 @@ function Telemetry() {
               </span>
             </div>
             <div className="mt-2 space-y-0.5 text-muted-foreground">
+              <ImportCountdown source={r.platform} />
               <div>
                 last run {ago(r.started_at)}
                 {r.started_at
@@ -2091,6 +2086,7 @@ function Telemetry() {
                 </span>
               </div>
               <div className="mt-2 space-y-0.5 text-muted-foreground">
+                <ImportCountdown source="mice" />
                 <div>
                   last run {ago(lastRun)}
                   {lastRun

@@ -1,6 +1,7 @@
 import { MICE_SOURCES, miceSameEvent, normalizeMiceEvents, type MiceEvent } from "./mice";
 import { eventUpdate } from "./event-changes";
 import { fetchImport } from "./import-fetch.server";
+import { retryImport } from "./import-retry.server";
 
 export async function runMiceIngestion(sourceId: string) {
   const source = MICE_SOURCES.find((s) => s.id === sourceId);
@@ -19,20 +20,15 @@ export async function runMiceIngestion(sourceId: string) {
     const headers = new Headers({ "Content-Type": "application/json" });
     if (directKey) headers.set("Authorization", `Bearer ${directKey}`);
     else if (connectionKey && lovableKey) { headers.set("Authorization", `Bearer ${lovableKey}`); headers.set("X-Connection-Api-Key", connectionKey); }
-    const scrape = () => fetchImport(directKey ? "https://api.firecrawl.dev/v2/scrape" : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
-      method: "POST", headers, signal: AbortSignal.timeout(240_000),
+    const scrape = (remainingMs: number) => fetchImport(directKey ? "https://api.firecrawl.dev/v2/scrape" : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
+      method: "POST", headers, signal: AbortSignal.timeout(Math.min(240_000, remainingMs)),
       body: JSON.stringify({ url: source.url, location: { country: "SG", languages: ["en"] }, onlyMainContent: true, waitFor: 3000,
         formats: [{ type: "json", prompt: `Today is ${new Date().toISOString().slice(0, 10)}. Extract all upcoming or ongoing MICE events (meetings, trade fairs, exhibitions, conferences, conventions) physically at Singapore EXPO, Sands Expo/Marina Bay Sands, Suntec, or another explicitly named Singapore convention/exhibition centre. Exclude shopping promotions, concerts, attractions, venue advertisements and events outside Singapore. Return an events array with title, description, start_time, end_time, date_only, venue_name, address, source_url (event detail URL, never the generic directory), image_url (published cover), ticket_price and is_mice=true. Use only explicitly published dates, year and location. Never change a past year into the current or next year. ISO dates must include timezone +08:00; use YYYY-MM-DD and date_only=true when only a date is published. Missing end time is null; for published inclusive date-only end dates return midnight +08:00 the following day. Do not invent events, prices, times or URLs. If no qualifying dated events are published return events: [].` }] }),
     });
-    // Firecrawl rate limits per minute; wait out the window and retry instead of failing.
-    let response = await scrape();
-    for (let attempt = 0; (response.status === 429 || response.status === 408) && attempt < 3; attempt++) {
-      await response.body?.cancel();
-      await new Promise((r) => setTimeout(r, 62_000 + Math.random() * 15_000));
-      response = await scrape();
-    }
+    const response = await retryImport(scrape);
     if (!response.ok) {
-      await response.body?.cancel();
+      const detail = await response.text();
+      console.error(`MICE scrape failed [${response.status}]`, source.id, detail.slice(0, 1000));
       throw new Error(`Firecrawl returned HTTP ${response.status}`);
     }
     const payload = await response.json() as { success?: boolean; data?: { json?: unknown }; json?: unknown };
