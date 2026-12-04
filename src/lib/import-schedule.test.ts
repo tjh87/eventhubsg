@@ -20,8 +20,9 @@ it("keeps all 16 MICE schedules staggered at their verified minute", () => {
 it("does not invent schedules for unknown sources", () => {
   expect(nextScheduledImport("unknown", Date.now())).toBeNull();
 });
-it("counts down seconds and handles days without negative values", () => {
-  expect(importCountdown(90061000, 0)).toBe("1d 1h 01m 01s");
-  expect(importCountdown(90061000, 1000)).toBe("1d 1h 01m 00s");
-  expect(importCountdown(0, 1000)).toBe("0h 00m 00s");
+it("counts down in whole minutes and handles days without negative values", () => {
+  expect(importCountdown(90061000, 0)).toBe("1d 1h 01m");
+  expect(importCountdown(90061000, 1000)).toBe("1d 1h 01m");
+  expect(importCountdown(90061000, 61000)).toBe("1d 1h 00m");
+  expect(importCountdown(0, 1000)).toBe("0h 00m");
 });

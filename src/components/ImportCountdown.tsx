@@ -5,7 +5,7 @@ import { importCountdown, nextScheduledImport } from "@/lib/import-schedule";
 
 export function ImportCountdown({ source }: { source: string }) {
   const hydrated = useHydrated();
-  const now = useNow(1000);
+  const now = useNow(30_000);
   const target = nextScheduledImport(source, now);
   if (target === null) return null;
   const time = hydrated ? new Date(target).toLocaleString("en-SG", { timeZone: "Asia/Singapore", dateStyle: "medium", timeStyle: "short" }) : "";
