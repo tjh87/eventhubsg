@@ -533,9 +533,9 @@ function Workspace() {
                     aria-label="Minimise filters"
                     title="Minimise filters"
                     onClick={() => filtersPanelRef.current?.collapse()}
-                    className="absolute right-1.5 top-[45%] z-10 grid size-7 cursor-pointer place-items-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="absolute right-1.5 top-[45%] z-10 grid size-[70px] cursor-pointer place-items-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                   >
-                    <PanelLeftClose className="size-4" />
+                    <PanelLeftClose className="size-[40px]" />
                   </button>
                 </>
               )}
