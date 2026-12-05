@@ -28,7 +28,7 @@
 - Ingestion via pg_cron: main sources daily 23:00 UTC, MICE Fridays 23:00–23:15 UTC (Saturday SGT); preserve scheduler authentication — verified active timings keep countdowns truthful.
 - Import run tables are service-role only; public status functions classify failures through import-failure.ts into fixed explanations — raw error text stays private.
 - Import API calls use fetchImport with manual redirect rejection, not redirect:error — supports Workers without forwarding service credentials.
-- MICE uses bounded import-retry for transient HTTP/network failures; import-schedule is the safe verified schedule snapshot shared by countdowns, updated alongside schedule changes — no manual runs or secret schedule commands in the browser.
+- MICE uses bounded import-retry for transient HTTP/network failures: 45-second attempts inside a three-minute budget, with four-minute stale-run detection so timed-out invocations cannot stay active; import-schedule is the safe verified schedule snapshot shared by countdowns, updated alongside schedule changes — no manual runs or secret schedule commands in the browser.
 - App is Singapore-only: queries, feed and ingestion are pinned to city = Singapore.
 - RSVP ingestion uses exact public Luma guest counts and requested-event Meetup going counts, never AI estimates, capacity, followers or ticket sales; unknown legacy zeros are not displayed as attendance.
 - Ticket inventory is accepted only when a source explicitly publishes sold, remaining, or capacity figures; never infer sales from generic RSVP counts — keeps availability truthful.

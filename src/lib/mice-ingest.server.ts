@@ -2,12 +2,13 @@ import { MICE_SOURCES, miceSameEvent, normalizeMiceEvents, type MiceEvent } from
 import { eventUpdate } from "./event-changes";
 import { fetchImport } from "./import-fetch.server";
 import { retryImport } from "./import-retry.server";
+import { IMPORT_RUN_STALE_MS, importAttemptTimeout } from "./import-budget";
 
 export async function runMiceIngestion(sourceId: string) {
   const source = MICE_SOURCES.find((s) => s.id === sourceId);
   if (!source) throw new Error("Unknown MICE source");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: busy, error: busyError } = await supabaseAdmin.from("mice_ingestion_runs").select("id").eq("source_url", source.url).eq("status", "running").gte("started_at", new Date(Date.now() - 10 * 60_000).toISOString()).limit(1);
+  const { data: busy, error: busyError } = await supabaseAdmin.from("mice_ingestion_runs").select("id").eq("source_url", source.url).eq("status", "running").gte("started_at", new Date(Date.now() - IMPORT_RUN_STALE_MS).toISOString()).limit(1);
   if (busyError) return { source: source.label, error: "Import status temporarily unavailable" };
   if (busy?.length) return { source: source.label, skipped: true };
   const { data: run, error: runError } = await supabaseAdmin.from("mice_ingestion_runs").insert({ source_url: source.url }).select("id").single();
@@ -21,7 +22,7 @@ export async function runMiceIngestion(sourceId: string) {
     if (directKey) headers.set("Authorization", `Bearer ${directKey}`);
     else if (connectionKey && lovableKey) { headers.set("Authorization", `Bearer ${lovableKey}`); headers.set("X-Connection-Api-Key", connectionKey); }
     const scrape = (remainingMs: number) => fetchImport(directKey ? "https://api.firecrawl.dev/v2/scrape" : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
-      method: "POST", headers, signal: AbortSignal.timeout(Math.min(240_000, remainingMs)),
+      method: "POST", headers, signal: AbortSignal.timeout(importAttemptTimeout(remainingMs)),
       body: JSON.stringify({ url: source.url, location: { country: "SG", languages: ["en"] }, onlyMainContent: true, waitFor: 3000,
         formats: [{ type: "json", prompt: `Today is ${new Date().toISOString().slice(0, 10)}. Extract all upcoming or ongoing MICE events (meetings, trade fairs, exhibitions, conferences, conventions) physically at Singapore EXPO, Sands Expo/Marina Bay Sands, Suntec, or another explicitly named Singapore convention/exhibition centre. Exclude shopping promotions, concerts, attractions, venue advertisements and events outside Singapore. Return an events array with title, description, start_time, end_time, date_only, venue_name, address, source_url (event detail URL, never the generic directory), image_url (published cover), ticket_price and is_mice=true. Use only explicitly published dates, year and location. Never change a past year into the current or next year. ISO dates must include timezone +08:00; use YYYY-MM-DD and date_only=true when only a date is published. Missing end time is null; for published inclusive date-only end dates return midnight +08:00 the following day. Do not invent events, prices, times or URLs. If no qualifying dated events are published return events: [].` }] }),
     });

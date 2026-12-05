@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { retryImport } from "./import-retry.server";
+import { IMPORT_ATTEMPT_TIMEOUT_MS, IMPORT_RETRY_BUDGET_MS, IMPORT_RUN_STALE_MS, importAttemptTimeout } from "./import-budget";
 
 describe("MICE transient import recovery without real requests", () => {
   it("recovers from the observed HTTP 500 failure", async () => {
@@ -35,13 +36,26 @@ describe("MICE transient import recovery without real requests", () => {
     expect(calls).toBe(2);
     expect(response.status).toBe(200);
   });
-  it("caps retries at the eight-minute deadline", async () => {
+  it("caps every scrape attempt at 45 seconds", () => {
+    expect(IMPORT_ATTEMPT_TIMEOUT_MS).toBe(45_000);
+    expect(importAttemptTimeout(180_000)).toBe(45_000);
+    expect(importAttemptTimeout(12_345)).toBe(12_345);
+    expect(importAttemptTimeout(0)).toBe(1);
+  });
+  it("finishes retries within three minutes and marks stale runs after four", async () => {
+    expect(IMPORT_RETRY_BUDGET_MS).toBe(180_000);
+    expect(IMPORT_RUN_STALE_MS).toBe(240_000);
     let clock = 0;
     let calls = 0;
     const budgets: number[] = [];
-    const response = await retryImport(async (remaining) => { calls++; budgets.push(remaining); clock += 240000; return new Response("", { status: 500 }); }, { now: () => clock, sleep: async (ms) => { clock += ms; } });
-    expect(calls).toBe(2);
-    expect(budgets).toEqual([480000, 235000]);
-    expect(response.status).toBe(500);
+    await expect(retryImport(async (remaining) => {
+      calls++;
+      budgets.push(remaining);
+      clock += importAttemptTimeout(remaining);
+      throw new DOMException("Timeout", "TimeoutError");
+    }, { now: () => clock, sleep: async (ms) => { clock += ms; } })).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(calls).toBe(4);
+    expect(budgets).toEqual([180_000, 130_000, 75_000, 10_000]);
+    expect(clock).toBe(180_000);
   });
 });

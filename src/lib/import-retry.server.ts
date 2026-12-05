@@ -1,3 +1,5 @@
+import { IMPORT_RETRY_BUDGET_MS } from "./import-budget";
+
 /** Bounded recovery for transient scrape failures; permanent auth/billing errors are not retried. */
 export async function retryImport(
   request: (remainingMs: number) => Promise<Response>,
@@ -5,7 +7,7 @@ export async function retryImport(
 ): Promise<Response> {
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const deadline = now() + 8 * 60_000;
+  const deadline = now() + IMPORT_RETRY_BUDGET_MS;
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
