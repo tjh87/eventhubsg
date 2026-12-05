@@ -8,7 +8,7 @@ import { Panel, PanelGroup } from "react-resizable-panels";
 import { PanelSlider } from "@/components/PanelSlider";
 import { ScrapeStatusIcon } from "@/components/StatusIndicator";
 import { ImportCountdown } from "@/components/ImportCountdown";
-import firecrawlLogo from "@/assets/firecrawl-logo.png.asset.json";
+import firecrawlLogo from "@/assets/firecrawl-transparent.png.asset.json";
 import { nextScheduledImport } from "@/lib/import-schedule";
 import { motion, AnimatePresence } from "motion/react";
 import {
