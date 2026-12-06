@@ -22,6 +22,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -47,6 +48,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -75,7 +77,7 @@ export type Database = {
       }
       events: {
         Row: {
-          additional_links: Json
+          additional_links: NonNullable<Json>
           address: string | null
           category: string
           city: string
@@ -104,8 +106,9 @@ export type Database = {
           venue_name: string | null
           why_go: string[]
         }
+        ComputedFields: never
         Insert: {
-          additional_links?: Json
+          additional_links?: NonNullable<Json>
           address?: string | null
           category: string
           city: string
@@ -135,7 +138,7 @@ export type Database = {
           why_go?: string[]
         }
         Update: {
-          additional_links?: Json
+          additional_links?: NonNullable<Json>
           address?: string | null
           category?: string
           city?: string
@@ -183,6 +186,7 @@ export type Database = {
           started_at: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           ai_calls?: number
           ai_input_tokens?: number
@@ -217,21 +221,44 @@ export type Database = {
         }
         Relationships: []
       }
+      luma_feed_owner: {
+        Row: {
+          created_at: string
+          id: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: boolean
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
       luma_registrations: {
         Row: {
           source_url: string
           status: string
           synced_at: string
+          user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           source_url: string
           status?: string
           synced_at?: string
+          user_id?: string | null
         }
         Update: {
           source_url?: string
           status?: string
           synced_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -245,7 +272,7 @@ export type Database = {
           end_time: string | null
           id: string
           image_url: string | null
-          source_links: Json
+          source_links: NonNullable<Json>
           source_url: string
           start_time: string
           ticket_price: string | null
@@ -253,6 +280,7 @@ export type Database = {
           updated_at: string
           venue_name: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           category?: string | null
@@ -262,7 +290,7 @@ export type Database = {
           end_time?: string | null
           id?: string
           image_url?: string | null
-          source_links?: Json
+          source_links?: NonNullable<Json>
           source_url: string
           start_time: string
           ticket_price?: string | null
@@ -279,7 +307,7 @@ export type Database = {
           end_time?: string | null
           id?: string
           image_url?: string | null
-          source_links?: Json
+          source_links?: NonNullable<Json>
           source_url?: string
           start_time?: string
           ticket_price?: string | null
@@ -301,6 +329,7 @@ export type Database = {
           started_at: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           error?: string | null
           finished_at?: string | null
@@ -330,6 +359,7 @@ export type Database = {
           id: number
           token: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           token?: string

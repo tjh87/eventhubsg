@@ -10,6 +10,7 @@ import {
   type Platform,
 } from "./provider-pages.server";
 import { exactRsvpCount, meetupRsvpCount } from "./rsvp-counts";
+import { syncConfiguredLumaRegistrations } from "./luma-registrations.server";
 import type { Tables } from "@/integrations/supabase/types";
 
 const FIELDS =
@@ -252,7 +253,13 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
     }
     return events;
   }
-  return enrichLuma(await fetchLumaDiscover(city));
+  const [discover, registrationSync] = await Promise.allSettled([
+    fetchLumaDiscover(city),
+    syncConfiguredLumaRegistrations(process.env["LUMA_ICS_URL"]),
+  ]);
+  if (registrationSync.status === "rejected") console.error("Luma registration sync failed:", registrationSync.reason);
+  if (discover.status === "rejected") throw discover.reason;
+  return enrichLuma(discover.value);
 }
 
 export async function backfillCovers(): Promise<number> {

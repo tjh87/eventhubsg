@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { LumaRegistrationProvider } from "@/hooks/use-luma-registrations";
 
 function NotFoundComponent() {
   return (
@@ -135,8 +136,10 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <TooltipProvider delayDuration={650} skipDelayDuration={150}>
-        <Outlet />
-        <Toaster position="top-center" richColors />
+        <LumaRegistrationProvider>
+          <Outlet />
+          <Toaster position="top-center" richColors />
+        </LumaRegistrationProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

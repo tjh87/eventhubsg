@@ -10,6 +10,7 @@ import { useNow } from "@/components/Countdown";
 import { isActiveEvent, reportedRsvps } from "@/lib/analytics";
 import { EventImage } from "@/components/EventImage";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
+import { LumaStatusDot } from "@/components/LumaRegistration";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
@@ -60,7 +61,7 @@ function Detail({ e }: { e: EventRow }) {
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0">
         {e.is_approval_required && <div className="mb-3 flex flex-wrap gap-1.5"><ApprovalPill /></div>}
-        <h1 className="text-2xl font-semibold leading-tight md:text-3xl">{e.title}</h1>
+        <div className="flex items-start gap-3"><h1 className="min-w-0 flex-1 text-2xl font-semibold leading-tight md:text-3xl">{e.title}</h1><LumaStatusDot event={e} className="mt-2" /></div>
         {e.summary && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{e.summary}</p>}
         <Block title="Why go">
           {e.why_go.length ? <ol className="space-y-3">{e.why_go.map((r, i) => <li key={i} className="flex gap-3 text-sm leading-relaxed"><span className="font-mono text-primary">{String(i + 1).padStart(2, "0")}</span>{r}</li>)}</ol>

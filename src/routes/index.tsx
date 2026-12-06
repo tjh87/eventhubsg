@@ -88,6 +88,7 @@ import { EventImage } from "@/components/EventImage";
 import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 import { SingaporeSkyline } from "@/components/SingaporeSkyline";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
+import { LumaAccountControl, LumaStatusDot } from "@/components/LumaRegistration";
 
 
 export const Route = createFileRoute("/")({
@@ -445,6 +446,7 @@ function Workspace() {
               <CalendarDays className="size-4" />
             </IconBtn>
           </div>
+          <LumaAccountControl />
           <FreshButton count={freshCount} active={freshOnly} onClick={openFresh} />
           <AlertBell alerts={alerts} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
@@ -712,6 +714,7 @@ function MobileHeader({
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
+          <LumaAccountControl compact />
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
@@ -1582,13 +1585,16 @@ function EventCard({
             {d.fullDay.toUpperCase()} {d.date.toUpperCase()} · <FeedTime e={e} /> SGT
           </span>
         </div>
-        <div
-          className={cn(
-            "font-semibold leading-snug",
-            mobile ? "line-clamp-2 text-[13px]" : "truncate text-[13px]",
-          )}
-        >
-          {e.title}
+        <div className="flex items-center gap-2">
+          <div
+            className={cn(
+              "min-w-0 flex-1 font-semibold leading-snug",
+              mobile ? "line-clamp-2 text-[13px]" : "truncate text-[13px]",
+            )}
+          >
+            {e.title}
+          </div>
+          <LumaStatusDot event={e} />
         </div>
         <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{e.summary}</p>
         <div className="mt-1 flex min-w-0 items-start gap-1 text-[11px] text-muted-foreground">
@@ -1733,9 +1739,12 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
           <ApprovalPill />
         </div>
       )}
-      <h2 className={cn("font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>
-        {e.title}
-      </h2>
+      <div className="flex items-start gap-3">
+        <h2 className={cn("min-w-0 flex-1 font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>
+          {e.title}
+        </h2>
+        <LumaStatusDot event={e} className="mt-1" />
+      </div>
       <p className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">
         {d.fullDay} {d.date} · <FeedTime e={e} />
         {e.ticket_price ? <> · {e.ticket_price}</> : null}

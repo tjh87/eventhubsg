@@ -1,6 +1,7 @@
 - [x] Add bounded retries for transient MICE failures without running imports; verified 36 checks and desktop/phone countdowns against active daily-main/weekly-MICE schedules. No import requests were made.
 - [x] Fix the latest Singapore EXPO and Marina Bay Sands timeout stalls without rerunning imports: 45-second attempts, three-minute retry budget and four-minute stale-run detection; 16 targeted checks passed.
 - [ ] Publish the retry/timeout fix and countdowns for the next automatic run; awaiting permission to publish.
+- [ ] Show a large green Approved dot or yellow Registered dot on event cards using the user's Luma data; verify which states the private Luma feed exposes and keep registration data private.
 - [x] Run imports now: Luma 16 kept, Eventbrite 8, Meetup 14; MICE 13/16 sources completed, 6 listings kept across sources, 3 Firecrawl HTTP 500 failures (Singapore EXPO, Marina Bay Sands, 10times EXPO).
 - [x] Show published MICE end dates in dedicated and merged listings/details; verified desktop/phone and corrected ATF to its source-published 4 December end; 138 tests passed.
 - [x] Verify source-reported attendee counts: checked 20 Luma and 26 Meetup listings, refreshed 34 stored figures, removed unsupported estimates, and verified RSVP/unknown displays; 65 tests passed.
