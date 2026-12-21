@@ -86,19 +86,26 @@ export type ClassifyResult = { classes: Classified[]; heuristic: boolean };
 
 export async function classifyBatch(events: RawEvent[], usage?: AiUsage): Promise<ClassifyResult> {
   if (!events.length) return { classes: [], heuristic: false };
-  try {
-    return { classes: await classifyBatchAI(events, usage), heuristic: false };
-  } catch (error) {
-    console.error("AI classification failed; using keyword fallback", {
-      status: error instanceof GatewayError ? error.status : undefined,
-    });
-    if (usage) usage.fallbackError = "AI sorting failed; used keyword fallback";
-    return { classes: classifyHeuristic(events), heuristic: true };
+  const failures: string[] = [];
+  const providers = [] as ("openai" | "lovable")[];
+  if (process.env.OPENAI_API_KEY) providers.push("openai");
+  if (process.env.LOVABLE_API_KEY) providers.push("lovable");
+  for (const provider of providers) {
+    try {
+      const classes = await classifyBatchAI(events, provider, usage);
+      return { classes, heuristic: false };
+    } catch (error) {
+      const code = error instanceof GatewayError ? error.status : "invalid-output";
+      failures.push(`${provider}:${code}`);
+      console.warn("AI classification failed", { provider, code });
+    }
   }
+  if (usage) usage.fallbackError = "Keyword fallback: " + (failures.join(", ") || "no provider configured");
+  return { classes: classifyHeuristic(events), heuristic: true };
 }
 
-async function classifyBatchAI(events: RawEvent[], usage?: AiUsage): Promise<Classified[]> {
-  const openaiKey = process.env['OPENAI_API_KEY'];
+async function classifyBatchAI(events: RawEvent[], source: "openai" | "lovable", usage?: AiUsage): Promise<Classified[]> {
+  const openaiKey = source === "openai" ? process.env.OPENAI_API_KEY : undefined;
   const apiKey = process.env['LOVABLE_API_KEY'];
   if (!openaiKey && !apiKey) throw new GatewayError(401, "AI is not configured");
   // Prefer the user's own OpenAI key (bills to their OpenAI account); else Lovable AI.
@@ -122,6 +129,8 @@ async function classifyBatchAI(events: RawEvent[], usage?: AiUsage): Promise<Cla
   try {
     const result = await generateText({
       model: provider.chat(modelId),
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(60_000),
       system: RULES,
       prompt: JSON.stringify(payload),
     });
@@ -137,11 +146,19 @@ async function classifyBatchAI(events: RawEvent[], usage?: AiUsage): Promise<Cla
     throw new GatewayError(status, "AI classification request failed");
   }
   const match = text.match(/\[[\s\S]*\]/);
-  if (!match) return [];
+  if (!match) throw new Error('Missing classification array');
   try {
     const parsed = JSON.parse(match[0]) as Classified[];
+    if (!Array.isArray(parsed) || parsed.length !== events.length ||
+        new Set(parsed.map(c => c.index)).size !== events.length ||
+        parsed.some(c => !Number.isInteger(c.index) || c.index < 0 || c.index >= events.length ||
+          !["AI", "Finance", "Tech", "Irrelevant"].includes(c.category) ||
+          !Number.isFinite(c.confidence) || c.confidence < 0 || c.confidence > 1 ||
+          typeof c.normalized_title !== "string" || typeof c.normalized_venue !== "string" ||
+          typeof c.summary !== "string" ||
+          ![c.tags, c.why_go].every(list => Array.isArray(list) && list.every(item => typeof item === "string"))))
+      throw new Error("Incomplete classification");
     return parsed
-      .filter((c) => typeof c.index === "number" && c.index < events.length)
       .map((c) => ({
         ...c,
         why_go: (c.why_go ?? []).slice(0, 3),
@@ -149,6 +166,6 @@ async function classifyBatchAI(events: RawEvent[], usage?: AiUsage): Promise<Cla
         confidence: Math.max(0, Math.min(1, Number(c.confidence) || 0)),
       }));
   } catch {
-    return [];
+    throw new Error('Invalid classification response');
   }
 }
