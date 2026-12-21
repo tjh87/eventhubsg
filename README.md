@@ -20,7 +20,7 @@ The app is designed to balance discoverability, trust, and operational resilienc
 ## 🌐 Live app
 
 - App: https://eventhubsg.lovable.app
-- Lovable project: https://lovable.dev
+- Lovable project: https://lovable.dev/projects/f681451a-7726-42c1-bc41-2ec805040190
 
 ## ✨ Why EventHubSG
 
@@ -43,13 +43,14 @@ Singapore’s event scene is fragmented across multiple platforms and formats. E
 
 ## 🧩 Core features
 
-- Multi-source event ingestion from Luma, Eventbrite, and Meetup
+- Multi-source event ingestion from Luma, Eventbrite, Meetup, and Singapore MICE venues
+- Firecrawl-assisted retrieval of Meetup and Eventbrite listings
 - AI-assisted categorization and relevance filtering
 - Cross-platform deduplication and normalization
 - Singapore-only discovery logic and source quality heuristics
 - Public calendar feed generation in ICS format
 - Event detail enrichment with host metrics, venue details, and direct RSVP links
-- User-specific saved plans, attendance tracking, and personalized reminders
+- Private Luma registration markers for signed-in users, subject to owner-scoped access
 - Resilient, production-minded feed and ingestion flows
 
 ## 🏗️ Platform approach
@@ -58,7 +59,7 @@ The project is built with a modern TypeScript stack and a resilient app architec
 
 - Frontend: React + Vite + TanStack Start
 - Styling: Tailwind CSS
-- Data and auth: Supabase
+- Data and auth: Supabase / PostgreSQL, with Drizzle schema and migrations
 - AI integration: OpenAI-compatible model calls via the AI SDK
 - UI primitives: Radix UI + Lucide icons + Motion
 
@@ -97,13 +98,13 @@ A few important areas in the repository:
 
 Requirements:
 
-- Node.js 18+
+- A Node.js version compatible with the installed Vite and TanStack dependencies
 - npm
 
 Install and run:
 
 ```bash
-git clone <this-repository-url>
+git clone https://github.com/tjh87/eventhubsg.git
 cd eventhubsg
 npm install
 npm run dev
@@ -114,6 +115,16 @@ Then open the local application in your browser:
 ```text
 http://localhost:5173
 ```
+
+## Event data and calendar
+
+The ingestion pipeline classifies, deduplicates and updates Singapore events. Firecrawl assists with Meetup and Eventbrite retrieval; Luma events and MICE venues have their own source-specific handling. Ingestion is triggered through the authenticated `/api/public/hooks/ingest` route. Unchanged source data does not reset event freshness.
+
+The public calendar is available at `/api/public/calendar/feed.ics`. Dates and weekly boundaries use Singapore time; date-only listings do not acquire an invented event time. Analytics uses the historical event archive, while active workspace views filter expired events. RSVP and ticket figures are reported only when supported by source data.
+
+## Lovable workspace skills
+
+Workspace 2 contains six reusable Lovable skills for React quality, ingestion quality, PostgreSQL security, calendar and analytics accuracy, Firecrawl event retrieval, and Firecrawl integration documentation. These skills are stored in the Lovable workspace repository separately from this application's GitHub repository.
 
 ## 🔐 Security and privacy
 
