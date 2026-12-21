@@ -60,7 +60,7 @@ The project is built with a modern TypeScript stack and a resilient app architec
 - Frontend: React + Vite + TanStack Start
 - Styling: Tailwind CSS
 - Data and auth: Supabase / PostgreSQL, with Drizzle schema and migrations
-- AI integration: OpenAI-compatible model calls via the AI SDK
+- AI integration: OpenAI and the Lovable AI gateway via the AI SDK
 - UI primitives: Radix UI + Lucide icons + Motion
 
 Key operational principles in the implementation:
@@ -121,6 +121,10 @@ http://localhost:5173
 The ingestion pipeline classifies, deduplicates and updates Singapore events. Firecrawl assists with Meetup and Eventbrite retrieval; Luma events and MICE venues have their own source-specific handling. Ingestion is triggered through the authenticated `/api/public/hooks/ingest` route. Unchanged source data does not reset event freshness.
 
 The public calendar is available at `/api/public/calendar/feed.ics`. Dates and weekly boundaries use Singapore time; date-only listings do not acquire an invented event time. Analytics uses the historical event archive, while active workspace views filter expired events. RSVP and ticket figures are reported only when supported by source data.
+
+## AI classification and fallback
+
+Event batches are classified as AI, Tech, Finance or irrelevant. When configured, the classifier first uses OpenAI gpt-5-mini, then tries the Lovable AI gateway with Gemini 2.5 Flash if the OpenAI request fails or returns an incomplete response. If no configured AI provider produces a valid result, keyword matching is used instead. Existing AI enrichment is preserved when a fallback updates an existing event. The import status reports when keyword fallback was used.
 
 ## Lovable workspace skills
 
