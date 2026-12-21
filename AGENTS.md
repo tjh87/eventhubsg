@@ -38,3 +38,5 @@
 - Organiser insights share the canonical paginated analytics archive and conservative host/venue/title series matching; RSVP averages and event-recurrence rates never imply verified turnout or repeat attendees, and history links use official sources rather than expired detail routes.
 
 - Retired personal ICS URLs return an empty, non-cached calendar without reading user records. Luma discovery stays public; private registration markers use the configured ICS only after a signed-in owner claims it, with owner-scoped rows/RLS and explicit approval evidence required for green.
+
+- Before every push, review README.md against the changes and update it whenever needed to keep features, setup and operational behavior accurate. Include the README update in the same push when applicable.
