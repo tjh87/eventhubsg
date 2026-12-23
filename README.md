@@ -44,7 +44,7 @@ Singapore’s event scene is fragmented across multiple platforms and formats. E
 ## 🧩 Core features
 
 - Multi-source event ingestion from Luma, Eventbrite, Meetup, and Singapore MICE venues
-- Firecrawl-assisted retrieval of Meetup and Eventbrite listings
+- Firecrawl-assisted retrieval of Meetup and Eventbrite listings, with animated Firecrawl marks in import status and a reduced-motion alternative
 - AI-assisted categorization and relevance filtering
 - Cross-platform deduplication and normalization
 - Singapore-only discovery logic and source quality heuristics
