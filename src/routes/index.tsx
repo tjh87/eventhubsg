@@ -8,7 +8,7 @@ import { Panel, PanelGroup } from "react-resizable-panels";
 import { PanelSlider } from "@/components/PanelSlider";
 import { ScrapeStatusIcon } from "@/components/StatusIndicator";
 import { ImportCountdown } from "@/components/ImportCountdown";
-import firecrawlLogo from "@/assets/firecrawl-transparent.png.asset.json";
+
 import { nextScheduledImport } from "@/lib/import-schedule";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -2027,7 +2027,7 @@ function Telemetry() {
             <div className="flex items-center gap-1.5">
               <span className={cn("size-1.5 rounded-full", SRC_DOT[r.platform])} />
               <span>{SOURCE_LABEL[r.platform]}</span>
-              <img src={firecrawlLogo.url} alt="Firecrawl" title="Firecrawl" className="size-4 shrink-0 object-contain" />
+              <picture className="size-4 shrink-0"><source srcSet="/firecrawl-static.svg" media="(prefers-reduced-motion: reduce)" /><img src="/firecrawl-animated.svg" alt="Firecrawl" title="Firecrawl" className="size-4 object-contain" /></picture>
               <ScrapeStatusIcon status={r.status} found={r.found} className="ml-auto" />
               <span
                 className={cn(
@@ -2080,7 +2080,7 @@ function Telemetry() {
               <div className="flex items-center gap-1.5">
                 <MiceMark className="size-3.5 text-muted-foreground" />
                 <span>MICE</span>
-                <img src={firecrawlLogo.url} alt="Firecrawl" title="Firecrawl" className="size-4 shrink-0 object-contain" />
+                <picture className="size-4 shrink-0"><source srcSet="/firecrawl-static.svg" media="(prefers-reduced-motion: reduce)" /><img src="/firecrawl-animated.svg" alt="Firecrawl" title="Firecrawl" className="size-4 object-contain" /></picture>
                 <ScrapeStatusIcon status={status} found={kept} className="ml-auto" />
                 <span
                   className={cn(
