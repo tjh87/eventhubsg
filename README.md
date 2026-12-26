@@ -118,7 +118,7 @@ http://localhost:5173
 
 ## Event data and calendar
 
-The ingestion pipeline classifies, deduplicates and updates Singapore events. Firecrawl assists with Meetup and Eventbrite retrieval; Luma events and MICE venues have their own source-specific handling. Ingestion is triggered through the authenticated `/api/public/hooks/ingest` route. Unchanged source data does not reset event freshness.
+The ingestion pipeline classifies, deduplicates and updates Singapore events. Firecrawl assists with Meetup and Eventbrite retrieval; Luma events and MICE venues have their own source-specific handling. Ingestion is triggered through the authenticated `/api/public/hooks/ingest` route. Unchanged source data does not reset event freshness. MICE imports pass server-side Firecrawl timeouts with adaptive retry wait times inside the three-minute budget, skip individual failed event writes without aborting the rest of a source, and isolate failed or timed-out sources so remaining sources continue. When some MICE sources succeed and others are skipped, the status card shows `PARTIAL` with the skipped source names and sanitized reasons.
 
 The public calendar is available at `/api/public/calendar/feed.ics`. Dates and weekly boundaries use Singapore time; date-only listings do not acquire an invented event time. Analytics uses the historical event archive, while active workspace views filter expired events. RSVP and ticket figures are reported only when supported by source data.
 

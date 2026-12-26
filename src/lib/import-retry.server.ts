@@ -2,7 +2,7 @@ import { IMPORT_RETRY_BUDGET_MS } from "./import-budget";
 
 /** Bounded recovery for transient scrape failures; permanent auth/billing errors are not retried. */
 export async function retryImport(
-  request: (remainingMs: number) => Promise<Response>,
+  request: (remainingMs: number, attempt: number) => Promise<Response>,
   options: { sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
 ): Promise<Response> {
   const now = options.now ?? Date.now;
@@ -11,9 +11,9 @@ export async function retryImport(
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
-      response = await request(Math.max(1, deadline - now()));
+      response = await request(Math.max(1, deadline - now()), attempt);
     } catch (error) {
-      const transient = error instanceof Error && ["TypeError", "TimeoutError"].includes(error.name);
+      const transient = error instanceof Error && ["TypeError", "TimeoutError", "AbortError"].includes(error.name);
       const delay = 5000 * 2 ** attempt;
       if (!transient || attempt >= 3 || now() + delay >= deadline) throw error;
       await sleep(delay);

@@ -2064,16 +2064,20 @@ function Telemetry() {
           </div>
         ))}
         {(() => {
-          const status = miceRows.some((r) => r.status === "error" || r.status === "timed out")
-            ? "error"
-            : miceRows.some((r) => r.status === "running")
-              ? "running"
+          const failures = miceRows.filter((r) => r.status === "error" || r.status === "timed out" || r.error);
+          const succeeded = miceRows.filter((r) => r.status === "ok").length;
+          const status = miceRows.some((r) => r.status === "running")
+            ? "running"
+            : failures.length > 0
+              ? succeeded > 0
+                ? "partial"
+                : "error"
               : miceRows.length
                 ? "ok"
                 : "idle";
           const kept = miceRows.reduce((n, r) => n + r.kept, 0);
-          const failures = miceRows.filter((r) => r.error);
-          const reasons = [...new Set(failures.map((r) => r.error))];
+          const reasons = [...new Set(failures.map((r) => r.error).filter((v): v is string => !!v))];
+          const failedLabels = failures.map((r) => r.label).join(", ");
           const lastRun = miceRows.map((r) => r.finished_at).filter((v): v is string => !!v).sort().at(-1) ?? null;
           return (
             <div className="bg-background p-3">
@@ -2089,7 +2093,7 @@ function Telemetry() {
                       ? "bg-primary/15 text-primary"
                       : status === "error"
                         ? "bg-destructive/15 text-destructive"
-                        : status === "running"
+                        : status === "partial" || status === "running"
                           ? "bg-warn/15 text-warn"
                           : "text-muted-foreground",
                   )}
@@ -2108,7 +2112,13 @@ function Telemetry() {
                 <div className="text-foreground">
                   {kept} kept across {miceRows.length} sources · Saturdays 07:00 SGT
                 </div>
-                {failures.length > 0 && <div className="break-words text-destructive">{failures.length} sources failed · Why: {reasons.join(" ")}</div>}
+                {failures.length > 0 && (
+                  <div className={cn("break-words", status === "partial" ? "text-warn" : "text-destructive")}>
+                    {failures.length} of {miceRows.length} {failures.length === 1 ? "source" : "sources"} skipped
+                    {failedLabels ? ` (${failedLabels})` : ""}
+                    {reasons.length > 0 ? ` · Why: ${reasons.join(" ")}` : ""}
+                  </div>
+                )}
               </div>
             </div>
           );

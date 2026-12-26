@@ -20,6 +20,7 @@ export function scrapeStatusView(status: string, found = 1): ScrapeStatusView {
       : { icon: "empty", tone: "text-warn", label: "Last import succeeded but returned no listings" };
   }
   if (s === "running") return { icon: "running", tone: "text-warn", label: "Import running now" };
+  if (s === "partial") return { icon: "stalled", tone: "text-warn", label: "Completed with some skipped sources" };
   if (s === "error") return { icon: "failed", tone: "text-destructive", label: "Last import failed" };
   if (s === "timed out") return { icon: "stalled", tone: "text-warn", label: "Last import timed out" };
   if (s === "idle") return { icon: "pending", tone: "text-muted-foreground", label: "No import has run yet" };

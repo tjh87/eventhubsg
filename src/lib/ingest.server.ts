@@ -76,6 +76,7 @@ async function scrapeFirecrawl(platform: Platform, city: string, t = target(plat
       formats: [{ type: "json", prompt: t.goal }],
       onlyMainContent: true,
       waitFor: 3000,
+      timeout: 235_000,
       location: { country: "SG", languages: ["en"] },
     }),
   });
@@ -538,7 +539,10 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             : await supabaseAdmin.from("events")
                 .upsert({ ...baseRow, ...aiFields, updated_at: now }, { onConflict: "source_url" })
                 .select("*").single();
-          if (error) throw error;
+          if (error) {
+            console.error("event write skipped", platform, e.source_url, error.message);
+            continue;
+          }
           if (up) {
             if (dup) Object.assign(dup, up);
             else existing.push(up);

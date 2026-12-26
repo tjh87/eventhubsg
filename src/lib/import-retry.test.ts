@@ -58,4 +58,14 @@ describe("MICE transient import recovery without real requests", () => {
     expect(budgets).toEqual([180_000, 130_000, 75_000, 10_000]);
     expect(clock).toBe(180_000);
   });
+  it("retries AbortError and passes the attempt index for adaptive timeouts", async () => {
+    const attempts: number[] = [];
+    const response = await retryImport(async (_remaining, attempt) => {
+      attempts.push(attempt);
+      if (attempt === 0) throw new DOMException("Aborted", "AbortError");
+      return new Response("ok");
+    }, { sleep: async () => {} });
+    expect(attempts).toEqual([0, 1]);
+    expect(response.status).toBe(200);
+  });
 });
