@@ -37,6 +37,9 @@ export function sourceHealth(runs: SourceRun[], now: number) {
     const durations = attempts
       .flatMap((r) => {
         const ms = r.finished_at ? Date.parse(r.finished_at) - Date.parse(r.started_at) : NaN;
+        // Older abandoned jobs were marked failed days after the worker stopped.
+        // The cleanup timestamp is not a measured scrape duration.
+        if (r.status !== "ok" && ms > IMPORT_RUN_STALE_MS) return [];
         return Number.isFinite(ms) && ms >= 0 ? [ms] : [];
       })
       .sort((a, b) => a - b);

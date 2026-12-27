@@ -57,6 +57,10 @@ describe("source health", () => {
       avg: 10500,
     });
   });
+  it("counts delayed cleanup as a failure without measuring idle weeks", () => {
+    const rows = sourceHealth([run("ok", 10), run("error", 3031931, 50)], now);
+    expect(rows[0]).toMatchObject({ rate: 0.5, avg: 10000, p95: 10000 });
+  });
   it("keeps private errors out of the response", () => {
     const rows = sourceHealth([{ ...run("error"), error: "provider private-key-123 429" }], now);
     expect(JSON.stringify(rows)).not.toContain("private-key");

@@ -344,3 +344,8 @@
 .map-pop { font-size:12px; } .map-pop em { display:block; color:var(--muted-foreground); font-size:10px; }
 .map-pop ul { margin:6px 0 0; padding:0; list-style:none; } .map-pop li { margin:0 0 5px; }
 .map-pop li span { display:block; color:var(--muted-foreground); font-size:10px; } .map-more { margin:0; font-size:10px; }
+
+/* Keep the hosted site's floating badge clear of the bottom navigation. */
+body:has(#lovable-badge) nav[aria-label="MICE navigation"] {
+  padding-bottom: max(48px, env(safe-area-inset-bottom));
+}

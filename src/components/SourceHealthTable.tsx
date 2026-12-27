@@ -146,8 +146,7 @@ export function SourceHealthTable({ rows }: { rows: SourceHealth[] }) {
         </table>
       </div>
       <p className="text-[10px] leading-4 text-muted-foreground">
-        Lowest success first. Skips and queued runs don’t affect success. Times cover finished
-        imports, including extraction and saving. Suntec pages now share one run.
+        Lowest success first. Skips and queued runs don’t affect success. Times cover extraction and saving. Late cleanup times are excluded. Suntec pages share one run.
       </p>
     </section>
   );
