@@ -1,3 +1,6 @@
+import { SINGAPORE_PLACE, discoverLuma } from "./alexandria.server";
+import { importAllEvents } from "./mice-ingest.server";
+import { refreshContext } from "./context-cache.server";
 import { completeListing, safety } from "./firecrawl.server";
 import { classifyBatch, type AiUsage, type RawEvent } from "./classify.server";
 import { eventUpdate, hasEventChanges } from "./event-changes";
@@ -97,7 +100,7 @@ async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
   let cursor: string | undefined;
   for (let page = 0; page < 5; page++) {
     const u = new URL("https://api.lu.ma/discover/get-paginated-events");
-    u.searchParams.set("discover_place_api_id", "discplace-mUbtdfNjfWaLQ72");
+    u.searchParams.set("discover_place_api_id", SINGAPORE_PLACE);
     u.searchParams.set("pagination_limit", "50");
     if (cursor) u.searchParams.set("pagination_cursor", cursor);
     const res = await fetchImport(u, { signal: AbortSignal.timeout(30_000) });
@@ -261,8 +264,11 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
     syncConfiguredLumaRegistrations(process.env["LUMA_ICS_URL"]),
   ]);
   if (registrationSync.status === "rejected") console.error("Luma registration sync failed:", registrationSync.reason);
-  if (discover.status === "rejected") throw discover.reason;
-  return enrichLuma(discover.value);
+  if (discover.status === "fulfilled" && discover.value.length) return enrichLuma(discover.value);
+  const fallback = await discoverLuma();
+  if (!fallback.length && discover.status === "rejected") throw discover.reason;
+  // Keep the fallback bounded. The ordinary run fills in descriptions on recovery.
+  return fallback;
 }
 
 // Rotate a single search through incomplete upcoming listings per daily run.
@@ -529,25 +535,27 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             category: c.category,
             confidence: c.confidence,
           };
+          // A brief Alexandria fallback must not erase richer Luma details.
+          const prior = platform === "luma" ? dup : undefined;
           const baseRow = {
             title: e.title,
-            description: e.description ?? null,
+            description: e.description ?? prior?.description ?? null,
             start_time: e.start_time,
             end_time: e.end_time ?? dup?.end_time ?? null,
             city: e.city,
-            venue_name: c.normalized_venue || e.location || null,
+            venue_name: c.normalized_venue || e.location || prior?.venue_name || null,
             address: e.address ?? dup?.address ?? null,
-            host_name: e.host_name ?? null,
-            host_followers: e.host_followers ?? null,
-            host_event_count: e.host_event_count ?? null,
+            host_name: e.host_name ?? prior?.host_name ?? null,
+            host_followers: e.host_followers ?? prior?.host_followers ?? null,
+            host_event_count: e.host_event_count ?? prior?.host_event_count ?? null,
             primary_source: platform,
             source_url: e.source_url,
             image_url: e.image_url ?? dup?.image_url ?? null,
-            is_approval_required: e.is_approval_required ?? false,
-            ticket_price: e.price_tier ?? null,
-            tickets_sold: e.tickets_sold ?? null,
-            tickets_remaining: e.tickets_remaining ?? null,
-            rsvp_count: e.rsvp_count ?? 0,
+            is_approval_required: e.is_approval_required ?? prior?.is_approval_required ?? false,
+            ticket_price: e.price_tier ?? prior?.ticket_price ?? null,
+            tickets_sold: e.tickets_sold ?? prior?.tickets_sold ?? null,
+            tickets_remaining: e.tickets_remaining ?? prior?.tickets_remaining ?? null,
+            rsvp_count: e.rsvp_count ?? prior?.rsvp_count ?? 0,
           };
           // Retain AI copy on unchanged source data: regenerated wording is not a source update.
           // Keyword fallback must also never replace existing AI enrichment.
@@ -604,8 +612,13 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
   );
   for (const [platform, result] of results) summary[platform] = result;
   await mergeDuplicates().catch((err) => console.error("duplicate merge failed", err));
+  const supplements = opts.platforms.length === 3 ? Promise.all([
+    importAllEvents().catch(() => { console.warn("AllEvents unavailable"); return {error:"Unavailable"}; }),
+    refreshContext().catch(() => { console.warn("Context refresh unavailable"); return {error:"Unavailable"}; }),
+  ]) : null;
   await backfillDetails().catch(() => console.warn("Detail search unavailable"));
   await backfillCovers().catch((err) => console.error("cover backfill failed", err));
+  if (supplements) [summary["allevents"], summary["context"]] = await supplements;
   return summary;
 }
 

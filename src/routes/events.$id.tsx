@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useNow } from "@/components/Countdown";
 import { isActiveEvent, reportedRsvps } from "@/lib/analytics";
 import { EventImage } from "@/components/EventImage";
+import { EventContext } from "@/components/EventContext";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
 import { LumaStatusDot } from "@/components/LumaRegistration";
 import { RelatedEventsStrip } from "@/components/RelatedEventsStrip";
@@ -105,6 +106,7 @@ function Detail({ e, pool }: { e: EventRow; pool: readonly Pick<EventRow, "id" |
             <Metric label="Events hosted" value={e.host_event_count?.toString() ?? "—"} />
             <Metric label="Reported RSVPs" value={reportedRsvps(e)?.toLocaleString() ?? "Not published"} />
           </div>
+          <EventContext event={e} />
         </Block>
         {e.tags?.length ? <Block title="Tags"><div className="flex flex-wrap gap-1.5">{e.tags.map((t) => <TagPill key={t} tag={t} />)}</div></Block> : null}
         <OrganiserHistory event={e} />

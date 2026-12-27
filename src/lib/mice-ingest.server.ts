@@ -1,3 +1,4 @@
+import { discoverAllEvents } from "./alexandria.server";
 import { MICE_SOURCES, miceSameEvent, normalizeMiceEvents, type MiceEvent } from "./mice";
 import { eventUpdate } from "./event-changes";
 import { fire, collectDetails, safety, completeListing } from "./firecrawl.server";
@@ -91,56 +92,7 @@ export async function runMiceIngestion(sourceId: string) {
     const missing = raw.find((e) => !e.address || !e.image_url || (!e.end_time && !e.date_only));
     if (missing)
       await completeListing(missing).catch(() => console.warn("Detail search unavailable"));
-    let kept = 0;
-    let merged = 0;
-    let skippedEvents = 0;
-    for (const event of raw) {
-      try {
-        const old = existing.find(
-          (e) => e.source_url === event.source_url || miceSameEvent(e, event),
-        );
-        if (old) {
-          const links = [...new Set([...old.source_links, ...event.source_links])].sort();
-          const candidate = {
-            ...event,
-            source_url: old.source_url,
-            source_links: links,
-            description: event.description ?? old.description,
-            image_url: event.image_url ?? old.image_url,
-            address: event.address ?? old.address,
-            ticket_price: event.ticket_price ?? old.ticket_price,
-            end_time: event.end_time ?? old.end_time,
-          };
-          const update = eventUpdate(old, candidate, new Date().toISOString());
-          if (update) {
-            const { error } = await supabaseAdmin
-              .from("mice_events")
-              .update(update)
-              .eq("id", old.id);
-            if (error) throw error;
-            if (links.length > old.source_links.length) merged++;
-            Object.assign(old, update);
-          }
-        } else {
-          const { data: inserted, error } = await supabaseAdmin
-            .from("mice_events")
-            .upsert(event, { onConflict: "source_url" })
-            .select("*")
-            .single();
-          if (error) throw error;
-          if (inserted) existing.push(inserted as unknown as MiceEvent);
-        }
-        kept++;
-      } catch (eventError) {
-        skippedEvents++;
-        console.error(
-          "MICE event write skipped",
-          source.id,
-          event.source_url,
-          eventError instanceof Error ? eventError.message : String(eventError),
-        );
-      }
-    }
+    const { kept, merged, skippedEvents } = await saveMiceEvents(raw, existing, source.id);
     const { error: finishError } = await supabaseAdmin
       .from("mice_ingestion_runs")
       .update({
@@ -177,4 +129,80 @@ export async function runMiceIngestion(sourceId: string) {
       error: "Import failed",
     };
   }
+}
+
+async function saveMiceEvents(
+  raw: ReturnType<typeof normalizeMiceEvents>,
+  existing: MiceEvent[],
+  sourceId: string,
+) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  let kept = 0;
+  let merged = 0;
+  let skippedEvents = 0;
+  for (const event of raw) {
+    try {
+      const old = existing.find(
+        (e) => e.source_url === event.source_url || miceSameEvent(e, event),
+      );
+      if (old) {
+        const links = [...new Set([...old.source_links, ...event.source_links])].sort();
+        // Supplement venue data without overwriting a more authoritative listing.
+        const candidate =
+          sourceId === "allevents" &&
+          (old.source_url !== event.source_url || (!old.date_only && event.date_only))
+            ? { source_links: links }
+            : {
+                ...event,
+                source_url: old.source_url,
+                source_links: links,
+                description: event.description ?? old.description,
+                image_url: event.image_url ?? old.image_url,
+                address: event.address ?? old.address,
+                ticket_price: event.ticket_price ?? old.ticket_price,
+                end_time: event.end_time ?? old.end_time,
+              };
+        const update = eventUpdate(old, candidate, new Date().toISOString());
+        if (update) {
+          const { error } = await supabaseAdmin.from("mice_events").update(update).eq("id", old.id);
+          if (error) throw error;
+          if (links.length > old.source_links.length) merged++;
+          Object.assign(old, update);
+        }
+      } else {
+        const { data: inserted, error } = await supabaseAdmin
+          .from("mice_events")
+          .upsert(event, { onConflict: "source_url" })
+          .select("*")
+          .single();
+        if (error) throw error;
+        if (inserted) existing.push(inserted as unknown as MiceEvent);
+      }
+      kept++;
+    } catch (eventError) {
+      skippedEvents++;
+      console.error(
+        "MICE event write skipped",
+        sourceId,
+        event.source_url,
+        eventError instanceof Error ? eventError.message : String(eventError),
+      );
+    }
+  }
+
+  return { kept, merged, skippedEvents };
+}
+
+export async function importAllEvents() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("mice_events")
+    .select("*")
+    .gte("start_time", new Date(Date.now() - 86400000).toISOString());
+  if (error) throw error;
+  const existing = data as unknown as MiceEvent[];
+  const raw = await discoverAllEvents(
+    new Set(existing.flatMap((e) => [e.source_url, ...e.source_links])),
+  );
+  return { found: raw.length, ...(await saveMiceEvents(raw, existing, "allevents")) };
 }

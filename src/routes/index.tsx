@@ -90,6 +90,7 @@ import { RelatedEventsStrip } from "@/components/RelatedEventsStrip";
 import { ACCESS_FILTERS, matchesAccessFilter, nearestMrt } from "@/lib/singapore-discovery";
 import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 import { SingaporeSkyline } from "@/components/SingaporeSkyline";
+import { EventContext } from "@/components/EventContext";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
 import { LumaAccountControl, LumaStatusDot } from "@/components/LumaRegistration";
 
@@ -1869,6 +1870,7 @@ function Inspector({
           <Metric label="Events" value={e.host_event_count?.toString() ?? "—"} />
           <Metric label="Reported RSVPs" value={reportedRsvps(e)?.toLocaleString() ?? "Not published"} />
         </div>
+        <EventContext event={e} />
       </Section>
       <OrganiserHistory event={e} />
       <Section title="Venue">
