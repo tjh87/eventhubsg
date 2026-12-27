@@ -1,3 +1,4 @@
+import {useFeatures} from "@/lib/features.functions";
 import { DistrictCard } from "@/components/DistrictCard";
 import { districtSummary } from "@/lib/district";
 import { useNow } from "@/components/Countdown";
@@ -43,6 +44,7 @@ function when(e: FeedEvent) {
 }
 
 function MapPage() {
+  const cards=useFeatures().data?.districts??true;
   const { data: events = [] } = useQuery({ ...eventsQuery, refetchInterval: 180_000 });
   const { data: mice = [] } = useQuery({ ...miceQuery, refetchInterval: 180_000 });
   const [cats, setCats] = useState<Set<string>>(new Set(CATS));
@@ -117,7 +119,7 @@ function MapPage() {
               <span className="flex items-center gap-1 whitespace-nowrap"><ClusterMark id={d.id} className="size-3" />{d.label}</span><span>{d.count}</span>
             </button>
           ))}
-          <p className="hidden px-1 pt-2 text-[10px] text-muted-foreground lg:block">Zoomed out, pins group by district — tap a bubble for events, venues and nearby MRT stations. Pin colour shows the venue's main category. Online and unannounced venues aren't mapped.</p>
+          <p className="hidden px-1 pt-2 text-[10px] text-muted-foreground lg:block">Zoomed out, pins group by district — tap a bubble to explore venues. Pin colour shows the venue's main category. Online and unannounced venues aren't mapped.</p>
         </aside>
         <main className="relative min-h-0 flex-1">
           <ClientOnly fallback={<div className="h-full w-full animate-pulse bg-muted" />}>
@@ -125,7 +127,7 @@ function MapPage() {
               <VenueMap venues={venues} districts={districts} focus={district} onDistrict={setDistrict} />
             </Suspense>
           </ClientOnly>
-          {district && summary && <DistrictCard district={district} summary={summary} onClose={()=>setDistrict(null)}/>}
+          {cards && district && summary && <DistrictCard district={district} summary={summary} onClose={()=>setDistrict(null)}/>}
         </main>
       </div>
     </div>

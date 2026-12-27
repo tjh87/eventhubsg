@@ -49,7 +49,7 @@ export function LumaRegistrationProvider({ children }: { children: ReactNode }) 
   });
   const signIn = useCallback(async (provider: SignInProvider) => {
     const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: window.location.origin,
+      redirect_uri: window.location.pathname === "/admin" ? window.location.origin+"/admin" : window.location.origin,
       ...(provider === "google" ? { extraParams: { prompt: "select_account" } } : {}),
     });
     if (result.error) toast.error("Sign-in did not complete");

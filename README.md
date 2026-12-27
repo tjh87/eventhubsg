@@ -191,3 +191,9 @@ This repository is optimized for a Singapore-focused event discovery use case an
 ---
 
 Built for discovery, filtering, and reliable event planning. 📍✨
+
+### Site administration
+
+Open [Admin](https://eventhubsg.lovable.app/admin) and sign in with Google. The initial administrator uses a one-time setup code supplied outside Git. The server checks its digest and atomically creates the owner record in the private Supabase Storage bucket `eventhub-settings`. Preserve this record. Subsequent changes require the same authenticated user ID. No feed subscription or Luma ownership grants site privileges.
+
+The listing provenance, MICE health table and district card switches default to on. Each controls site-wide visibility independently. Changes are read back on save and foreground pages refresh every 30 seconds. Basic MICE status, map filtering, ingestion and verification continue when the corresponding display is hidden.

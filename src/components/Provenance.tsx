@@ -1,3 +1,4 @@
+import {useFeatures} from "@/lib/features.functions";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, BookOpenCheck } from "lucide-react";
 import { MICE_SOURCES } from "@/lib/mice";
@@ -12,6 +13,7 @@ type Listing = {
   source_links?: string[];
 };
 export function Provenance({ event: e }: { event: Listing }) {
+  const enabled=useFeatures().data?.provenance??true;
   const id = e.id.replace(/^mice:/, "");
   const platform = e.primary_source ?? "mice";
   const sources =
@@ -27,8 +29,9 @@ export function Provenance({ event: e }: { event: Listing }) {
     queryKey: ["verification", id, sources],
     queryFn: () => getVerification({ data: { id, sources } }),
     staleTime: 300000,
-    retry: false,
+    enabled, retry: false,
   });
+  if(!enabled)return null;
   const check = data?.url === e.source_url ? data : null;
   // Before structured discovery shipped, public Luma discovery used the direct API.
   const historical =
