@@ -117,7 +117,22 @@ http://localhost:5173
 
 ## Event data and calendar
 
-The ingestion pipeline classifies, deduplicates and updates Singapore events. Firecrawl assists with Meetup and Eventbrite retrieval; Luma events and MICE venues have their own source-specific handling. Ingestion is triggered through the authenticated `/api/public/hooks/ingest` route. Unchanged source data does not reset event freshness. MICE imports pass server-side Firecrawl timeouts with adaptive retry wait times inside the three-minute budget, skip individual failed event writes without aborting the rest of a source, and isolate failed or timed-out sources so remaining sources continue. When some MICE sources succeed and others are skipped, the status card shows `PARTIAL` with the skipped source names and sanitized reasons.
+The ingestion pipeline classifies, deduplicates and updates Singapore events. Firecrawl assists with Meetup and Eventbrite retrieval; Luma events and MICE venues have their own source-specific handling. Ingestion is triggered through the authenticated `/api/public/hooks/ingest` route. Unchanged source data does not reset event freshness.
+
+### Firecrawl monitors and imports
+
+| Trigger (Singapore time) | Work |
+| --- | --- |
+| Friday 05:00 | SG Event Radar checks two web queries over the last seven days. The goal judge selects new Singapore conference, summit and hackathon pages from up to six candidates. |
+| Saturday 05:00 | Firecrawl compares 16 directory URLs. The first check establishes a baseline. Changed pages pass through a goal judge. |
+| Daily 07:00 | The authenticated main import processes Luma, Meetup and Eventbrite, rotates one targeted search through up to 100 incomplete upcoming listings and takes one queued Radar URL. |
+| Saturday 07:00–07:15 | Staggered callbacks process queued directory changes. Both Suntec page signals share one session. The former second-page callback takes an additional Radar URL. Empty queues skip extraction. |
+
+Firecrawl sends `monitor.page` to `/api/public/hooks/mice-ingest`. The server checks the custom header against a SHA-256 digest, validates monitor IDs and deduplicates each check and URL using private `mice_ingestion_runs` rows. Only the scheduler can start extraction. For monitor replacement or secret rotation update the Firecrawl webhook headers and the matching IDs or digest in `src/lib/monitor.server.ts`. Never commit the token. Monitor schedules are external to Git.
+
+Suntec uses Interact for up to ten views. Slow or empty directories can use Map. Batch extraction takes up to six previously unseen detail URLs on the same origin per run. Coverage depends on published links and dates. A targeted search can enrich one incomplete listing per venue run. Search matches the source URL and uses structured event times to verify addresses and end times.
+
+Extraction requests enable Firecrawl prompt injection checks and Markdown PII redaction. Structured fields receive separate local contact-pattern filtering before AI classification. These checks cannot guarantee complete removal. Monitoring, AI judging, extraction, interaction and search are billed separately. Each successful injection scan and Markdown redaction can add four credits apiece, so total savings depend on change volume. See [monitoring](https://docs.firecrawl.dev/features/monitoring) and [scrape options](https://docs.firecrawl.dev/api-reference/endpoint/scrape).
 
 The public calendar is available at `/api/public/calendar/feed.ics`. Dates and weekly boundaries use Singapore time; date-only listings do not acquire an invented event time. Analytics uses the historical event archive, while active workspace views filter expired events. RSVP and ticket figures are reported only when supported by source data.
 

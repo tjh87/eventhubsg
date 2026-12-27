@@ -2133,7 +2133,7 @@ function Telemetry() {
         {(() => {
           const failures = miceRows.filter((r) => r.status === "error" || r.status === "timed out" || r.error);
           const succeeded = miceRows.filter((r) => r.status === "ok").length;
-          const status = miceRows.some((r) => r.status === "running")
+          const status = miceRows.some((r) => r.status === "running" || r.status === "queued")
             ? "running"
             : failures.length > 0
               ? succeeded > 0
@@ -2177,7 +2177,7 @@ function Telemetry() {
                     : ""}
                 </div>
                 <div className="text-foreground">
-                  {kept} kept across {miceRows.length} sources · Saturdays 07:00 SGT
+                  {kept} kept across latest venue imports · Changes processed Saturdays from 07:00 SGT
                 </div>
                 {failures.length > 0 && (
                   <div className={cn("break-words", status === "partial" ? "text-warn" : "text-destructive")}>

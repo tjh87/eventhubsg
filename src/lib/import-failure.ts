@@ -1,6 +1,7 @@
 /** Only fixed explanations may cross the public status boundary; never echo provider text. */
 export function importFailureReason(error: string | null | undefined): string {
   const reason = (error ?? "").toLowerCase();
+  if (reason.includes("scrape_prompt_injection_detected")) return "Unsafe page content was blocked.";
   if (reason.includes("invalid redirect value")) return "Import could not start because of an incompatible request setting.";
   if (/timed? out|timeout|abort/.test(reason)) return "The import took too long and was stopped.";
   if (/429|rate.?limit|too many requests|too many pages/.test(reason)) return "The scraping service limited requests; this import could not finish.";

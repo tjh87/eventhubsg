@@ -1,3 +1,4 @@
+import { runMiceIngestion } from "@/lib/mice-ingest.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/api/public/hooks/ingest")({
           request.body === null ? {} : await request.json().catch(() => undefined),
         );
         if (!parsed.success) return Response.json({ error: "Invalid body" }, { status: 400 });
-        const result = await runIngestion(parsed.data);
+        const [result] = await Promise.all([runIngestion(parsed.data),runMiceIngestion("radar").catch(()=>console.warn("Radar unavailable"))]);
         return Response.json({ ok: true, result });
       },
     },

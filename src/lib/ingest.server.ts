@@ -1,3 +1,4 @@
+import { completeListing, safety } from "./firecrawl.server";
 import { classifyBatch, type AiUsage, type RawEvent } from "./classify.server";
 import { eventUpdate, hasEventChanges } from "./event-changes";
 import { fetchImport } from "./import-fetch.server";
@@ -73,7 +74,7 @@ async function scrapeFirecrawl(platform: Platform, city: string, t = target(plat
           },
     body: JSON.stringify({
       url: t.url,
-      formats: [{ type: "json", prompt: t.goal }],
+      ...safety, formats: ["markdown", { type: "json", prompt: t.goal }],
       onlyMainContent: true,
       waitFor: 3000,
       timeout: 235_000,
@@ -81,7 +82,8 @@ async function scrapeFirecrawl(platform: Platform, city: string, t = target(plat
     }),
   });
   if (!res.ok) {
-    await res.body?.cancel();
+    const problem=await res.json().catch(()=>null);
+    if(problem?.code==="SCRAPE_PROMPT_INJECTION_DETECTED")throw Error("SCRAPE_PROMPT_INJECTION_DETECTED");
     throw new Error(`Firecrawl ${platform} returned HTTP ${res.status}`);
   }
   const response = (await res.json()) as { success?: boolean; data?: { json?: unknown }; json?: unknown };
@@ -261,6 +263,25 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
   if (registrationSync.status === "rejected") console.error("Luma registration sync failed:", registrationSync.reason);
   if (discover.status === "rejected") throw discover.reason;
   return enrichLuma(discover.value);
+}
+
+// Rotate a single search through incomplete upcoming listings per daily run.
+async function backfillDetails() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const {data} = await supabaseAdmin.from("events")
+    .select("id,title,source_url,start_time,image_url,address,end_time,updated_at")
+    .eq("city","Singapore").gte("start_time",new Date().toISOString())
+    .or("image_url.is.null,address.is.null,end_time.is.null")
+    .order("start_time").order("id").limit(100);
+  if(!data?.length)return;
+  const original=data[Math.floor(Date.now()/86400000)%data.length]!;
+  const row={...original};
+  await completeListing(row);
+  const update=eventUpdate(original,{image_url:row.image_url,address:row.address,end_time:row.end_time},new Date().toISOString());
+  if(update){
+    const {error}=await supabaseAdmin.from("events").update(update).eq("id",row.id).eq("updated_at",original.updated_at);
+    if(error)throw error;
+  }
 }
 
 export async function backfillCovers(): Promise<number> {
@@ -471,6 +492,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
         .gte("start_time", from);
       const existing = (existingRows ?? []) as Existing[];
 
+
       for (let i = 0; i < raw.length; i += 20) {
         const batch = raw.slice(i, i + 20);
         const { classes, heuristic } = await classifyBatch(batch, usage);
@@ -511,16 +533,16 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             title: e.title,
             description: e.description ?? null,
             start_time: e.start_time,
-            end_time: e.end_time ?? null,
+            end_time: e.end_time ?? dup?.end_time ?? null,
             city: e.city,
             venue_name: c.normalized_venue || e.location || null,
-            address: e.address ?? null,
+            address: e.address ?? dup?.address ?? null,
             host_name: e.host_name ?? null,
             host_followers: e.host_followers ?? null,
             host_event_count: e.host_event_count ?? null,
             primary_source: platform,
             source_url: e.source_url,
-            image_url: e.image_url ?? null,
+            image_url: e.image_url ?? dup?.image_url ?? null,
             is_approval_required: e.is_approval_required ?? false,
             ticket_price: e.price_tier ?? null,
             tickets_sold: e.tickets_sold ?? null,
@@ -582,6 +604,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
   );
   for (const [platform, result] of results) summary[platform] = result;
   await mergeDuplicates().catch((err) => console.error("duplicate merge failed", err));
+  await backfillDetails().catch(() => console.warn("Detail search unavailable"));
   await backfillCovers().catch((err) => console.error("cover backfill failed", err));
   return summary;
 }

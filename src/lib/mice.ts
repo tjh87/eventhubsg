@@ -3,7 +3,7 @@ import { externalEventHref } from "./event-urls";
 export const MICE_SOURCES = [
   { id: "singapore-expo", label: "Singapore EXPO", url: "https://www.singaporeexpo.com.sg/what-s-on/events-expo" },
   { id: "marina-bay-sands", label: "Marina Bay Sands", url: "https://www.marinabaysands.com/whats-on" },
-  { id: "suntec-1", label: "Suntec · page 1", url: "https://www.sunteccity.com.sg/events" },
+  { id: "suntec-1", label: "Suntec · all pages", url: "https://www.sunteccity.com.sg/events" },
   { id: "suntec-2", label: "Suntec · page 2", url: "https://www.sunteccity.com.sg/events/2" },
   { id: "10times-expo", label: "10times · EXPO", url: "https://10times.com/venues/singapore-expo-convention-and-exhibition-centre" },
   { id: "10times-sands", label: "10times · Sands", url: "https://10times.com/venues/marina-bay-sands-singapore" },
@@ -65,7 +65,7 @@ export function miceSameEvent(a: Pick<MiceEvent, "title" | "start_time" | "venue
   const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
   return short.split(" ").length >= 3 && long.includes(short);
 }
-export function normalizeMiceEvents(input: unknown, source: string, now: number): Omit<MiceEvent, "id" | "created_at" | "updated_at">[] {
+export function normalizeMiceEvents(input: unknown, source: string, now: number, radar = false): Omit<MiceEvent, "id" | "created_at" | "updated_at">[] {
   const rows = Array.isArray(input) ? input : input && typeof input === "object" ? Object.values(input).find(Array.isArray) ?? [] : [];
   const text = (v: unknown) => typeof v === "string" && v.trim() && !/^(?:null|undefined|n\/?a|tba|tbd)$/i.test(v.trim()) ? v.trim() : null;
   const date = (v: unknown) => { const s = text(v); if (!s || !/^\d{4}-\d{2}-\d{2}(?:$|T.*(?:Z|[+-]\d{2}:\d{2})$)/.test(s)) return null; const t = Date.parse(s.length === 10 ? `${s}T00:00:00+08:00` : s); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
@@ -73,7 +73,7 @@ export function normalizeMiceEvents(input: unknown, source: string, now: number)
     if (!raw || typeof raw !== "object") return [];
     const r = raw as Record<string, unknown>;
     const title = text(r["title"]); const start_time = date(r["start_time"]);
-    const venue_name = miceVenue(`${text(r["venue_name"]) ?? ""} ${text(r["address"]) ?? ""}`);
+    const venue_name = miceVenue(`${text(r["venue_name"]) ?? ""} ${text(r["address"]) ?? ""}`) ?? (radar && /\bsingapore\b/i.test(String(r["address"])) ? text(r["venue_name"]) : null);
     const source_url = externalEventHref(r["source_url"]);
     if (!title || !isMiceTitle(title) || !start_time || !venue_name || !source_url || r["is_mice"] !== true) return [];
     const end = date(r["end_time"]);
