@@ -1,14 +1,26 @@
 import { createServerFn } from "@tanstack/react-start";
 import { MICE_SOURCES } from "./mice";
-import { importFailureReason } from "./import-failure";
-import { IMPORT_RUN_STALE_MS } from "./import-budget";
+import { sourceHealth, type SourceRun } from "./source-health";
+
 export const getMiceStatus = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("mice_ingestion_runs").select("source_url,status,started_at,finished_at,found,kept,merged,error").order("started_at", { ascending: false }).limit(200);
-  if (error) throw new Error("MICE import status temporarily unavailable");
-  return MICE_SOURCES.filter(s=>s.id!=="suntec-2").map((source) => {
-    const run = data?.find((r) => r.source_url === source.url);
-    const stale = run?.status === "running" && Date.parse(run.started_at) < Date.now() - IMPORT_RUN_STALE_MS;
-    return { ...source, status: stale ? "timed out" : run?.status ?? "idle", finished_at: run?.finished_at ?? null, found: run?.found ?? 0, kept: run?.kept ?? 0, error: stale ? importFailureReason("timed out") : run?.status === "error" ? importFailureReason(run.error) : null };
-  });
+  const now = Date.now();
+  const rows: SourceRun[] = [];
+  for (let from = 0; ; from += 500) {
+    const { data, error } = await supabaseAdmin
+      .from("mice_ingestion_runs")
+      .select("source_url,status,started_at,finished_at,found,kept,merged,error")
+      .in(
+        "source_url",
+        MICE_SOURCES.map((s) => s.url),
+      )
+      .gte("started_at", new Date(now - 90 * 86400000).toISOString())
+      .order("started_at", { ascending: false })
+      .order("id")
+      .range(from, from + 499);
+    if (error) throw new Error("MICE import status temporarily unavailable");
+    rows.push(...data);
+    if (data.length < 500) break;
+  }
+  return sourceHealth(rows, now);
 });

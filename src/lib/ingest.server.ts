@@ -1,5 +1,5 @@
 import { SINGAPORE_PLACE, discoverLuma } from "./alexandria.server";
-import { importAllEvents } from "./mice-ingest.server";
+import { recordChecks, type Verification } from "./provenance.server";
 import { refreshContext } from "./context-cache.server";
 import { completeListing, safety } from "./firecrawl.server";
 import { classifyBatch, type AiUsage, type RawEvent } from "./classify.server";
@@ -240,8 +240,8 @@ async function scrapeEventbrite(city: string): Promise<RawEvent[]> {
   return [...byUrl.values()];
 }
 
-async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
-  if (platform === "eventbrite") return fillCovers(await scrapeEventbrite(city));
+async function scrape(platform: Platform, city: string): Promise<{events: RawEvent[]; method:Verification["method"]}> {
+  if (platform === "eventbrite") return { events:await fillCovers(await scrapeEventbrite(city)), method:"Firecrawl Scrape" };
   if (platform === "meetup") {
     const events = await fillCovers(await scrapePublic(platform, city));
     // The event's public structured data is authoritative; search extraction is not.
@@ -257,18 +257,18 @@ async function scrape(platform: Platform, city: string): Promise<RawEvent[]> {
         } catch { /* Hidden or unavailable counts remain unknown, never estimated. */ }
       }));
     }
-    return events;
+    return {events, method:"Firecrawl Scrape"};
   }
   const [discover, registrationSync] = await Promise.allSettled([
     fetchLumaDiscover(city),
     syncConfiguredLumaRegistrations(process.env["LUMA_ICS_URL"]),
   ]);
   if (registrationSync.status === "rejected") console.error("Luma registration sync failed:", registrationSync.reason);
-  if (discover.status === "fulfilled" && discover.value.length) return enrichLuma(discover.value);
+  if (discover.status === "fulfilled" && discover.value.length) return {events:await enrichLuma(discover.value), method:"Official API"};
   const fallback = await discoverLuma();
   if (!fallback.length && discover.status === "rejected") throw discover.reason;
   // Keep the fallback bounded. The ordinary run fills in descriptions on recovery.
-  return fallback;
+  return {events:fallback, method:"Alexandria Structured"};
 }
 
 // Rotate a single search through incomplete upcoming listings per daily run.
@@ -485,7 +485,10 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
       if (runError || !run) return [platform, { error: "Unable to start import" }] as const;
       const runId = run.id;
       try {
-        const raw = (await scrape(platform, opts.city)).slice(0, platform === "luma" ? 150 : 60);
+        const {events,method}=await scrape(platform, opts.city);
+        const at=new Date().toISOString();
+        const verified:Verification[]=[];
+        const raw = events.slice(0, platform === "luma" ? 150 : 60);
         let kept = 0;
         let merged = 0;
         const usage: AiUsage = { calls: 0, input: 0, output: 0, provider: null };
@@ -563,7 +566,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             ? baseRow : { ...baseRow, ...aiFields };
           const now = new Date().toISOString();
           const update = dup ? eventUpdate(dup, candidate, now) : null;
-          if (dup && !update) { kept++; continue; }
+          if (dup && !update) { verified.push({id:dup.id,url:e.source_url,at,method}); kept++; continue; }
           const { data: up, error } = dup && update
             ? await supabaseAdmin.from("events").update(update).eq("id", dup.id).select("*").single()
             : await supabaseAdmin.from("events")
@@ -574,12 +577,14 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             continue;
           }
           if (up) {
+            verified.push({id:up.id,url:e.source_url,at,method});
             if (dup) Object.assign(dup, up);
             else existing.push(up);
           }
           kept++;
         }
       }
+      await recordChecks(platform,verified);
       await supabaseAdmin
         .from("ingestion_runs")
         .update({
@@ -612,13 +617,12 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
   );
   for (const [platform, result] of results) summary[platform] = result;
   await mergeDuplicates().catch((err) => console.error("duplicate merge failed", err));
-  const supplements = opts.platforms.length === 3 ? Promise.all([
-    importAllEvents().catch(() => { console.warn("AllEvents unavailable"); return {error:"Unavailable"}; }),
-    refreshContext().catch(() => { console.warn("Context refresh unavailable"); return {error:"Unavailable"}; }),
-  ]) : null;
+  const context = opts.platforms.length === 3
+    ? refreshContext().catch(() => { console.warn("Context refresh unavailable"); return {error:"Unavailable"}; })
+    : null;
   await backfillDetails().catch(() => console.warn("Detail search unavailable"));
   await backfillCovers().catch((err) => console.error("cover backfill failed", err));
-  if (supplements) [summary["allevents"], summary["context"]] = await supplements;
+  if (context) summary["context"] = await context;
   return summary;
 }
 

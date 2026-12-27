@@ -1,3 +1,6 @@
+import { DistrictCard } from "@/components/DistrictCard";
+import { districtSummary } from "@/lib/district";
+import { useNow } from "@/components/Countdown";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClientOnly } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -47,22 +50,24 @@ function MapPage() {
   const [district, setDistrict] = useState<VenueCluster | null>(null);
   const [range, setRange] = useState<"all" | "7d" | "30d">("all");
 
+  const now = useNow(30000);
   const physical = useMemo(() => {
-    const now = Date.now();
     return combineWorkspaceEvents(events, mice, now).flatMap((e) => {
       const key = eventVenueKey(e); const label = eventVenue(e);
       if (!key || !label) return [];
       return [{ e, key, label, cluster: eventVenueCluster(e) ?? ("other" as VenueCluster) }];
     });
-  }, [events, mice]);
+  }, [events, mice, now]);
 
   const filtered = useMemo(() => {
-    const limit = range === "all" ? Infinity : Date.now() + (range === "7d" ? 7 : 30) * 86400_000;
+    const limit = range === "all" ? Infinity : now + (range === "7d" ? 7 : 30) * 86400_000;
     return physical.filter(({ e }) => (cats.size === 0 || cats.has(e.category)) && sources.has(e.primary_source) && Date.parse(e.start_time) < limit);
-  }, [physical, cats, sources, range]);
+  }, [physical, cats, sources, range, now]);
 
-  const districts = VENUE_CLUSTERS.map((c) => ({ id: c.id, label: c.label, count: filtered.filter((r) => r.cluster === c.id).length }));
+  const summary = district ? districtSummary(district,filtered) : null;
+  const districts = useMemo(()=>VENUE_CLUSTERS.map((c) => ({ id: c.id, label: c.label, count: filtered.filter((r) => r.cluster === c.id).length })),[filtered]);
 
+  const count = summary?.count ?? filtered.length;
   const venues = useMemo<MapVenue[]>(() => {
     const byKey = new Map<string, MapVenue & { cats: Record<string, number> }>();
     for (const { e, key, label, cluster } of filtered) {
@@ -74,7 +79,7 @@ function MapPage() {
         byKey.set(key, v);
       }
       v.count++; v.cats[e.category] = (v.cats[e.category] ?? 0) + 1;
-      v.events.push({ id: e.id, title: e.title, when: when(e), href: e.is_mice ? e.source_url : `/events/${e.id}`, external: !!e.is_mice });
+      v.events.push({ id: e.id, title: e.title, when: when(e), href: e.primary_source==="mice" ? e.source_url : `/events/${e.id}`, external: e.primary_source==="mice" });
     }
     return [...byKey.values()].map((v) => {
       const top = Object.entries(v.cats).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
@@ -93,7 +98,7 @@ function MapPage() {
           <img src={logo} alt="Event Hub SG" className="h-8 w-10 object-contain" />
           <div>
             <div className="text-sm font-semibold">Venue map</div>
-            <div className="font-mono text-[10px] uppercase text-muted-foreground">{filtered.length} events · {venues.length} venues shown</div>
+            <div className="font-mono text-[10px] uppercase text-muted-foreground">{count} event{count===1?"":"s"} · {venues.length} venue{venues.length===1?"":"s"} shown</div>
           </div>
         </Link>
         <div className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
@@ -112,7 +117,7 @@ function MapPage() {
               <span className="flex items-center gap-1 whitespace-nowrap"><ClusterMark id={d.id} className="size-3" />{d.label}</span><span>{d.count}</span>
             </button>
           ))}
-          <p className="hidden px-1 pt-2 text-[10px] text-muted-foreground lg:block">Zoomed out, pins group by district — tap a bubble to see its venues. Pin colour shows the venue's main category. Online and unannounced venues aren't mapped.</p>
+          <p className="hidden px-1 pt-2 text-[10px] text-muted-foreground lg:block">Zoomed out, pins group by district — tap a bubble for events, venues and nearby MRT stations. Pin colour shows the venue's main category. Online and unannounced venues aren't mapped.</p>
         </aside>
         <main className="relative min-h-0 flex-1">
           <ClientOnly fallback={<div className="h-full w-full animate-pulse bg-muted" />}>
@@ -120,6 +125,7 @@ function MapPage() {
               <VenueMap venues={venues} districts={districts} focus={district} onDistrict={setDistrict} />
             </Suspense>
           </ClientOnly>
+          {district && summary && <DistrictCard district={district} summary={summary} onClose={()=>setDistrict(null)}/>}
         </main>
       </div>
     </div>

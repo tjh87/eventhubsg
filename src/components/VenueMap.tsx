@@ -57,6 +57,7 @@ export default function VenueMap({ venues, districts, focus, onDistrict }: { ven
   const layer = useRef<LayerGroup | null>(null);
   const lib = useRef<typeof import("leaflet") | null>(null);
   const draw = useRef<() => void>(() => {});
+  const lastView = useRef("");
   const onDistrictRef = useRef(onDistrict);
   onDistrictRef.current = onDistrict;
 
@@ -70,7 +71,7 @@ export default function VenueMap({ venues, districts, focus, onDistrict }: { ven
         if (!d.count) continue;
         const size = Math.round(30 + Math.min(d.count, 60) * 0.6);
         const icon = L.divIcon({ className: "", iconSize: [size, size], html: `<div class="map-district" style="width:${size}px;height:${size}px"><b>${d.count}</b></div>` });
-        L.marker(CLUSTER_CENTRES[d.id], { icon, title: `${d.label}: ${d.count} events` }).on("click", () => onDistrictRef.current(d.id)).addTo(g);
+        L.marker(CLUSTER_CENTRES[d.id], { icon, title: `${d.label}: ${d.count} event${d.count === 1 ? "" : "s"}` }).on("click", () => onDistrictRef.current(d.id)).addTo(g);
       }
       return;
     }
@@ -99,9 +100,19 @@ export default function VenueMap({ venues, districts, focus, onDistrict }: { ven
   useEffect(() => {
     const m = map.current; const L = lib.current;
     if (m && L) {
+      // A clock tick without listing changes must leave pan, zoom and venue popups intact.
+      const view = JSON.stringify([focus, districts, venues]);
+      if (lastView.current === view) return;
+      lastView.current = view;
       const pts = focus ? venues.map((v) => v.pos) : [];
-      if (pts.length) m.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lng] as [number, number])).pad(0.3), { maxZoom: 16 });
+      if (pts.length) {
+        const size=m.getSize();
+        const bottom=Math.min(230,Math.round(size.y*.48));
+        m.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lng] as [number, number])).pad(0.2),
+          {maxZoom:16,paddingTopLeft:[32,32],paddingBottomRight:[32,bottom]});
+      }
       else if (!focus) m.setView([1.315, 103.84], 12);
+      else m.setView(CLUSTER_CENTRES[focus], 14);
     }
     draw.current();
   }, [venues, districts, focus]);

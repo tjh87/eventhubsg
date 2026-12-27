@@ -43,7 +43,7 @@ Singapore’s event scene is fragmented across multiple platforms and formats. E
 
 ## 🧩 Core features
 
-- Multi-source event ingestion from Luma, Eventbrite, Meetup, and Singapore MICE venues, supplemented by AllEvents
+- Multi-source event ingestion from Luma, Eventbrite, Meetup, and Singapore MICE venues
 - Read-only host profiles and developer resources on event pages and in the workspace
 - Firecrawl-assisted retrieval of Meetup and Eventbrite listings, with animated Firecrawl marks in import status and a reduced-motion alternative
 - AI-assisted categorization and relevance filtering
@@ -126,7 +126,7 @@ The ingestion pipeline classifies, deduplicates and updates Singapore events. Fi
 | --- | --- |
 | Friday 05:00 | SG Event Radar checks two web queries over the last seven days. The goal judge selects new Singapore conference, summit and hackathon pages from up to six candidates. |
 | Saturday 05:00 | Firecrawl compares 16 directory URLs. The first check establishes a baseline. Changed pages pass through a goal judge. |
-| Daily 07:00 | The authenticated main import processes Luma, Meetup and Eventbrite, rotates one targeted search through up to 100 incomplete upcoming listings and takes one queued Radar URL. Full runs also check AllEvents and refresh cached host and developer data. |
+| Daily 07:00 | The authenticated main import processes Luma, Meetup and Eventbrite, rotates one targeted search through up to 100 incomplete upcoming listings and takes one queued Radar URL. Full runs also refresh cached host and developer data. |
 | Saturday 07:00–07:15 | Staggered callbacks process queued directory changes. Both Suntec page signals share one session. The former second-page callback takes an additional Radar URL. Empty queues skip extraction. |
 
 Firecrawl sends `monitor.page` to `/api/public/hooks/mice-ingest`. The server checks the custom header against a SHA-256 digest, validates monitor IDs and deduplicates each check and URL using private `mice_ingestion_runs` rows. Only the scheduler can start extraction. For monitor replacement or secret rotation update the Firecrawl webhook headers and the matching IDs or digest in `src/lib/monitor.server.ts`. Never commit the token. Monitor schedules are external to Git.
@@ -137,14 +137,21 @@ Extraction requests enable Firecrawl prompt injection checks and Markdown PII re
 
 The public calendar is available at `/api/public/calendar/feed.ics`. Dates and weekly boundaries use Singapore time; date-only listings do not acquire an invented event time. Analytics uses the historical event archive, while active workspace views filter expired events. RSVP and ticket figures are reported only when supported by source data.
 
+### Listing sources and district details
+
+- Event detail pages, the workspace inspector and MICE details link to the original listing. The pill identifies **Official API** for direct public Luma discovery, **Alexandria Structured** for its structured fallback, and **Firecrawl Scrape** for Meetup, Eventbrite and MICE. Host enrichment does not change the listing source.
+- Successful imports record a separate Singapore-time verification timestamp even for unchanged listings. The private `eventhub-context/verified/` storage folder keeps up to 5,000 recent checks per worker. The detail view matches event ID and primary URL. When no matching check exists it displays the import timestamp and uses the source name if the method is uncertain. This metadata never updates event freshness.
+- On [the venue map](https://eventhubsg.lovable.app/map), select a district bubble or district filter to open the active event count, distinct venues and nearby MRT stations. These respect category, source and date filters. Stations are estimates from published addresses and venue names. District defaults are shown as area stations where no venue match exists.
+- Open **MICE scrape status** on desktop or **Status** on mobile at [MICE](https://eventhubsg.lovable.app/mice) for a 90-day comparison of all 16 monitored URLs. Success is OK runs divided by OK, failed and timed-out runs. Queued, active and skipped checks are excluded. Average and nearest-rank p95 use elapsed source run time from start to finish including processing. Unfinished timeouts have no measured duration. Last OK uses Singapore time. Each Suntec URL retains its earlier independent history and displays shared sessions after the pagination change. The main status summary counts shared sessions once.
+
 ### Firecrawl Alexandria
 
 The authenticated daily import uses [Alexandria](https://docs.firecrawl.dev/features/alexandria) through the same server-side Firecrawl connection. Calls consume team credits at the provider’s current rate. Each Alexandria request has a nine-second timeout. Browsing an event never triggers a provider lookup.
 
-- **Events.** If direct public Luma discovery fails or returns no listings, the import requests up to 50 public, in-person Singapore events from `luma-com`. Registration sync remains separate. A full three-platform run also requests up to 30 Singapore business listings from `allevents-in` and fetches details for at most one new listing. Qualifying rows use the MICE date, venue and duplicate checks, with original source links. Empty results leave existing listings intact. Tech Week is excluded because its city catalog lacked Singapore when checked.
+- **Events.** If direct public Luma discovery fails or returns no listings, the import requests up to 50 public, in-person Singapore events from `luma-com`. Registration sync remains separate.
 - **Host.** Exact host names in `src/lib/event-context.ts` map to reviewed sites and organisation types. Local groups have separate identities. FullEnrich receives only allowlisted organisation domains. The import checks up to two due domains per full run and stores only headquarters city/country and estimated employee count. Conflicting counts are omitted. Initial GMI Cloud and n8n results were checked on 27 December 2026. Refresh is due after 30 days and results expire after 60.
 - **Developer resources.** Each listing can show up to two recognised technologies. Up to three due topics per full run use Developer Index or GitHub Releases. Only links under the configured official docs path or the exact repository’s release tags are accepted. Release links reflect the newest stable result in the provider snapshot, which can lag GitHub. Links refresh after seven days and expire after 14. Curated docs remain available on a cache miss.
-- **Storage.** The service role creates the private Supabase Storage bucket `eventhub-context` on first full import and writes `context-v1.json`. Allow bucket creation and object read/write, or provision the private bucket beforehand. The public server function reads cached facts only. Failed lookups keep prior data until expiry. Failed storage writes or missing provider access do not block core imports. The authenticated response includes `allevents` and `context` summaries.
+- **Storage.** The service role creates the private Supabase Storage bucket `eventhub-context` on first full import and writes `context-v1.json`. Allow bucket creation and object read/write, or provision the private bucket beforehand. The public server function reads cached facts only. Failed lookups keep prior data until expiry. Failed storage writes or missing provider access do not block core imports. The authenticated response includes a `context` summary.
 
 Run `npm test` with Bun installed for the provider, cache, discovery and import regression checks.
 

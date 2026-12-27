@@ -1,3 +1,4 @@
+import { Provenance } from "@/components/Provenance";
 import { ExternalEventLink } from "@/components/ExternalEventLink";
 import { externalEventHref } from "@/lib/event-urls";
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
@@ -1807,6 +1808,7 @@ function Inspector({
         </h2>
         <LumaStatusDot event={e} className="mt-1" />
       </div>
+      <Provenance event={e} />
       <p className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">
         {d.fullDay} {d.date} · <FeedTime e={e} />
         {e.ticket_price ? <> · {e.ticket_price}</> : null}
@@ -2067,12 +2069,13 @@ function Telemetry() {
     refetchInterval: 30_000,
   });
   const fetchMiceStatus = useServerFn(getMiceStatus);
-  const { data: miceRows = [] } = useQuery({
+  const { data: miceHealth = [] } = useQuery({
     queryKey: ["mice-status"],
     queryFn: () => fetchMiceStatus(),
     refetchInterval: 60_000,
   });
   const now = useNow(30_000);
+  const miceRows = miceHealth.filter(r => !r.shared);
   const ago = (iso: string | null) => agoStr(now, iso);
   const total = rows.reduce((n, r) => n + r.events, 0);
   const last = lastScrapeAt(rows);

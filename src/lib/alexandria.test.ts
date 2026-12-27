@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { allEventsRows, lumaRows, discoverLuma, discoverAllEvents } from "./alexandria.server";
+import { lumaRows, discoverLuma } from "./alexandria.server";
 import { companyFacts } from "./context-cache.server";
 import { hostFor, topicsFor, verifiedLink } from "./event-context";
 import { fire } from "./firecrawl.server";
@@ -18,14 +18,6 @@ const luma = {
   ticket_count: 42,
   location: { country_code: "SG", location_type: "offline" },
 };
-const listing = {
-  name: "Cloud Summit",
-  venue_name: "Suntec Singapore",
-  country: "SG",
-  start_date: "2030-01-02",
-  url: "https://allevents.in/singapore/cloud-summit/123",
-};
-const now = Date.parse("2030-01-01");
 describe("Alexandria ingestion", () => {
   it("restricts public Luma results to SG venues, deduplicates and never infers attendance from tickets", () => {
     expect(
@@ -45,47 +37,6 @@ describe("Alexandria ingestion", () => {
       data: { alexandria: [{ error: { code: "denied" } }] },
     });
     await expect(discoverLuma()).rejects.toThrow("unavailable");
-  });
-  it("keeps only dated, active Singapore listings with real source links", () => {
-    expect(
-      allEventsRows(
-        [
-          listing,
-          { ...listing, start_date: "2020-01-01" },
-          { ...listing, country: "GB" },
-          { ...listing, url: "https://allevents.in/london/cloud/23" },
-          { ...listing, event_status: "EventCancelled" },
-          { ...listing, attendance_mode: "OnlineEventAttendanceMode" },
-        ],
-        now,
-      ),
-    ).toMatchObject([
-      {
-        date_only: true,
-        end_time: null,
-        start_time: "2030-01-01T16:00:00.000Z",
-        source_url: listing.url,
-      },
-    ]);
-  });
-  it("looks up only one new detail and drops cancelled listings", async () => {
-    const mock = (capability: string, data: object) => ({
-      data: {
-        alexandria: [
-          { provider: "allevents-in", capability: "events-catalog/" + capability, data },
-        ],
-      },
-    });
-    const fresh = { ...listing, url: listing.url + "4" };
-    vi.mocked(fire)
-      .mockClear()
-      .mockResolvedValueOnce(mock("list_city_events", { items: [listing, fresh] }))
-      .mockResolvedValueOnce(
-        mock("get_event", { source_url: fresh.url, event_status: "cancelled" }),
-      );
-    const records = await discoverAllEvents(new Set([listing.url]));
-    expect(records.map((e) => e.source_url)).toEqual([listing.url]);
-    expect(fire).toHaveBeenCalledTimes(2);
   });
 });
 describe("read-only event context", () => {

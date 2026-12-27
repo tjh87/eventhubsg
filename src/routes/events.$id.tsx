@@ -1,3 +1,4 @@
+import { Provenance } from "@/components/Provenance";
 import { ExternalEventLink } from "@/components/ExternalEventLink";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
@@ -93,6 +94,7 @@ function Detail({ e, pool }: { e: EventRow; pool: readonly Pick<EventRow, "id" |
       <div className="min-w-0">
         {e.is_approval_required && <div className="mb-3 flex flex-wrap gap-1.5"><ApprovalPill /></div>}
         <div className="flex items-start gap-3"><h1 className="min-w-0 flex-1 text-2xl font-semibold leading-tight md:text-3xl">{e.title}</h1><LumaStatusDot event={e} className="mt-2" /></div>
+        <Provenance event={e} />
         {e.summary && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{e.summary}</p>}
         <Block title="Why go">
           {e.why_go.length ? <ol className="space-y-3">{e.why_go.map((r, i) => <li key={i} className="flex gap-3 text-sm leading-relaxed"><span className="font-mono text-primary">{String(i + 1).padStart(2, "0")}</span>{r}</li>)}</ol>

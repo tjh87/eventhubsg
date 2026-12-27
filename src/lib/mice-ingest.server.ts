@@ -1,4 +1,4 @@
-import { discoverAllEvents } from "./alexandria.server";
+import { recordChecks, type Verification } from "./provenance.server";
 import { MICE_SOURCES, miceSameEvent, normalizeMiceEvents, type MiceEvent } from "./mice";
 import { eventUpdate } from "./event-changes";
 import { fire, collectDetails, safety, completeListing } from "./firecrawl.server";
@@ -21,7 +21,18 @@ export async function runMiceIngestion(sourceId: string) {
   if (directory) query = query.eq("source_url", directory.url);
   const { data: job, error: readError } = await query.order("started_at").limit(1).maybeSingle();
   if (readError) throw Error("Queue unavailable");
-  if (!job) return { skipped: true };
+  if (!job) {
+    if (directory) {
+      const { error } = await runs().insert({
+        source_url: directory.url,
+        status: "skipped",
+        finished_at: new Date().toISOString(),
+        error: "no-queued-change",
+      });
+      if (error) console.warn("Could not record idle check", sourceId);
+    }
+    return { skipped: true };
+  }
   const { data: run, error: claimError } = await runs()
     .update({ status: active, started_at: new Date().toISOString() })
     .eq("id", job.id)
@@ -92,7 +103,7 @@ export async function runMiceIngestion(sourceId: string) {
     const missing = raw.find((e) => !e.address || !e.image_url || (!e.end_time && !e.date_only));
     if (missing)
       await completeListing(missing).catch(() => console.warn("Detail search unavailable"));
-    const { kept, merged, skippedEvents } = await saveMiceEvents(raw, existing, source.id);
+    const { kept, merged, skippedEvents, checks } = await saveMiceEvents(raw, existing, source.id);
     const { error: finishError } = await supabaseAdmin
       .from("mice_ingestion_runs")
       .update({
@@ -103,6 +114,7 @@ export async function runMiceIngestion(sourceId: string) {
         finished_at: new Date().toISOString(),
       })
       .eq("id", run.id);
+    await recordChecks(source.id, checks);
     if (finishError) console.error("MICE run status update failed", source.id, finishError.message);
     return {
       source: source.label,
@@ -140,6 +152,8 @@ async function saveMiceEvents(
   let kept = 0;
   let merged = 0;
   let skippedEvents = 0;
+  const at = new Date().toISOString();
+  const checks: Verification[] = [];
   for (const event of raw) {
     try {
       const old = existing.find(
@@ -147,21 +161,16 @@ async function saveMiceEvents(
       );
       if (old) {
         const links = [...new Set([...old.source_links, ...event.source_links])].sort();
-        // Supplement venue data without overwriting a more authoritative listing.
-        const candidate =
-          sourceId === "allevents" &&
-          (old.source_url !== event.source_url || (!old.date_only && event.date_only))
-            ? { source_links: links }
-            : {
-                ...event,
-                source_url: old.source_url,
-                source_links: links,
-                description: event.description ?? old.description,
-                image_url: event.image_url ?? old.image_url,
-                address: event.address ?? old.address,
-                ticket_price: event.ticket_price ?? old.ticket_price,
-                end_time: event.end_time ?? old.end_time,
-              };
+        const candidate = {
+          ...event,
+          source_url: old.source_url,
+          source_links: links,
+          description: event.description ?? old.description,
+          image_url: event.image_url ?? old.image_url,
+          address: event.address ?? old.address,
+          ticket_price: event.ticket_price ?? old.ticket_price,
+          end_time: event.end_time ?? old.end_time,
+        };
         const update = eventUpdate(old, candidate, new Date().toISOString());
         if (update) {
           const { error } = await supabaseAdmin.from("mice_events").update(update).eq("id", old.id);
@@ -169,6 +178,8 @@ async function saveMiceEvents(
           if (links.length > old.source_links.length) merged++;
           Object.assign(old, update);
         }
+        if (old.source_url === event.source_url)
+          checks.push({ id: old.id, url: event.source_url, at, method: "Firecrawl Scrape" });
       } else {
         const { data: inserted, error } = await supabaseAdmin
           .from("mice_events")
@@ -176,7 +187,10 @@ async function saveMiceEvents(
           .select("*")
           .single();
         if (error) throw error;
-        if (inserted) existing.push(inserted as unknown as MiceEvent);
+        if (inserted) {
+          existing.push(inserted as unknown as MiceEvent);
+          checks.push({ id: inserted.id, url: event.source_url, at, method: "Firecrawl Scrape" });
+        }
       }
       kept++;
     } catch (eventError) {
@@ -190,19 +204,5 @@ async function saveMiceEvents(
     }
   }
 
-  return { kept, merged, skippedEvents };
-}
-
-export async function importAllEvents() {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("mice_events")
-    .select("*")
-    .gte("start_time", new Date(Date.now() - 86400000).toISOString());
-  if (error) throw error;
-  const existing = data as unknown as MiceEvent[];
-  const raw = await discoverAllEvents(
-    new Set(existing.flatMap((e) => [e.source_url, ...e.source_links])),
-  );
-  return { found: raw.length, ...(await saveMiceEvents(raw, existing, "allevents")) };
+  return { kept, merged, skippedEvents, checks };
 }
