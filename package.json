@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
+    "test": "vitest run src/lib/import-retry.test.ts src/lib/singapore-discovery.test.ts && bun test src/lib/import-failure.test.ts src/lib/mice.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

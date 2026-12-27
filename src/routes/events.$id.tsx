@@ -4,13 +4,14 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
-import { ApprovalPill, SourceStamp, TagPill, TicketAvailability, TimeRange } from "@/components/EventBits";
+import { ApprovalPill, MrtBadge, SourceStamp, TagPill, TicketAvailability, TimeRange } from "@/components/EventBits";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/components/Countdown";
 import { isActiveEvent, reportedRsvps } from "@/lib/analytics";
 import { EventImage } from "@/components/EventImage";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
 import { LumaStatusDot } from "@/components/LumaRegistration";
+import { RelatedEventsStrip } from "@/components/RelatedEventsStrip";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
@@ -18,6 +19,21 @@ const eventQuery = (id: string) => queryOptions({
     const { data, error } = await supabase.from("events").select("*").eq("id", id).eq("city", "Singapore").maybeSingle();
     if (error) throw error;
     return data as EventRow | null;
+  },
+});
+
+const relatedPoolQuery = queryOptions({
+  queryKey: ["events-related-pool"],
+  queryFn: async () => {
+    const { data, error } = await supabase
+      .from("events")
+      .select("id,title,start_time,end_time,venue_name,address,tags,source_url")
+      .eq("city", "Singapore")
+      .gte("start_time", new Date(Date.now() - 86400_000).toISOString())
+      .order("start_time", { ascending: true })
+      .limit(200);
+    if (error) return [] as Pick<EventRow, "id" | "title" | "start_time" | "end_time" | "venue_name" | "address" | "tags" | "source_url">[];
+    return (data ?? []) as Pick<EventRow, "id" | "title" | "start_time" | "end_time" | "venue_name" | "address" | "tags" | "source_url">[];
   },
 });
 
@@ -40,7 +56,9 @@ const sg = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocal
 function EventPage() {
   const { id } = Route.useParams();
   const { data: e, isLoading, error } = useQuery({ ...eventQuery(id), refetchInterval: 3 * 60_000, refetchOnWindowFocus: true });
+  const { data: pool = [] } = useQuery({ ...relatedPoolQuery, staleTime: 5 * 60_000 });
   const now = useNow();
+  const activePool = pool.filter((item) => isActiveEvent(item, now));
 
   return <div className="touch-workspace h-dvh overflow-y-auto bg-background text-foreground">
     <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur">
@@ -49,15 +67,27 @@ function EventPage() {
     {isLoading ? <p className="p-6 font-mono text-xs text-muted-foreground">Loading…</p>
       : error || !e ? <div className="p-6"><p className="font-semibold">Event not found</p><Link to="/" className="mt-2 inline-block font-mono text-xs text-primary">Back to listings</Link></div>
       : !isActiveEvent(e, now) ? <div className="p-6"><p className="font-semibold">This event has ended</p><Button asChild variant="link" className="mt-2 p-0"><Link to="/">Upcoming events</Link></Button><Button asChild variant="link"><Link to="/analytics">Analytics</Link></Button></div>
-      : <Detail e={e} />}
+      : <Detail e={e} pool={activePool} />}
   </div>;
 }
 
-function Detail({ e }: { e: EventRow }) {
+function Detail({ e, pool }: { e: EventRow; pool: readonly Pick<EventRow, "id" | "title" | "start_time" | "end_time" | "venue_name" | "address" | "tags" | "source_url">[] }) {
   const mapQ = encodeURIComponent([e.venue_name, e.address, "Singapore"].filter(Boolean).join(", "));
   const date = sg(e.start_time, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return <main className="mx-auto max-w-5xl px-4 pb-16 pt-5 md:px-6">
-    {e.image_url && <EventImage src={e.image_url} alt={e.title} loading="eager" className="mb-5 aspect-[16/7] w-full rounded border border-border" />}
+    <EventImage
+      src={e.image_url}
+      alt={e.title}
+      loading="eager"
+      className="mb-5 aspect-[16/7] w-full rounded border border-border"
+      poster={{
+        title: e.title,
+        category: e.category,
+        start_time: e.start_time,
+        venue_name: e.venue_name,
+        address: e.address,
+      }}
+    />
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0">
         {e.is_approval_required && <div className="mb-3 flex flex-wrap gap-1.5"><ApprovalPill /></div>}
@@ -78,6 +108,7 @@ function Detail({ e }: { e: EventRow }) {
         </Block>
         {e.tags?.length ? <Block title="Tags"><div className="flex flex-wrap gap-1.5">{e.tags.map((t) => <TagPill key={t} tag={t} />)}</div></Block> : null}
         <OrganiserHistory event={e} />
+        <RelatedEventsStrip event={e} pool={pool} />
       </div>
       <aside className="space-y-4 md:sticky md:top-16 md:self-start">
         <ExternalEventLink href={e.source_url} className="flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded bg-primary px-2 py-2 text-center text-sm font-semibold text-primary-foreground hover:opacity-90">RSVP on {SOURCE_LABEL[e.primary_source]} <ArrowUpRight className="size-4 shrink-0" /></ExternalEventLink>
@@ -91,7 +122,7 @@ function Detail({ e }: { e: EventRow }) {
         </div>
         <div className="rounded border border-border bg-card p-4 text-sm">
           <h3 className="mb-2 font-mono text-[10px] uppercase text-muted-foreground">Venue</h3>
-          <Row icon={<MapPin className="size-4" />}><div><div>{e.venue_name ?? "Venue TBA"}</div><div className="text-muted-foreground">{[e.address, "Singapore"].filter(Boolean).join(", ")}</div></div></Row>
+          <Row icon={<MapPin className="size-4" />}><div><div>{e.venue_name ?? "Venue TBA"}</div><div className="text-muted-foreground">{[e.address, "Singapore"].filter(Boolean).join(", ")}</div><MrtBadge e={e} className="mt-1.5" /></div></Row>
           <a href={`https://www.google.com/maps/search/?api=1&query=${mapQ}`} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground">Open in maps <ArrowUpRight className="size-3" /></a>
         </div>
         <div className="rounded border border-border bg-card p-4"><h3 className="mb-2 font-mono text-[10px] uppercase text-muted-foreground">Listed on</h3><SourceStamp e={e} /></div>

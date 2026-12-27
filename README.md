@@ -47,7 +47,7 @@ Singapore’s event scene is fragmented across multiple platforms and formats. E
 - Firecrawl-assisted retrieval of Meetup and Eventbrite listings, with animated Firecrawl marks in import status and a reduced-motion alternative
 - AI-assisted categorization and relevance filtering
 - Cross-platform deduplication and normalization
-- Singapore-only discovery logic and source quality heuristics
+- Singapore-only discovery logic with access/cost & MRT hub filters, nearest MRT badges on cards, typographic poster fallbacks for missing covers, and same-day / same-venue related event strips
 - Public calendar feed generation in ICS format
 - Event detail enrichment with host metrics, venue details, and direct RSVP links
 - Private Luma registration markers for signed-in users, subject to owner-scoped access
@@ -98,16 +98,15 @@ A few important areas in the repository:
 
 Requirements:
 
-- A Node.js version compatible with the installed Vite and TanStack dependencies
-- npm
+- Bun (matching `bun.lock`) and Node.js compatible with Vite and TanStack dependencies
 
 Install and run:
 
 ```bash
 git clone https://github.com/tjh87/eventhubsg.git
 cd eventhubsg
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Then open the local application in your browser:

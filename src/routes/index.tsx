@@ -72,6 +72,7 @@ import {
   TicketAvailability,
   TimeRange,
   MiceEndDate,
+  MrtBadge,
 } from "@/components/EventBits";
 import { Countdown, useNow } from "@/components/Countdown";
 import { useNewEventAlerts } from "@/hooks/use-new-event-alerts";
@@ -85,6 +86,8 @@ import { countEventsOnDay, isEventToday, singaporeDayKey } from "@/lib/event-tod
 import { freshBySource, freshEvents, freshSummary } from "@/lib/fresh-events";
 import { liveState, sgDay, skyPhase } from "@/lib/time-horizon";
 import { EventImage } from "@/components/EventImage";
+import { RelatedEventsStrip } from "@/components/RelatedEventsStrip";
+import { ACCESS_FILTERS, matchesAccessFilter, nearestMrt } from "@/lib/singapore-discovery";
 import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 import { SingaporeSkyline } from "@/components/SingaporeSkyline";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
@@ -179,7 +182,31 @@ function Workspace() {
     const tagCounts = [...tally]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 30);
+    const mrtTally = new Map<string, number>();
+    for (const e of events) {
+      const mrt = nearestMrt(e);
+      if (mrt) mrtTally.set(mrt, (mrtTally.get(mrt) ?? 0) + 1);
+    }
+    const mrtCounts = [...mrtTally].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     return [
+      {
+        id: "access",
+        label: "Access & cost",
+        children: ACCESS_FILTERS.map((a) => ({
+          id: `access:${a.id}`,
+          label: a.label,
+          count: count((e) => matchesAccessFilter(e, [a.id])),
+        })),
+      },
+      {
+        id: "mrt",
+        label: "MRT / Hub",
+        children: mrtCounts.map(([station, n]) => ({
+          id: `mrt:${station}`,
+          label: station,
+          count: n,
+        })),
+      },
       {
         id: "tag",
         label: "Tags",
@@ -204,7 +231,9 @@ function Workspace() {
     const cats = by("cat"),
       cities = by("city"),
       srcs = by("src"),
-      tags = by("tag");
+      tags = by("tag"),
+      access = by("access"),
+      mrts = by("mrt");
     const q = query.trim().toLowerCase();
     const rows = events.filter(
       (e) =>
@@ -212,9 +241,11 @@ function Workspace() {
         (!cats.length || cats.includes(e.category)) &&
         (!cities.length || cities.includes(e.city)) &&
         matchesWhen(e, when) &&
+        matchesAccessFilter(e, access) &&
+        (!mrts.length || (() => { const m = nearestMrt(e); return m !== null && mrts.includes(m); })()) &&
         (!tags.length || tags.some((t) => (e.tags ?? []).some((x) => x.toLowerCase() === t))) &&
         (!srcs.length || srcs.some((s) => feedHasSource(e, s))) &&
-        matchesSearch(q, [e.title, e.summary, e.description, e.host_name, e.venue_name, e.address, e.category, e.ticket_price, ...(e.why_go ?? []), ...(e.tags ?? [])]),
+        matchesSearch(q, [e.title, e.summary, e.description, e.host_name, e.venue_name, e.address, e.category, e.ticket_price, nearestMrt(e), ...(e.why_go ?? []), ...(e.tags ?? [])]),
     );
     return rows.sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
   }, [events, selected, query, when, workspaceNow]);
@@ -394,7 +425,7 @@ function Workspace() {
                     Event brief
                   </span>
                 </div>
-                <Inspector e={active} mobile />
+                <Inspector e={active} mobile pool={events} onSelect={pickEvent} />
               </div>
             )}
           </AnimatePresence>
@@ -601,7 +632,7 @@ function Workspace() {
             <Panel defaultSize={32} minSize={24} className="min-h-0 bg-background">
               <div className="h-full min-h-0 overflow-y-auto overscroll-contain" role="region" aria-label="Event details">
               <AnimatePresence mode="wait">
-                {active ? <Inspector key={active.id} e={active} /> : null}
+                {active ? <Inspector key={active.id} e={active} pool={events} onSelect={pickEvent} /> : null}
               </AnimatePresence>
               </div>
             </Panel>
@@ -1597,9 +1628,10 @@ function EventCard({
           <LumaStatusDot event={e} />
         </div>
         <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{e.summary}</p>
-        <div className="mt-1 flex min-w-0 items-start gap-1 text-[11px] text-muted-foreground">
-          <MapPin className="mt-0.5 size-3 shrink-0" />
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+          <MapPin className="size-3 shrink-0" />
           <span className="min-w-0 break-words">{e.venue_name || e.address || "Venue TBA"}</span>
+          <MrtBadge e={e} />
         </div>
         {e.tags?.length ? (
           <div className="mt-1.5 flex flex-wrap gap-1">
@@ -1707,17 +1739,35 @@ function FeedTime({ e }: { e: EventRow }) {
 function EventThumbnail({ e }: { e: EventRow }) {
   return (
     <div className="relative aspect-video w-full shrink-0 self-start overflow-hidden rounded-md border border-border bg-secondary bg-gridlines">
-      <div className="absolute inset-0 grid place-items-center">
-        <span className={cn("size-2 rounded-full", CAT_DOT[e.category])} />
-      </div>
-      {e.image_url && (
-        <EventImage src={e.image_url} className="relative h-full w-full" />
-      )}
+      <EventImage
+        src={e.image_url}
+        alt={e.title}
+        className="relative h-full w-full"
+        poster={{
+          title: e.title,
+          category: e.category,
+          start_time: e.start_time,
+          venue_name: e.venue_name,
+          address: e.address,
+          is_mice: e.is_mice,
+          compact: true,
+        }}
+      />
     </div>
   );
 }
 
-function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
+function Inspector({
+  e,
+  mobile,
+  pool,
+  onSelect,
+}: {
+  e: EventRow;
+  mobile?: boolean;
+  pool: readonly EventRow[];
+  onSelect: (id: string) => void;
+}) {
   const d = fmtDate(e.start_time);
   const now = useNow();
   const end = e.end_time ? fmtDate(e.end_time).time : null;
@@ -1731,9 +1781,20 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
       transition={{ duration: 0.18 }}
       className={cn(mobile ? "px-4 pb-28 pt-5" : "p-5")}
     >
-      {e.image_url && (
-        <EventImage src={e.image_url} loading="eager" className="mb-4 aspect-[16/7] w-full rounded" />
-      )}
+      <EventImage
+        src={e.image_url}
+        alt={e.title}
+        loading="eager"
+        className="mb-4 aspect-[16/7] w-full rounded border border-border"
+        poster={{
+          title: e.title,
+          category: e.category,
+          start_time: e.start_time,
+          venue_name: e.venue_name,
+          address: e.address,
+          is_mice: e.is_mice,
+        }}
+      />
       {e.is_approval_required && (
         <div className="mb-3 flex flex-wrap gap-1.5">
           <ApprovalPill />
@@ -1818,10 +1879,15 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
             <div className="text-muted-foreground">
               {[e.address, e.city].filter(Boolean).join(", ")}
             </div>
-            {district && (
-              <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-                <ClusterMark id={district} className="size-3.5 text-primary" />
-                {VENUE_CLUSTERS.find((cluster) => cluster.id === district)?.label}
+            {(district || nearestMrt(e)) && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                {district && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <ClusterMark id={district} className="size-3.5 text-primary" />
+                    {VENUE_CLUSTERS.find((cluster) => cluster.id === district)?.label}
+                  </span>
+                )}
+                <MrtBadge e={e} />
               </div>
             )}
           </div>
@@ -1847,6 +1913,7 @@ function Inspector({ e, mobile }: { e: EventRow; mobile?: boolean }) {
           </div>
         </Section>
       ) : null}
+      <RelatedEventsStrip event={e} pool={pool} onSelect={onSelect} />
     </motion.div>
   );
 }

@@ -88,8 +88,8 @@ export async function classifyBatch(events: RawEvent[], usage?: AiUsage): Promis
   if (!events.length) return { classes: [], heuristic: false };
   const failures: string[] = [];
   const providers = [] as ("openai" | "lovable")[];
-  if (process.env.OPENAI_API_KEY) providers.push("openai");
-  if (process.env.LOVABLE_API_KEY) providers.push("lovable");
+  if (process.env['OPENAI_API_KEY']) providers.push("openai");
+  if (process.env['LOVABLE_API_KEY']) providers.push("lovable");
   for (const provider of providers) {
     try {
       const classes = await classifyBatchAI(events, provider, usage);
@@ -105,7 +105,7 @@ export async function classifyBatch(events: RawEvent[], usage?: AiUsage): Promis
 }
 
 async function classifyBatchAI(events: RawEvent[], source: "openai" | "lovable", usage?: AiUsage): Promise<Classified[]> {
-  const openaiKey = source === "openai" ? process.env.OPENAI_API_KEY : undefined;
+  const openaiKey = source === "openai" ? process.env['OPENAI_API_KEY'] : undefined;
   const apiKey = process.env['LOVABLE_API_KEY'];
   if (!openaiKey && !apiKey) throw new GatewayError(401, "AI is not configured");
   // Prefer the user's own OpenAI key (bills to their OpenAI account); else Lovable AI.

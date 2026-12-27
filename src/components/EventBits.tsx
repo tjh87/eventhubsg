@@ -1,10 +1,11 @@
-import { Lock, Flame, ExternalLink, TicketCheck, ArrowRight } from "lucide-react";
+import { Lock, Flame, ExternalLink, TicketCheck, ArrowRight, TrainFront } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { MiceMark } from "@/components/Marks";
 import type { FeedEvent } from "@/lib/workspace-events";
 import { exactRsvpCount } from "@/lib/rsvp-counts";
 import { miceEndDay } from "@/lib/mice-dates";
+import { nearestMrt } from "@/lib/singapore-discovery";
 
 export const CAT_CLASS = {
   AI: "text-cat-ai border-cat-ai/40 bg-cat-ai/15",
@@ -226,4 +227,28 @@ export function fmtDate(iso: string) {
       minute: "2-digit",
     }),
   };
+}
+
+/** Compact nearest MRT / hub badge derived from venue and address clues. */
+export function MrtBadge({
+  e,
+  className,
+}: {
+  e: { venue_name?: string | null; address?: string | null; tags?: string[] | null; description?: string | null; summary?: string | null };
+  className?: string;
+}) {
+  const mrt = nearestMrt(e);
+  if (!mrt) return null;
+  return (
+    <span
+      title={`Nearest MRT hub (derived from published venue): ${mrt}`}
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded-sm border border-border/80 bg-secondary/70 px-1.5 py-px font-mono text-[9px] text-muted-foreground",
+        className,
+      )}
+    >
+      <TrainFront className="size-2.5 shrink-0 text-primary" aria-hidden="true" />
+      {mrt}
+    </span>
+  );
 }
