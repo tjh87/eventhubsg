@@ -40,3 +40,4 @@
 - Retired personal ICS URLs return an empty, non-cached calendar without reading user records. Luma discovery stays public; private registration markers use the configured ICS only after a signed-in owner claims it, with owner-scoped rows/RLS and explicit approval evidence required for green.
 
 - Before every push, review README.md against the changes and update it whenever needed to keep features, setup and operational behavior accurate. Include the README update in the same push when applicable.
+- Unless the user says otherwise, finish each EventHubSG change by testing it, committing the intended files with the README update, and pushing to GitHub main. Confirm Lovable has synced that commit before publishing to production. Check the live deployment and report any unverified steps.

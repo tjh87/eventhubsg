@@ -197,3 +197,7 @@ Built for discovery, filtering, and reliable event planning. 📍✨
 Open [Admin](https://eventhubsg.lovable.app/admin) and sign in with Google. The initial administrator uses a one-time setup code supplied outside Git. The server checks its digest and atomically creates the owner record in the private Supabase Storage bucket `eventhub-settings`. Preserve this record. Subsequent changes require the same authenticated user ID. No feed subscription or Luma ownership grants site privileges.
 
 The listing provenance, MICE health table and district card switches default to on. Each controls site-wide visibility independently. Changes are read back on save and foreground pages refresh every 30 seconds. Basic MICE status, map filtering, ingestion and verification continue when the corresponding display is hidden.
+
+### Releasing changes
+
+The default EventHubSG workflow is to run the relevant tests, update this README and push the completed change to GitHub `main`. Check that Lovable has synced the same commit before publishing. Verify the deployment ID and affected routes on [the live site](https://eventhubsg.lovable.app/). GitHub sync and live publication are separate steps.
