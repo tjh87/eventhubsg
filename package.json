@@ -8,7 +8,7 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
-    "test": "vitest run src/lib/features.test.ts src/lib/source-health.test.ts src/lib/alexandria.test.ts src/lib/import-retry.test.ts src/lib/singapore-discovery.test.ts && bun test src/lib/import-failure.test.ts src/lib/mice.test.ts",
+    "test": "vitest run src/lib/mice-queue.test.ts src/lib/features.test.ts src/lib/source-health.test.ts src/lib/alexandria.test.ts src/lib/import-retry.test.ts src/lib/singapore-discovery.test.ts && bun test src/lib/import-failure.test.ts src/lib/mice.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

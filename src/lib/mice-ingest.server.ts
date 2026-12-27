@@ -15,9 +15,16 @@ export async function runMiceIngestion(sourceId: string) {
   const waiting = radar ? "radar-queued" : "queued";
   const active = radar ? "radar-running" : "running";
   const since = new Date(Date.now() - IMPORT_RUN_STALE_MS).toISOString();
+  // Never let an abandoned worker take the next scheduled slot. Leave the
+  // finish time unknown so cleanup delays cannot distort scrape durations.
+  const { error: cleanupError } = await runs()
+    .update({ status: "error", error: "Import timed out", finished_at: null })
+    .in("status", ["running", "radar-running"])
+    .lt("started_at", since);
+  if (cleanupError) console.warn("Could not close expired MICE runs");
   let query = runs()
     .select("id,source_url,status,started_at")
-    .or(`status.eq.${waiting},and(status.eq.${active},started_at.lt.${since})`);
+    .eq("status", waiting);
   if (directory) query = query.eq("source_url", directory.url);
   const { data: job, error: readError } = await query.order("started_at").limit(1).maybeSingle();
   if (readError) throw Error("Queue unavailable");
@@ -77,7 +84,7 @@ export async function runMiceIngestion(sourceId: string) {
         if (!Array.isArray(doc?.json?.events)) throw Error("Missing events");
         records = doc.json.events;
       } catch (e) {
-        if (radar || !/timeout|timed out|HTTP (408|5..)/i.test(String(e))) throw e;
+        if (radar || !/HTTP 5\d\d/i.test(String(e))) throw e;
         records = await collectDetails(source.url, known, prompt);
       }
       if (doc && (suntec || (!radar && !records.length))) {
@@ -113,7 +120,8 @@ export async function runMiceIngestion(sourceId: string) {
         merged,
         finished_at: new Date().toISOString(),
       })
-      .eq("id", run.id);
+      .eq("id", run.id)
+      .eq("status", active);
     await recordChecks(source.id, checks);
     if (finishError) console.error("MICE run status update failed", source.id, finishError.message);
     return {
@@ -132,7 +140,8 @@ export async function runMiceIngestion(sourceId: string) {
         error: message.slice(0, 500),
         finished_at: new Date().toISOString(),
       })
-      .eq("id", run.id);
+      .eq("id", run.id)
+      .eq("status", active);
     if (failError) console.error("MICE run failure update failed", source.id, failError.message);
     return {
       source: source.label,
