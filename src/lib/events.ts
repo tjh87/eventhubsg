@@ -1,3 +1,5 @@
+import { titleKey } from "./event-identity";
+import { sgDay } from "./time-horizon";
 import { redactListing } from "@/lib/privacy";
 import { queryOptions } from "@tanstack/react-query";
 import { catalog } from "@/lib/public-catalog";
@@ -51,10 +53,9 @@ export const eventsQuery = queryOptions({
 export function dedupeEvents(rows: EventRow[]) {
   const seen = new Set<string>();
   return rows.filter((e) => {
-    const key = `${e.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim()}|${new Date(e.start_time).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" })}`;
+    const title = titleKey(e.title);
+    if (!title || !Number.isFinite(Date.parse(e.start_time))) return true;
+    const key = `${title}|${sgDay(e.start_time)}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

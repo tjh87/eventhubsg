@@ -1,3 +1,4 @@
+import { canUseTitleAliases, titleKey } from "./event-identity";
 import { externalEventHref } from "./event-urls";
 
 export const MICE_SOURCES = [
@@ -52,7 +53,8 @@ export function miceStartingSoon(e: Pick<MiceEvent, "start_time">, now: number):
   return Number.isFinite(start) && start >= now && start < now + 3 * 86400_000;
 }
 export function miceTitleKey(title: string): string {
-  return title.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b20\d{2}\b/g, " ").replace(/\s+/g, " ").trim();
+  const key = titleKey(title);
+  return canUseTitleAliases(key) ? key.replace(/\b20\d{2}\b/g, " ").replace(/\s+/g, " ").trim() : key;
 }
 export function miceIdentity(e: Pick<MiceEvent, "title" | "start_time" | "venue_name">): string {
   return `${miceTitleKey(e.title)}|${new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10)}|${e.venue_name.toLowerCase()}`;
@@ -61,7 +63,9 @@ export function miceSameEvent(a: Pick<MiceEvent, "title" | "start_time" | "venue
   const day = (e: Pick<MiceEvent, "start_time">) => new Date(Date.parse(e.start_time) + 8 * 3600_000).toISOString().slice(0, 10);
   if (day(a) !== day(b) || a.venue_name.toLowerCase() !== b.venue_name.toLowerCase()) return false;
   const ta = miceTitleKey(a.title); const tb = miceTitleKey(b.title);
+  if (!ta || !tb) return false;
   if (ta === tb) return true;
+  if (!canUseTitleAliases(ta) || !canUseTitleAliases(tb)) return false;
   const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
   return short.split(" ").length >= 3 && long.includes(short);
 }

@@ -221,47 +221,6 @@ export type Database = {
         }
         Relationships: []
       }
-      luma_feed_owner: {
-        Row: {
-          created_at: string
-          id: boolean
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: boolean
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: boolean
-          user_id?: string
-        }
-        Relationships: []
-      }
-      luma_registrations: {
-        Row: {
-          source_url: string
-          status: string
-          synced_at: string
-          user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          source_url: string
-          status?: string
-          synced_at?: string
-          user_id?: string | null
-        }
-        Update: {
-          source_url?: string
-          status?: string
-          synced_at?: string
-          user_id?: string | null
-        }
-        Relationships: []
-      }
       mice_events: {
         Row: {
           address: string | null

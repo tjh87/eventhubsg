@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { runMiceIngestion } from "./mice-ingest.server";
 import { MICE_SOURCES } from "./mice";
 import { fire, collectDetails } from "./firecrawl.server";
@@ -7,7 +7,13 @@ vi.mock("./firecrawl.server", () => ({ fire: vi.fn(), collectDetails: vi.fn(), s
 const db = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: db }));
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 it("retires abandoned jobs, skips timeouts and lets the next venue finish", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
   const jobs = MICE_SOURCES.slice(0, 2).map((s, i) => ({
     id: String(i),
     source_url: s.url,
@@ -53,6 +59,18 @@ it("retires abandoned jobs, skips timeouts and lets the next venue finish", asyn
     .mockResolvedValueOnce({ data: { json: { events: [] } } });
   vi.mocked(collectDetails).mockResolvedValue([]);
   expect(await runMiceIngestion(MICE_SOURCES[0].id)).toMatchObject({ skipped: true });
+  expect(fire).toHaveBeenCalledWith(
+    "scrape",
+    expect.objectContaining({
+      formats: [
+        "markdown",
+        expect.objectContaining({
+          prompt: expect.stringContaining("Today is 2027-01-01 in Singapore"),
+        }),
+      ],
+    }),
+    expect.any(Number),
+  );
   expect(collectDetails).not.toHaveBeenCalled();
   expect(stale.status).toBe("error");
   expect(jobs[0]?.status).toBe("error");

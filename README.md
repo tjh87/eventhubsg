@@ -119,6 +119,8 @@ http://localhost:5173
 
 The ingestion pipeline classifies, deduplicates and updates Singapore events. Firecrawl assists with Meetup and Eventbrite retrieval; Luma events and MICE venues have their own source-specific handling. Ingestion is triggered through the authenticated `/api/public/hooks/ingest` route. Unchanged source data does not reset event freshness.
 
+Main feed imports check for an exact source URL before comparing titles. The import, the follow-up merge and the public feed preserve Unicode letters and numbers. For titles containing Chinese or other non-Latin scripts, title matching requires the same normalized original title and Singapore day. Translations and approximate matches cannot combine different Chinese titles. Empty title keys never establish a match. Latin titles still support sponsor removal and approximate matching within 90 minutes.
+
 ### Firecrawl monitors and imports
 
 | Trigger (Singapore time) | Work |
@@ -127,6 +129,8 @@ The ingestion pipeline classifies, deduplicates and updates Singapore events. Fi
 | Saturday 05:00 | Firecrawl compares 16 directory URLs. The first check establishes a baseline. Changed pages pass through a goal judge. |
 | Daily 07:00 | The authenticated main import processes Luma, Meetup and Eventbrite, rotates one targeted search through up to 100 incomplete upcoming listings and takes one queued Radar URL. Full runs also refresh cached host and developer data. |
 | Saturday 07:00–07:15 | Staggered callbacks process queued directory changes. Both Suntec page signals share one session. The former second-page callback takes an additional Radar URL. Empty queues skip extraction. A timed-out venue scrape ends its job immediately. Subsequent callbacks close abandoned jobs after four minutes and claim only fresh queued work, including for Radar. Failed jobs remain in the health history and never consume a later slot. A new change can still trigger a new import for the same venue. |
+
+Firecrawl extraction prompts use the Singapore calendar for both today and tomorrow, including MICE directory, detail and Radar imports. At 07:00 on 1 January in Singapore, the prompt gives 1 January as today and 2 January as tomorrow, even though it is still 31 December in UTC. The filter for old detail URLs also uses the Singapore year. Explicit source dates and time zones take precedence.
 
 Firecrawl sends `monitor.page` to `/api/public/hooks/mice-ingest`. The server checks the custom header against a SHA-256 digest, validates monitor IDs and deduplicates each check and URL using private `mice_ingestion_runs` rows. Only the scheduler can start extraction. For monitor replacement or secret rotation update the Firecrawl webhook headers and the matching IDs or digest in `src/lib/monitor.server.ts`. Never commit the token. Monitor schedules are external to Git.
 
@@ -152,7 +156,7 @@ The authenticated daily import uses [Alexandria](https://docs.firecrawl.dev/feat
 - **Developer resources.** Each listing can show up to two recognised technologies. Up to three due topics per full run use Developer Index or GitHub Releases. Only links under the configured official docs path or the exact repository’s release tags are accepted. Release links reflect the newest stable result in the provider snapshot, which can lag GitHub. Links refresh after seven days and expire after 14. Curated docs remain available on a cache miss.
 - **Storage.** The service role creates the private Supabase Storage bucket `eventhub-context` on first full import and writes `context-v1.json`. Allow bucket creation and object read/write, or provision the private bucket beforehand. The public server function reads cached facts only. Failed lookups keep prior data until expiry. Failed storage writes or missing provider access do not block core imports. The authenticated response includes a `context` summary.
 
-Run `npm test` with Bun installed for the provider, cache, discovery and import regression checks.
+Run `bun run test` for the provider, cache, discovery, retired-calendar and import regression checks. The import tests use simulated listings and a fixed Singapore clock without fetching paid data.
 
 ## AI classification and fallback
 
@@ -167,7 +171,7 @@ Workspace 2 contains six reusable Lovable skills for React quality, ingestion qu
 The [privacy notice](https://eventhubsg.lovable.app/privacy) explains local preferences and alerts, public listing sources, external services, retention and requests for correction or removal. Visitors can reach it from the event workspace, event details and the administration page.
 
 - Public catalog reads use a separate client without an account session. The app clears legacy sign-in data for this Supabase project on the next visit. It preserves theme and alert preferences.
-- Luma discovery uses public listings. Private calendar sync and registration markers have been retired. Old personal subscription links return a non-cacheable empty calendar without querying private records. Keep retired registration and token storage empty.
+- Luma discovery uses public listings. Private calendar sync and registration markers have been retired. Old personal subscription links return a non-cacheable empty calendar without querying private records. Drizzle migration [0004](drizzle/migrations/0004_retire_private_luma_tables.sql) removes the retired `luma_registrations` and `luma_feed_owner` tables without cascading to other objects. Public Luma listings remain in `events`.
 - Main and MICE imports filter email addresses, common Singapore phone numbers and identity number patterns from listing text. The same filters cover generated summaries, tags, public views and calendar exports. Check source listings manually when a privacy concern is reported.
 - The app forwards fixed error categories and HTTP status codes to the error reporting hooks. New import failure records use standard explanations. Keep service credentials, raw provider errors and personal information out of logs.
 - Production HTML uses a fresh script nonce per response and forbids framing. The content security policy also permits the reviewed Lovable badge handler by its exact hash. If the provider changes this script, review the new code before updating the hash.

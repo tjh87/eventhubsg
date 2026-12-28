@@ -1,3 +1,5 @@
+import { listingIdentity, sameListing } from "./event-identity";
+import { importDateContext } from "./import-dates";
 import { redactListing } from "./privacy";
 import { importFailureReason } from "./import-failure";
 import { SINGAPORE_PLACE, discoverLuma } from "./alexandria.server";
@@ -19,36 +21,29 @@ import { exactRsvpCount, meetupRsvpCount } from "./rsvp-counts";
 import type { Tables } from "@/integrations/supabase/types";
 
 const FIELDS =
-  "title, description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number, only when explicitly shown), ticket_capacity (number, only when explicitly shown), tickets_sold (number, only when explicitly shown as sold/registered), tickets_remaining (number, only when explicitly shown as remaining/available), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number). Never estimate or invent ticket counts";
-
-function currentDate() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function currentYear() {
-  return new Date().getUTCFullYear();
-}
+  "title (original language and script), description, start_time (ISO 8601 with timezone), end_time, location (venue name), address, source_url (absolute event URL), image_url (absolute URL of the event page's main cover image), rsvp_count (number, only when explicitly shown), ticket_capacity (number, only when explicitly shown), tickets_sold (number, only when explicitly shown as sold/registered), tickets_remaining (number, only when explicitly shown as remaining/available), is_approval_required (boolean), price_tier, host_name, host_followers (number), host_event_count (number). Never estimate or invent ticket counts";
 
 function slug(city: string) {
   return city.toLowerCase().replace(/\s+/g, "-");
 }
 
 function target(platform: Platform, city: string) {
+  const dates = importDateContext();
   switch (platform) {
     case "luma":
       return {
         url: `https://lu.ma/${slug(city)}`,
-        goal: `Today is ${currentDate()}. Extract up to 30 upcoming public AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated social events. Preserve the displayed ${currentYear()} date and timezone exactly. For each return ${FIELDS}.`,
+        goal: `${dates} Extract up to 30 upcoming public AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated social events. For each return ${FIELDS}.`,
       };
     case "eventbrite":
       return {
         url: `https://www.eventbrite.com/d/${slug(city)}/science-and-tech--events/`,
-        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated listings. Preserve the displayed ${currentYear()} date and timezone exactly. For each return ${FIELDS}.`,
+        goal: `${dates} Extract up to 30 upcoming AI, software engineering, startup, venture capital, fintech, and crypto events in ${city} only. Ignore past events, events outside ${city}, and unrelated listings. For each return ${FIELDS}.`,
       };
     case "meetup":
       return {
         url: `https://www.meetup.com/find/?location=sg--Singapore&source=EVENTS&keywords=tech`,
-        goal: `Today is ${currentDate()}. Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city}. Include an online event only when its organizer or event text explicitly identifies it with ${city}. Ignore past events and events or groups based in any other city. Preserve the displayed ${currentYear()} date and timezone exactly. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
+        goal: `${dates} Extract up to 30 upcoming AI, software engineering, startup, fintech, and crypto meetups physically located in ${city}. Include an online event only when its organizer or event text explicitly identifies it with ${city}. Ignore past events and events or groups based in any other city. host_name is the group name and host_followers is its member count. For each return ${FIELDS}.`,
       };
   }
 }
@@ -397,24 +392,7 @@ export function normalizeScraped(
 }
 
 // ---- Dedup ----
-export function normalizeTitle(t: string) {
-  return t
-    .toLowerCase()
-    .replace(/^\s*\[[^\]]*\]\s*/, "")
-    .replace(/^[\w\s]{2,20}:\s+/, "")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function bigrams(s: string) {
-  const m = new Map<string, number>();
-  for (let i = 0; i < s.length - 1; i++) {
-    const b = s.slice(i, i + 2);
-    m.set(b, (m.get(b) ?? 0) + 1);
-  }
-  return m;
-}
+export { normalizeTitle, similarity } from "./event-identity";
 
 /** Strip tracking params/fragments so the same page never yields two rows. */
 export function canonicalUrl(raw: string) {
@@ -431,20 +409,6 @@ export function canonicalUrl(raw: string) {
     return raw;
   }
 }
-const sgDay = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
-
-export function similarity(a: string, b: string) {
-  if (a === b) return 1;
-  if (a.length < 2 || b.length < 2) return 0;
-  const A = bigrams(a);
-  const B = bigrams(b);
-  let hit = 0;
-  for (const [k, v] of A) hit += Math.min(v, B.get(k) ?? 0);
-  return (2 * hit) / (a.length - 1 + (b.length - 1));
-}
-
-const WINDOW = 90 * 60_000;
 
 type Existing = Tables<"events">;
 
@@ -496,8 +460,10 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
         .select("*")
         .eq("city", opts.city)
         .gte("start_time", from);
-      const existing = (existingRows ?? []) as Existing[];
-
+      const existing = ((existingRows ?? []) as Existing[]).map((row) => ({
+        row,
+        identity: listingIdentity(row),
+      }));
 
       for (let i = 0; i < raw.length; i += 20) {
         const batch = raw.slice(i, i + 20);
@@ -506,15 +472,15 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           if (c.category === "Irrelevant" || c.confidence < 0.5) continue;
           const e = batch[c.index];
           if (!e) continue;
-          const norm = normalizeTitle(c.normalized_title || e.title);
-          const t = Date.parse(e.start_time);
-          const dup = existing.find(
-            (x) =>
-              x.source_url === e.source_url ||
-              (x.normalized_title === norm && sgDay(x.start_time) === sgDay(e.start_time)) ||
-              (Math.abs(Date.parse(x.start_time) - t) <= WINDOW &&
-                similarity(x.normalized_title, norm) > 0.82),
-          );
+          const identity = listingIdentity({
+            title: e.title,
+            start_time: e.start_time,
+            normalized_title: c.normalized_title,
+          });
+          // An exact source URL wins even when another listing has a similar title.
+          const match = existing.find(({ row }) => row.source_url === e.source_url)
+            ?? existing.find((saved) => sameListing(saved.identity, identity));
+          const dup = match?.row;
           if (dup && dup.source_url !== e.source_url) {
             const links = { ...((dup.additional_links as Record<string, string>) ?? {}) };
             if (dup.primary_source !== platform) links[platform] = e.source_url;
@@ -528,7 +494,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             continue;
           }
           const aiFields = {
-            normalized_title: norm,
+            normalized_title: identity.normalized,
             summary: c.summary,
             why_go: c.why_go,
             tags: c.tags,
@@ -575,8 +541,9 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           }
           if (up) {
             verified.push({id:up.id,url:e.source_url,at,method});
-            if (dup) Object.assign(dup, up);
-            else existing.push(up);
+            const saved = { row: up, identity: listingIdentity(up) };
+            if (match) Object.assign(match, saved);
+            else existing.push(saved);
           }
           kept++;
         }
@@ -640,23 +607,13 @@ export async function mergeDuplicates(): Promise<number> {
   const rows = (data ?? []).sort(
     (a, b) => (SOURCE_RANK[a.primary_source] ?? 9) - (SOURCE_RANK[b.primary_source] ?? 9),
   );
-  const keepers: typeof rows = [];
+  const keepers: { row: (typeof rows)[number]; identity: ReturnType<typeof listingIdentity> }[] = [];
   let removed = 0;
   for (const r of rows) {
-    // Compare both raw titles and AI-cleaned titles: each source may be cleaned differently.
-    const names = (e: { title: string; normalized_title: string }) =>
-      [normalizeTitle(e.title), normalizeTitle(e.normalized_title || e.title)];
-    const mine = names(r);
-    const k = keepers.find((x) => {
-      const theirs = names(x);
-      const sameDay = sgDay(x.start_time) === sgDay(r.start_time);
-      const close = Math.abs(Date.parse(x.start_time) - Date.parse(r.start_time)) <= WINDOW;
-      return mine.some((a) =>
-        theirs.some((b) => (a === b && sameDay) || (close && similarity(a, b) > 0.82)),
-      );
-    });
+    const identity = listingIdentity(r);
+    const k = keepers.find((saved) => sameListing(saved.identity, identity))?.row;
     if (!k) {
-      keepers.push(r);
+      keepers.push({ row: r, identity });
       continue;
     }
     const links: Record<string, string> = {
@@ -671,7 +628,8 @@ export async function mergeDuplicates(): Promise<number> {
       if (error) throw error;
       Object.assign(k, update);
     }
-    await supabaseAdmin.from("events").delete().eq("id", r.id);
+    const { error } = await supabaseAdmin.from("events").delete().eq("id", r.id);
+    if (error) throw error;
     removed++;
   }
   return removed;

@@ -1,3 +1,4 @@
+import { importDateContext } from "./import-dates";
 import { redactListing } from "./privacy";
 import { recordChecks, type Verification } from "./provenance.server";
 import { MICE_SOURCES, miceSameEvent, normalizeMiceEvents, type MiceEvent } from "./mice";
@@ -53,7 +54,7 @@ export async function runMiceIngestion(sourceId: string) {
   const source = directory ?? { id: "radar", label: "SG Event Radar", url: job.source_url };
   try {
     const prompt =
-      `Today is ${new Date().toISOString().slice(0, 10)}. Extract all upcoming or ongoing MICE events (meetings, trade fairs, exhibitions, conferences, conventions) physically at Singapore EXPO, Sands Expo/Marina Bay Sands, Suntec, or another explicitly named Singapore convention/exhibition centre. Exclude shopping promotions, concerts, attractions, venue advertisements and events outside Singapore. Return an events array with title, description, start_time, end_time, date_only, venue_name, address, source_url (event detail URL, never the generic directory), image_url (published cover), ticket_price and is_mice=true. Use only explicitly published dates, year and location. Never change a past year into the current or next year. ISO dates must include timezone +08:00; use YYYY-MM-DD and date_only=true when only a date is published. Missing end time is null; for published inclusive date-only end dates return midnight +08:00 the following day. Do not invent events, prices, times or URLs. If no qualifying dated events are published return events: [].` +
+      `${importDateContext()} Extract all upcoming or ongoing MICE events (meetings, trade fairs, exhibitions, conferences, conventions) physically at Singapore EXPO, Sands Expo/Marina Bay Sands, Suntec, or another explicitly named Singapore convention/exhibition centre. Exclude shopping promotions, concerts, attractions, venue advertisements and events outside Singapore. Return an events array with title (original language and script), description, start_time, end_time, date_only, venue_name, address, source_url (event detail URL, never the generic directory), image_url (published cover), ticket_price and is_mice=true. Use only explicitly published dates, year and location. ISO dates must include timezone +08:00; use YYYY-MM-DD and date_only=true when only a date is published. Missing end time is null; for published inclusive date-only end dates return midnight +08:00 the following day. Do not invent events, prices, times or URLs. If no qualifying dated events are published return events: [].` +
       (radar
         ? " Also include explicitly dated in-person AI summits, technology conferences and hackathons anywhere in Singapore. Include country in address."
         : "");

@@ -29,7 +29,8 @@ export function combineWorkspaceEvents(events: EventRow[], mice: MiceEvent[], no
   const rows: FeedEvent[] = events.filter((e) => isActiveEvent(e, now)).map((e) => ({ ...e, additional_links: { ...e.additional_links } }));
   for (const e of mice.filter((e) => isMiceTitle(e.title) && miceActive(e, now))) {
     const day = singaporeParts(e.start_time).date;
-    const duplicate = rows.find((row) => miceTitleKey(row.title) === miceTitleKey(e.title) && singaporeParts(row.start_time).date === day);
+    const title = miceTitleKey(e.title);
+    const duplicate = title && rows.find((row) => miceTitleKey(row.title) === title && singaporeParts(row.start_time).date === day);
     if (duplicate) {
       duplicate.is_mice = true;
       duplicate.additional_links["mice"] = e.source_url;

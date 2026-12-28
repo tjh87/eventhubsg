@@ -1,3 +1,4 @@
+import { singaporeImportYear } from "./import-dates";
 import { redactContacts } from "./privacy";
 import { fetchImport } from "./import-fetch.server";
 import { publicUrl } from "./monitor.server";
@@ -48,7 +49,7 @@ export function newDetails(
   links: string[],
   directory: string,
   known: Set<string>,
-  year = new Date().getUTCFullYear(),
+  year = singaporeImportYear(),
 ) {
   const origin = new URL(directory).origin;
   return [...new Set(links.map(publicUrl))]
