@@ -174,7 +174,7 @@ EventHubSG is designed with a few privacy and operational principles:
 
 ### Accounts and public Luma listings
 
-EventHubSG discovers public Luma events without signing in. The app no longer connects to private calendars, syncs registrations or displays personal registration markers. Use **Sign out** on the main page, an event detail page or the admin page to end your EventHubSG session on this device.
+EventHubSG discovers public Luma events without signing in. The app no longer connects to private calendars, syncs registrations or displays personal registration markers. Use **Sign out** on the [admin page](https://eventhubsg.lovable.app/admin) to end your EventHubSG session on this device.
 
 ## 🤝 Contributing
 
