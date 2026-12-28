@@ -18,17 +18,20 @@ function Admin() {
   const auth = useLumaRegistrations();
   const client = useQueryClient();
   const role = useQuery({
-    queryKey: ["site-admin"],
+    queryKey: ["site-admin", auth.userId],
+    gcTime: 0,
     queryFn: () => checkAdmin(),
     enabled: auth.signedIn,
     retry: false,
   });
   const flags = useFeatures();
   const setup = useMutation({
+    gcTime: 0,
     mutationFn: (code: string) => setupAdmin({ data: code }),
     onSuccess: async () => {
       await role.refetch();
       await flags.refetch();
+      await client.invalidateQueries({ queryKey: ["my-luma-registrations"] });
     },
   });
   const save = useMutation({
@@ -37,9 +40,16 @@ function Admin() {
   });
   return (
     <main className="mx-auto max-w-2xl space-y-6 px-5 py-10">
-      <Link to="/" className="text-sm text-primary">
-        ← Event Hub SG
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link to="/" className="text-sm text-primary">
+          ← Event Hub SG
+        </Link>
+        {auth.signedIn && (
+          <Button variant="outline" size="sm" onClick={() => void auth.signOut()}>
+            Sign out
+          </Button>
+        )}
+      </div>
       <header>
         <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
           Administration
@@ -58,6 +68,7 @@ function Admin() {
           onSubmit={(e) => {
             e.preventDefault();
             setup.mutate(String(new FormData(e.currentTarget).get("code")));
+            e.currentTarget.reset();
           }}
         >
           <label className="block">

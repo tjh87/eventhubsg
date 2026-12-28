@@ -37,7 +37,7 @@
 - MICE end-date displays use miceEndDay to translate exclusive date-only ends into inclusive Singapore dates; never invent missing ends.
 - Organiser insights share the canonical paginated analytics archive and conservative host/venue/title series matching; RSVP averages and event-recurrence rates never imply verified turnout or repeat attendees, and history links use official sources rather than expired detail routes.
 
-- Retired personal ICS URLs return an empty, non-cached calendar without reading user records. Luma discovery stays public; private registration markers use the configured ICS only after a signed-in owner claims it, with owner-scoped rows/RLS and explicit approval evidence required for green.
+- Retired personal ICS URLs return an empty, non-cached calendar without reading user records. Luma discovery stays public; only the verified site administrator can connect the private ICS after a successful first sync. Require matching administrator and owner for reads and scheduled sync, preserve owner-scoped RLS, clear private data on account changes and require explicit approval evidence for green.
 
 - Before every push, review README.md against the changes and update it whenever needed to keep features, setup and operational behavior accurate. Include the README update in the same push when applicable.
 - Unless the user says otherwise, finish each EventHubSG change by testing it, committing the intended files with the README update, and pushing to GitHub main. Confirm Lovable has synced that commit before publishing to production. Check the live deployment and report any unverified steps.

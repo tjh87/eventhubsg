@@ -51,7 +51,7 @@ Singapore’s event scene is fragmented across multiple platforms and formats. E
 - Singapore-only discovery logic with access/cost & MRT hub filters, nearest MRT badges on cards, typographic poster fallbacks for missing covers, and same-day / same-venue related event strips
 - Public calendar feed generation in ICS format
 - Event detail enrichment with host metrics, venue details, and direct RSVP links
-- Private Luma registration markers for signed-in users, subject to owner-scoped access
+- Private Luma registration markers for the connected site administrator
 - Resilient, production-minded feed and ingestion flows
 
 ## 🏗️ Platform approach
@@ -172,6 +172,14 @@ EventHubSG is designed with a few privacy and operational principles:
 - no public sharing of personal attendance records
 - no exposure of private scheduler or operational tokens
 - strict separation between service-role operations and user-facing app data
+
+### Private Luma calendar
+
+Public Luma discovery works without a login. The private calendar uses the server-only `LUMA_ICS_URL` setting. Only the existing site administrator may select **Account → Connect Luma**. The server verifies that account before fetching the feed. It records the owner in `luma_feed_owner` only after a successful first sync. A missing, empty or failed feed leaves the administrator free to retry. A failed refresh keeps the existing owner.
+
+Private reads and scheduled syncs require the saved owner to match the site administrator. If they differ, the app pauses private sync and refuses access until ownership is reviewed. The database also restricts registration reads by user ID. Registration responses are marked private and non-cacheable.
+
+Use **Account → Sign out** on the main or event detail page, or **Sign out** on the admin page. This ends the EventHubSG session on this device and clears private registration and role queries. Signing out leaves the calendar connection in place and does not sign you out of Google.
 
 ## 🤝 Contributing
 

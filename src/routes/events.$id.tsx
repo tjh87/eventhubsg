@@ -12,7 +12,7 @@ import { isActiveEvent, reportedRsvps } from "@/lib/analytics";
 import { EventImage } from "@/components/EventImage";
 import { EventContext } from "@/components/EventContext";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
-import { LumaStatusDot } from "@/components/LumaRegistration";
+import { LumaAccountControl, LumaStatusDot } from "@/components/LumaRegistration";
 import { RelatedEventsStrip } from "@/components/RelatedEventsStrip";
 
 const eventQuery = (id: string) => queryOptions({
@@ -65,6 +65,7 @@ function EventPage() {
   return <div className="touch-workspace h-dvh overflow-y-auto bg-background text-foreground">
     <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur">
       <Link to="/" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" /> All events</Link>
+      <div className="ml-auto"><LumaAccountControl /></div>
     </header>
     {isLoading ? <p className="p-6 font-mono text-xs text-muted-foreground">Loading…</p>
       : error || !e ? <div className="p-6"><p className="font-semibold">Event not found</p><Link to="/" className="mt-2 inline-block font-mono text-xs text-primary">Back to listings</Link></div>

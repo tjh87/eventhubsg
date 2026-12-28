@@ -263,7 +263,7 @@ async function scrape(platform: Platform, city: string): Promise<{events: RawEve
     fetchLumaDiscover(city),
     syncConfiguredLumaRegistrations(process.env["LUMA_ICS_URL"]),
   ]);
-  if (registrationSync.status === "rejected") console.error("Luma registration sync failed:", registrationSync.reason);
+  if (registrationSync.status === "rejected") console.error("Private Luma registration sync failed");
   if (discover.status === "fulfilled" && discover.value.length) return {events:await enrichLuma(discover.value), method:"Official API"};
   const fallback = await discoverLuma();
   if (!fallback.length && discover.status === "rejected") throw discover.reason;
