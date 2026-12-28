@@ -51,7 +51,6 @@ Singapore’s event scene is fragmented across multiple platforms and formats. E
 - Singapore-only discovery logic with access/cost & MRT hub filters, nearest MRT badges on cards, typographic poster fallbacks for missing covers, and same-day / same-venue related event strips
 - Public calendar feed generation in ICS format
 - Event detail enrichment with host metrics, venue details, and direct RSVP links
-- Private Luma registration markers for the connected site administrator
 - Resilient, production-minded feed and ingestion flows
 
 ## 🏗️ Platform approach
@@ -148,7 +147,7 @@ The public calendar is available at `/api/public/calendar/feed.ics`. Dates and w
 
 The authenticated daily import uses [Alexandria](https://docs.firecrawl.dev/features/alexandria) through the same server-side Firecrawl connection. Calls consume team credits at the provider’s current rate. Each Alexandria request has a nine-second timeout. Browsing an event never triggers a provider lookup.
 
-- **Events.** If direct public Luma discovery fails or returns no listings, the import requests up to 50 public, in-person Singapore events from `luma-com`. Registration sync remains separate.
+- **Events.** If direct public Luma discovery fails or returns no listings, the import requests up to 50 public, in-person Singapore events from `luma-com`.
 - **Host.** Exact host names in `src/lib/event-context.ts` map to reviewed sites and organisation types. Local groups have separate identities. FullEnrich receives only allowlisted organisation domains. The import checks up to two due domains per full run and stores only headquarters city/country and estimated employee count. Conflicting counts are omitted. Initial GMI Cloud and n8n results were checked on 27 December 2026. Refresh is due after 30 days and results expire after 60.
 - **Developer resources.** Each listing can show up to two recognised technologies. Up to three due topics per full run use Developer Index or GitHub Releases. Only links under the configured official docs path or the exact repository’s release tags are accepted. Release links reflect the newest stable result in the provider snapshot, which can lag GitHub. Links refresh after seven days and expire after 14. Curated docs remain available on a cache miss.
 - **Storage.** The service role creates the private Supabase Storage bucket `eventhub-context` on first full import and writes `context-v1.json`. Allow bucket creation and object read/write, or provision the private bucket beforehand. The public server function reads cached facts only. Failed lookups keep prior data until expiry. Failed storage writes or missing provider access do not block core imports. The authenticated response includes a `context` summary.
@@ -173,13 +172,9 @@ EventHubSG is designed with a few privacy and operational principles:
 - no exposure of private scheduler or operational tokens
 - strict separation between service-role operations and user-facing app data
 
-### Private Luma calendar
+### Accounts and public Luma listings
 
-Public Luma discovery works without a login. The private calendar uses the server-only `LUMA_ICS_URL` setting. Only the existing site administrator may select **Account → Connect Luma**. The server verifies that account before fetching the feed. It records the owner in `luma_feed_owner` only after a successful first sync. A missing, empty or failed feed leaves the administrator free to retry. A failed refresh keeps the existing owner.
-
-Private reads and scheduled syncs require the saved owner to match the site administrator. If they differ, the app pauses private sync and refuses access until ownership is reviewed. The database also restricts registration reads by user ID. Registration responses are marked private and non-cacheable.
-
-Use **Account → Sign out** on the main or event detail page, or **Sign out** on the admin page. This ends the EventHubSG session on this device and clears private registration and role queries. Signing out leaves the calendar connection in place and does not sign you out of Google.
+EventHubSG discovers public Luma events without signing in. The app no longer connects to private calendars, syncs registrations or displays personal registration markers. Use **Sign out** on the main page, an event detail page or the admin page to end your EventHubSG session on this device.
 
 ## 🤝 Contributing
 
@@ -202,7 +197,7 @@ Built for discovery, filtering, and reliable event planning. 📍✨
 
 ### Site administration
 
-Open [Admin](https://eventhubsg.lovable.app/admin) and sign in with Google. The initial administrator uses a one-time setup code supplied outside Git. The server checks its digest and atomically creates the owner record in the private Supabase Storage bucket `eventhub-settings`. Preserve this record. Subsequent changes require the same authenticated user ID. No feed subscription or Luma ownership grants site privileges.
+Open [Admin](https://eventhubsg.lovable.app/admin) and sign in with Google. The initial administrator uses a one-time setup code supplied outside Git. The server checks its digest and atomically creates the owner record in the private Supabase Storage bucket `eventhub-settings`. Preserve this record. Subsequent changes require the same authenticated user ID.
 
 The listing provenance, MICE health table and district card switches default to on. Each controls site-wide visibility independently. Changes are read back on save and foreground pages refresh every 30 seconds. Basic MICE status, map filtering, ingestion and verification continue when the corresponding display is hidden.
 

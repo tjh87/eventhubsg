@@ -14,7 +14,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { LumaRegistrationProvider } from "@/hooks/use-luma-registrations";
+import { AccountProvider } from "@/hooks/use-account";
 
 function NotFoundComponent() {
   return (
@@ -124,10 +124,10 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <TooltipProvider delayDuration={650} skipDelayDuration={150}>
-        <LumaRegistrationProvider>
+        <AccountProvider>
           <Outlet />
           <Toaster position="top-center" richColors />
-        </LumaRegistrationProvider>
+        </AccountProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

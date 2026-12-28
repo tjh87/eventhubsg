@@ -93,7 +93,7 @@ import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 import { SingaporeSkyline } from "@/components/SingaporeSkyline";
 import { EventContext } from "@/components/EventContext";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
-import { LumaAccountControl, LumaStatusDot } from "@/components/LumaRegistration";
+import { AccountControl } from "@/components/AccountControl";
 
 
 export const Route = createFileRoute("/")({
@@ -479,7 +479,7 @@ function Workspace() {
               <CalendarDays className="size-4" />
             </IconBtn>
           </div>
-          <LumaAccountControl />
+          <AccountControl />
           <FreshButton count={freshCount} active={freshOnly} onClick={openFresh} />
           <AlertBell alerts={alerts} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
@@ -747,7 +747,7 @@ function MobileHeader({
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
-          <LumaAccountControl compact />
+          <AccountControl compact />
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
@@ -1627,7 +1627,7 @@ function EventCard({
           >
             {e.title}
           </div>
-          <LumaStatusDot event={e} />
+
         </div>
         <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{e.summary}</p>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -1806,7 +1806,7 @@ function Inspector({
         <h2 className={cn("min-w-0 flex-1 font-semibold leading-tight", mobile ? "text-2xl" : "text-xl")}>
           {e.title}
         </h2>
-        <LumaStatusDot event={e} className="mt-1" />
+
       </div>
       <Provenance event={e} />
       <p className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">

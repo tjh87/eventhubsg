@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLumaRegistrations } from "@/hooks/use-luma-registrations";
+import { useAccount } from "@/hooks/use-account";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { checkAdmin, setupAdmin, saveFeature, useFeatures } from "@/lib/features.functions";
@@ -15,7 +15,7 @@ const controls = [
   ],
 ] as const;
 function Admin() {
-  const auth = useLumaRegistrations();
+  const auth = useAccount();
   const client = useQueryClient();
   const role = useQuery({
     queryKey: ["site-admin", auth.userId],
@@ -31,7 +31,6 @@ function Admin() {
     onSuccess: async () => {
       await role.refetch();
       await flags.refetch();
-      await client.invalidateQueries({ queryKey: ["my-luma-registrations"] });
     },
   });
   const save = useMutation({

@@ -12,7 +12,7 @@ import { isActiveEvent, reportedRsvps } from "@/lib/analytics";
 import { EventImage } from "@/components/EventImage";
 import { EventContext } from "@/components/EventContext";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
-import { LumaAccountControl, LumaStatusDot } from "@/components/LumaRegistration";
+import { AccountControl } from "@/components/AccountControl";
 import { RelatedEventsStrip } from "@/components/RelatedEventsStrip";
 
 const eventQuery = (id: string) => queryOptions({
@@ -65,7 +65,7 @@ function EventPage() {
   return <div className="touch-workspace h-dvh overflow-y-auto bg-background text-foreground">
     <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur">
       <Link to="/" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" /> All events</Link>
-      <div className="ml-auto"><LumaAccountControl /></div>
+      <div className="ml-auto"><AccountControl /></div>
     </header>
     {isLoading ? <p className="p-6 font-mono text-xs text-muted-foreground">Loading…</p>
       : error || !e ? <div className="p-6"><p className="font-semibold">Event not found</p><Link to="/" className="mt-2 inline-block font-mono text-xs text-primary">Back to listings</Link></div>
@@ -94,7 +94,7 @@ function Detail({ e, pool }: { e: EventRow; pool: readonly Pick<EventRow, "id" |
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0">
         {e.is_approval_required && <div className="mb-3 flex flex-wrap gap-1.5"><ApprovalPill /></div>}
-        <div className="flex items-start gap-3"><h1 className="min-w-0 flex-1 text-2xl font-semibold leading-tight md:text-3xl">{e.title}</h1><LumaStatusDot event={e} className="mt-2" /></div>
+        <div className="flex items-start gap-3"><h1 className="min-w-0 flex-1 text-2xl font-semibold leading-tight md:text-3xl">{e.title}</h1></div>
         <Provenance event={e} />
         {e.summary && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{e.summary}</p>}
         <Block title="Why go">
