@@ -17,13 +17,6 @@ export function useFeatures() {
 export const checkAdmin = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => (await import("./features.server")).access(context.userId));
-export const setupAdmin = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator(z.string().max(128))
-  .handler(async ({ context, data }) => {
-    await (await import("./features.server")).claim(context.userId, data);
-    return true;
-  });
 export const saveFeature = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ key: z.enum(["provenance", "health", "districts"]), on: z.boolean() }))

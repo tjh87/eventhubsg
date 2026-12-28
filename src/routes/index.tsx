@@ -93,7 +93,7 @@ import { CalendarDensityDots } from "@/components/CalendarDensityDots";
 import { SingaporeSkyline } from "@/components/SingaporeSkyline";
 import { EventContext } from "@/components/EventContext";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
-import { AccountControl } from "@/components/AccountControl";
+import { PrivacyLink } from "@/components/PrivacyLink";
 
 
 export const Route = createFileRoute("/")({
@@ -479,7 +479,7 @@ function Workspace() {
               <CalendarDays className="size-4" />
             </IconBtn>
           </div>
-          <AccountControl />
+          <PrivacyLink />
           <FreshButton count={freshCount} active={freshOnly} onClick={openFresh} />
           <AlertBell alerts={alerts} />
           <ThemeMenu theme={theme} setTheme={setTheme} />
@@ -747,7 +747,7 @@ function MobileHeader({
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-go hover:bg-go/10 hover:text-go" aria-label="Singapore MICE events"><Link to="/mice"><MiceMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-finance hover:bg-cat-finance/10 hover:text-cat-finance" title="Analytics Studio" aria-label="Analytics Studio"><Link to="/analytics"><AnalyticsMark/></Link></Button>
           <Button asChild variant="ghost" size="icon" className="h-7 w-7 rounded text-cat-ai hover:bg-cat-ai/10 hover:text-cat-ai" title="Event archetypes" aria-label="Event archetypes"><Link to="/archetypes"><ArchetypesMark/></Link></Button>
-          <AccountControl compact />
+          <PrivacyLink compact />
           <FreshButton count={freshCount} active={freshActive} onClick={onFresh} compact />
           <AlertBell alerts={alerts} />
           <ThemeMenu theme={theme} setTheme={setTheme} />

@@ -1,5 +1,6 @@
+import { redactListing } from "@/lib/privacy";
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { catalog } from "@/lib/public-catalog";
 import type { EventRow } from "./events";
 import { combineAnalyticsArchive } from "./analytics-archive";
 import type { MiceEvent } from "./mice";
@@ -10,17 +11,17 @@ export const analyticsQuery = queryOptions({
   queryFn: async () => {
     const rows: EventRow[] = [];
     for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await supabase.from("events").select("*").eq("city", "Singapore")
+      const { data, error } = await catalog().from("events").select("*").eq("city", "Singapore")
         .order("id").range(offset, offset + 999);
       if (error) throw error;
-      rows.push(...(data ?? []) as unknown as EventRow[]);
+      rows.push(...(data ?? []).map(redactListing) as unknown as EventRow[]);
       if (!data || data.length < 1000) break;
     }
     const mice: MiceEvent[] = [];
     for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await supabase.from("mice_events").select("*").order("id").range(offset, offset + 999);
+      const { data, error } = await catalog().from("mice_events").select("*").order("id").range(offset, offset + 999);
       if (error) throw error;
-      mice.push(...(data ?? []) as unknown as MiceEvent[]);
+      mice.push(...(data ?? []).map(redactListing) as unknown as MiceEvent[]);
       if (!data || data.length < 1000) break;
     }
     return combineAnalyticsArchive(rows, mice);

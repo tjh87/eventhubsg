@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAccount } from "@/hooks/use-account";
+import { useEffect } from "react";
+import { useAdminSession } from "@/hooks/use-admin-session";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { checkAdmin, setupAdmin, saveFeature, useFeatures } from "@/lib/features.functions";
+import { checkAdmin, saveFeature, useFeatures } from "@/lib/features.functions";
 export const Route = createFileRoute("/admin")({ component: Admin });
 const controls = [
   ["provenance", "Listing provenance", "Show source badges and check times on event details."],
@@ -15,26 +16,28 @@ const controls = [
   ],
 ] as const;
 function Admin() {
-  const auth = useAccount();
+  const { session, signIn, signOut, message, pending } = useAdminSession();
+  const headers = () => {
+    if (!session) throw Error("Sign in required");
+    return { Authorization: "Bearer " + session.access_token };
+  };
   const client = useQueryClient();
   const role = useQuery({
-    queryKey: ["site-admin", auth.userId],
+    queryKey: ["site-admin", session?.user.id],
     gcTime: 0,
-    queryFn: () => checkAdmin(),
-    enabled: auth.signedIn,
+    queryFn: () => checkAdmin({ headers: headers() }),
+    enabled: !!session,
     retry: false,
   });
   const flags = useFeatures();
-  const setup = useMutation({
-    gcTime: 0,
-    mutationFn: (code: string) => setupAdmin({ data: code }),
-    onSuccess: async () => {
-      await role.refetch();
-      await flags.refetch();
-    },
-  });
+  useEffect(() => {
+    if (session && role.data === "denied") {
+      void signOut("This account does not have admin access.");
+    }
+  }, [session, role.data, signOut]);
   const save = useMutation({
-    mutationFn: (data: { key: (typeof controls)[number][0]; on: boolean }) => saveFeature({ data }),
+    mutationFn: (data: { key: (typeof controls)[number][0]; on: boolean }) =>
+      saveFeature({ data, headers: headers() }),
     onSuccess: (data) => client.setQueryData(["site-features"], data),
   });
   return (
@@ -43,8 +46,8 @@ function Admin() {
         <Link to="/" className="text-sm text-primary">
           ← Event Hub SG
         </Link>
-        {auth.signedIn && (
-          <Button variant="outline" size="sm" onClick={() => void auth.signOut()}>
+        {session && (
+          <Button variant="outline" size="sm" onClick={() => void signOut()}>
             Sign out
           </Button>
         )}
@@ -55,34 +58,25 @@ function Admin() {
         </p>
         <h1 className="mt-2 text-2xl font-semibold">Site features</h1>
       </header>
-      {!auth.authReady ? (
+      {session === undefined ? (
         <p>Loading…</p>
-      ) : !auth.signedIn ? (
-        <Button onClick={() => auth.signIn("google")}>Sign in with Google</Button>
+      ) : !session ? (
+        <div className="space-y-3">
+          {message && <p role="status">{message}</p>}
+          <Button disabled={pending} onClick={() => void signIn()}>
+            Sign in with Google
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            For the site administrator only. Access ends when you leave or reload this page, or
+            after 15 minutes of inactivity.
+          </p>
+          <Link to="/privacy" className="text-sm underline">
+            Privacy notice
+          </Link>
+        </div>
       ) : role.isPending ? (
         <p>Checking access…</p>
-      ) : role.data === "setup" ? (
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setup.mutate(String(new FormData(e.currentTarget).get("code")));
-            e.currentTarget.reset();
-          }}
-        >
-          <label className="block">
-            One-time administrator setup code
-            <input
-              required
-              name="code"
-              type="password"
-              className="mt-2 block w-full rounded border bg-card p-2"
-            />
-          </label>
-          <Button disabled={setup.isPending}>Activate admin access</Button>
-          {setup.isError && <p role="alert">Setup failed. Check your code.</p>}
-        </form>
-      ) : role.data !== "admin" ? (
+      ) : role.isError || role.data !== "admin" ? (
         <p>
           {role.isError
             ? "Access check failed. Reload to retry."
@@ -94,7 +88,7 @@ function Admin() {
         <>
           <p className="text-sm text-muted-foreground">
             Changes save automatically for everyone. Open pages refresh within 30 seconds. Scheduled
-            imports continue.
+            imports continue. Access ends after 15 minutes of inactivity.
           </p>
           <section className="divide-y rounded-xl border bg-card">
             {controls.map(([key, label, help]) => (

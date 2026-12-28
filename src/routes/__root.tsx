@@ -14,7 +14,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AccountProvider } from "@/hooks/use-account";
+import { forgetLegacySession } from "@/lib/public-catalog";
 
 function NotFoundComponent() {
   return (
@@ -39,10 +39,9 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    reportLovableError(error);
   }, [error]);
 
   return (
@@ -100,11 +99,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const nonce = useRouter().options.ssr?.nonce;
   return (
     <html lang="en" data-theme="paper">
       <head>
         <HeadContent />
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('highsignal-theme');if(t==='carbon'||t==='cobalt'||t==='paper'){document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t!=='paper')}}catch(e){}})();`,
           }}
@@ -120,14 +121,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(forgetLegacySession, []);
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <TooltipProvider delayDuration={650} skipDelayDuration={150}>
-        <AccountProvider>
-          <Outlet />
-          <Toaster position="top-center" richColors />
-        </AccountProvider>
+        <Outlet />
+        <Toaster position="top-center" richColors />
       </TooltipProvider>
     </QueryClientProvider>
   );

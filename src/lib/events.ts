@@ -1,5 +1,6 @@
+import { redactListing } from "@/lib/privacy";
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { catalog } from "@/lib/public-catalog";
 
 export type EventRow = {
   id: string;
@@ -34,7 +35,7 @@ export type EventRow = {
 export const eventsQuery = queryOptions({
   queryKey: ["events"],
   queryFn: async () => {
-    const { data, error } = await supabase
+    const { data, error } = await catalog()
       .from("events")
       .select("*")
       .eq("city", "Singapore")
@@ -42,7 +43,7 @@ export const eventsQuery = queryOptions({
       .order("start_time")
       .limit(500);
     if (error) throw error;
-    return dedupeEvents((data ?? []) as unknown as EventRow[]);
+    return dedupeEvents((data ?? []).map(redactListing) as unknown as EventRow[]);
   },
 });
 

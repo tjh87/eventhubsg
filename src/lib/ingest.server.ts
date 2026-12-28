@@ -1,3 +1,5 @@
+import { redactListing } from "./privacy";
+import { importFailureReason } from "./import-failure";
 import { SINGAPORE_PLACE, discoverLuma } from "./alexandria.server";
 import { recordChecks, type Verification } from "./provenance.server";
 import { refreshContext } from "./context-cache.server";
@@ -278,7 +280,7 @@ async function backfillDetails() {
   const original=data[Math.floor(Date.now()/86400000)%data.length]!;
   const row={...original};
   await completeListing(row);
-  const update=eventUpdate(original,{image_url:row.image_url,address:row.address,end_time:row.end_time},new Date().toISOString());
+  const update=eventUpdate(original,{image_url:row.image_url,address:redactListing(row).address,end_time:row.end_time},new Date().toISOString());
   if(update){
     const {error}=await supabaseAdmin.from("events").update(update).eq("id",row.id).eq("updated_at",original.updated_at);
     if(error)throw error;
@@ -483,7 +485,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
         const {events,method}=await scrape(platform, opts.city);
         const at=new Date().toISOString();
         const verified:Verification[]=[];
-        const raw = events.slice(0, platform === "luma" ? 150 : 60);
+        const raw = events.slice(0, platform === "luma" ? 150 : 60).map(redactListing);
         let kept = 0;
         let merged = 0;
         const usage: AiUsage = { calls: 0, input: 0, output: 0, provider: null };
@@ -500,7 +502,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
       for (let i = 0; i < raw.length; i += 20) {
         const batch = raw.slice(i, i + 20);
         const { classes, heuristic } = await classifyBatch(batch, usage);
-        for (const c of classes) {
+        for (const c of classes.map(redactListing)) {
           if (c.category === "Irrelevant" || c.confidence < 0.5) continue;
           const e = batch[c.index];
           if (!e) continue;
@@ -535,7 +537,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           };
           // A brief Alexandria fallback must not erase richer Luma details.
           const prior = platform === "luma" ? dup : undefined;
-          const baseRow = {
+          const baseRow = redactListing({
             title: e.title,
             description: e.description ?? prior?.description ?? null,
             start_time: e.start_time,
@@ -554,7 +556,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
             tickets_sold: e.tickets_sold ?? prior?.tickets_sold ?? null,
             tickets_remaining: e.tickets_remaining ?? prior?.tickets_remaining ?? null,
             rsvp_count: e.rsvp_count ?? prior?.rsvp_count ?? 0,
-          };
+          });
           // Retain AI copy on unchanged source data: regenerated wording is not a source update.
           // Keyword fallback must also never replace existing AI enrichment.
           const candidate = dup && (heuristic || (!hasEventChanges(dup, baseRow) && dup.summary))
@@ -568,7 +570,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
                 .upsert({ ...baseRow, ...aiFields, updated_at: now }, { onConflict: "source_url" })
                 .select("*").single();
           if (error) {
-            console.error("event write skipped", platform, e.source_url, error.message);
+            console.error("event write skipped", platform);
             continue;
           }
           if (up) {
@@ -602,7 +604,7 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
           .from("ingestion_runs")
           .update({
             status: "error",
-            error: msg.slice(0, 500),
+            error: importFailureReason(msg),
             finished_at: new Date().toISOString(),
           })
           .eq("id", runId);
@@ -611,12 +613,12 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
     }),
   );
   for (const [platform, result] of results) summary[platform] = result;
-  await mergeDuplicates().catch((err) => console.error("duplicate merge failed", err));
+  await mergeDuplicates().catch(() => console.error("duplicate merge failed"));
   const context = opts.platforms.length === 3
     ? refreshContext().catch(() => { console.warn("Context refresh unavailable"); return {error:"Unavailable"}; })
     : null;
   await backfillDetails().catch(() => console.warn("Detail search unavailable"));
-  await backfillCovers().catch((err) => console.error("cover backfill failed", err));
+  await backfillCovers().catch(() => console.error("cover backfill failed"));
   if (context) summary["context"] = await context;
   return summary;
 }

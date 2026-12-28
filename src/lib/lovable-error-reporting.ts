@@ -1,59 +1,34 @@
-type LovableErrorOptions = {
-  mechanism?: "manual" | "onerror" | "unhandledrejection" | "react_error_boundary";
-  handled?: boolean;
-  severity?: "error" | "warning" | "info";
-};
-
-type LovableEvents = {
-  track?: (event: string, properties?: Record<string, unknown>) => string | null;
-  captureException?: (
-    error: unknown,
-    context?: Record<string, unknown>,
-    options?: LovableErrorOptions,
-  ) => void;
-};
-
+type Diagnostic = { message: string };
 declare global {
   interface Window {
-    __lovableEvents?: LovableEvents;
-    __lovableReportRuntimeError?: (payload: {
-      message: string;
-      stack?: string;
-      filename?: string;
-    }) => void;
+    __lovableEvents?: {
+      captureException?: (
+        error: string,
+        context: { source: string },
+        options: { handled: boolean; severity: "error"; mechanism: "react_error_boundary" },
+      ) => void;
+    };
+    __lovableReportRuntimeError?: (payload: Diagnostic) => void;
   }
 }
 
-export function reportLovableError(error: unknown, context: Record<string, unknown> = {}) {
+// Use a closed set of labels. Never serialize thrown values, request URLs,
+// route parameters, stack traces, response bodies or caller-supplied context.
+export function errorLabel(error: unknown): string {
+  if (error instanceof Response) return `HTTP ${error.status}`;
+  if (error instanceof TypeError) return "Type error";
+  if (error instanceof RangeError) return "Range error";
+  if (error instanceof SyntaxError) return "Syntax error";
+  return "Application error";
+}
+
+export function reportLovableError(error: unknown) {
   if (typeof window === "undefined") return;
+  const message = errorLabel(error);
   window.__lovableEvents?.captureException?.(
-    error,
-    {
-      source: "react_error_boundary",
-      route: window.location.pathname,
-      ...context,
-    },
-    {
-      mechanism: "react_error_boundary",
-      handled: false,
-      severity: "error",
-    },
-  );
-  // Prod React does not rethrow boundary-caught errors to window.onerror, so the
-  // editor's telemetry never sees them. Forward to lovable.js's reporting hook,
-  // which is present only inside the editor preview.
-  // Loaders and server fns commonly throw a raw Response; String(it) is the
-  // opaque "[object Response]", so pull out the status and URL instead.
-  const message =
-    error instanceof Response
-      ? `Response ${error.status}${error.url ? ` at ${error.url}` : ""}`
-      : error instanceof Error
-        ? error.message
-        : String(error);
-  const stack = error instanceof Error ? error.stack : undefined;
-  window.__lovableReportRuntimeError?.({
     message,
-    ...(stack !== undefined && { stack }),
-    filename: window.location.pathname,
-  });
+    { source: "react_error_boundary" },
+    { mechanism: "react_error_boundary", handled: false, severity: "error" },
+  );
+  window.__lovableReportRuntimeError?.({ message });
 }

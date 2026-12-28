@@ -1,3 +1,4 @@
+import { redactListing } from "@/lib/privacy";
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { generateIcs, type IcsEvent } from "@/lib/ics.server";
@@ -59,7 +60,7 @@ export const Route = createFileRoute("/api/public/calendar/feed.ics")({
                 ),
               )
             : (data ?? []);
-          const body = generateIcs(filtered as IcsEvent[]);
+          const body = generateIcs(filtered.map(redactListing) as IcsEvent[]);
           lastGood.delete(cacheKey);
           lastGood.set(cacheKey, body);
           if (lastGood.size > MAX_CACHED_FEEDS) {
@@ -67,8 +68,8 @@ export const Route = createFileRoute("/api/public/calendar/feed.ics")({
             if (oldest !== undefined) lastGood.delete(oldest);
           }
           return new Response(body, { headers });
-        } catch (err) {
-          console.error("ics feed error", err);
+        } catch {
+          console.error("ICS feed unavailable");
           const body = lastGood.get(cacheKey) ?? generateIcs([]);
           return new Response(body, { headers });
         }

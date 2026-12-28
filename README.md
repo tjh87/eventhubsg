@@ -15,7 +15,7 @@
 
 EventHubSG is a Singapore-focused event discovery and planning platform for curated tech, finance, AI, and startup events. It aggregates listings from multiple sources, normalizes them into a single quality-controlled event model, filters noise, and presents them in a polished experience built for browsing, saving, and planning attendance.
 
-The app is designed to balance discoverability, trust, and operational resilience. It keeps scraping and AI processing behind authenticated or internal flows, protects personal attendance data behind secure access, and provides a stable calendar feed for subscribers.
+Visitors can browse without an account and subscribe to the public calendar. Authenticated jobs handle scraping and AI processing. EventHubSG does not sync personal calendars or track individual registrations.
 
 ## 🌐 Live app
 
@@ -30,7 +30,7 @@ Singapore’s event scene is fragmented across multiple platforms and formats. E
 - 🧠 AI-powered classification for Tech, Finance, and AI events
 - 🧹 Noise filtering to remove unrelated or low-signal listings
 - 🏷️ Deduplication and normalization into a common event schema
-- 🔒 Privacy-aware user and attendance handling
+- 🔒 Anonymous discovery and administrator-only settings
 - 📅 Reliable ICS / Webcal feed generation for subscriptions
 
 ## 📸 Interface preview
@@ -67,7 +67,7 @@ Key operational principles in the implementation:
 
 - scraping and ingestion are triggered via authenticated or service-role-only routes
 - public feed endpoints remain stable and fail safely
-- sensitive attendance and source-specific data are not exposed publicly
+- the public catalog includes aggregate counts when a source reports them
 - internal operational status stays separate from frontend user-facing UI
 
 ## 🛠️ Tech stack
@@ -105,8 +105,8 @@ Install and run:
 ```bash
 git clone https://github.com/tjh87/eventhubsg.git
 cd eventhubsg
-bun install
-bun run dev
+bun install --frozen-lockfile
+bun run dev --host 127.0.0.1
 ```
 
 Then open the local application in your browser:
@@ -132,7 +132,7 @@ Firecrawl sends `monitor.page` to `/api/public/hooks/mice-ingest`. The server ch
 
 Suntec uses Interact for up to ten views. Slow or empty directories can use Map. Batch extraction takes up to six previously unseen detail URLs on the same origin per run. Coverage depends on published links and dates. A targeted search can enrich one incomplete listing per venue run. Search matches the source URL and uses structured event times to verify addresses and end times.
 
-Extraction requests enable Firecrawl prompt injection checks and Markdown PII redaction. Structured fields receive separate local contact-pattern filtering before AI classification. These checks cannot guarantee complete removal. Monitoring, AI judging, extraction, interaction and search are billed separately. Each successful injection scan and Markdown redaction can add four credits apiece, so total savings depend on change volume. See [monitoring](https://docs.firecrawl.dev/features/monitoring) and [scrape options](https://docs.firecrawl.dev/api-reference/endpoint/scrape).
+Extraction requests enable Firecrawl prompt injection checks and Markdown PII redaction. Local filters run before AI classification, before saving listing text and when preparing catalog and calendar data for display. These checks cannot guarantee complete removal. Monitoring, AI judging, extraction, interaction and search are billed separately. Each successful injection scan and Markdown redaction can add four credits apiece, so total savings depend on change volume. See [monitoring](https://docs.firecrawl.dev/features/monitoring) and [scrape options](https://docs.firecrawl.dev/api-reference/endpoint/scrape).
 
 The public calendar is available at `/api/public/calendar/feed.ics`. Dates and weekly boundaries use Singapore time; date-only listings do not acquire an invented event time. Analytics uses the historical event archive, while active workspace views filter expired events. RSVP and ticket figures are reported only when supported by source data.
 
@@ -164,17 +164,14 @@ Workspace 2 contains six reusable Lovable skills for React quality, ingestion qu
 
 ## 🔐 Security and privacy
 
-EventHubSG is designed with a few privacy and operational principles:
+The [privacy notice](https://eventhubsg.lovable.app/privacy) explains local preferences and alerts, public listing sources, external services, retention and requests for correction or removal. Visitors can reach it from the event workspace, event details and the administration page.
 
-- no public exposure of internal scrape failures
-- no public access to raw private registration data
-- no public sharing of personal attendance records
-- no exposure of private scheduler or operational tokens
-- strict separation between service-role operations and user-facing app data
-
-### Accounts and public Luma listings
-
-EventHubSG discovers public Luma events without signing in. The app no longer connects to private calendars, syncs registrations or displays personal registration markers. Use **Sign out** on the [admin page](https://eventhubsg.lovable.app/admin) to end your EventHubSG session on this device.
+- Public catalog reads use a separate client without an account session. The app clears legacy sign-in data for this Supabase project on the next visit. It preserves theme and alert preferences.
+- Luma discovery uses public listings. Private calendar sync and registration markers have been retired. Old personal subscription links return a non-cacheable empty calendar without querying private records. Keep retired registration and token storage empty.
+- Main and MICE imports filter email addresses, common Singapore phone numbers and identity number patterns from listing text. The same filters cover generated summaries, tags, public views and calendar exports. Check source listings manually when a privacy concern is reported.
+- The app forwards fixed error categories and HTTP status codes to the error reporting hooks. New import failure records use standard explanations. Keep service credentials, raw provider errors and personal information out of logs.
+- Production HTML uses a fresh script nonce per response and forbids framing. The content security policy also permits the reviewed Lovable badge handler by its exact hash. If the provider changes this script, review the new code before updating the hash.
+- Run `bun audit`, `bun run test`, `bunx tsc --noEmit` and `bun run build` before publishing dependency changes. The lockfile includes security updates for Vite, cross-spawn, ws, semver and minimatch. The esbuild override keeps the older Drizzle tooling on a patched version.
 
 ## 🤝 Contributing
 
@@ -197,7 +194,9 @@ Built for discovery, filtering, and reliable event planning. 📍✨
 
 ### Site administration
 
-Open [Admin](https://eventhubsg.lovable.app/admin) and sign in with Google. The initial administrator uses a one-time setup code supplied outside Git. The server checks its digest and atomically creates the owner record in the private Supabase Storage bucket `eventhub-settings`. Preserve this record. Subsequent changes require the same authenticated user ID.
+Open [Admin](https://eventhubsg.lovable.app/admin) and sign in with Google. Only the configured owner can save settings. Each write checks the authenticated ID against the owner in the private `eventhub-settings` bucket. Other accounts are signed out after the access check. Administrator sessions stay in memory on this page and end on reload, navigation away, token expiry or 15 minutes of inactivity. Use **Sign out** before leaving a shared device.
+
+The app has no first-time setup code or ownership claim endpoint. If the private bucket or its `owner` object is missing, settings changes stop. A trusted workspace operator must independently verify the intended owner and restore the private object from a trusted backup or the verified Supabase Auth user ID. The file contains only the ID as plain text. Keep the bucket private and test access with the owner after recovery.
 
 The listing provenance, MICE health table and district card switches default to on. Each controls site-wide visibility independently. Changes are read back on save and foreground pages refresh every 30 seconds. Basic MICE status, map filtering, ingestion and verification continue when the corresponding display is hidden.
 

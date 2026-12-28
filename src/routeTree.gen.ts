@@ -15,6 +15,7 @@ import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as ArchetypesRouteImport } from './routes/archetypes'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as MiceRouteImport } from './routes/mice'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as EventsIdRouteImport } from './routes/events.$id'
 import { Route as ApiPublicCalendarConfirmedDoticsRouteImport } from './routes/api/public/calendar/confirmed[.]ics'
 import { Route as ApiPublicCalendarFeedDoticsRouteImport } from './routes/api/public/calendar/feed[.]ics'
@@ -49,6 +50,11 @@ const MapRoute = MapRouteImport.update({
 const MiceRoute = MiceRouteImport.update({
   id: '/mice',
   path: '/mice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventsIdRoute = EventsIdRouteImport.update({
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/archetypes': typeof ArchetypesRoute
   '/map': typeof MapRoute
   '/mice': typeof MiceRoute
+  '/privacy': typeof PrivacyRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/archetypes': typeof ArchetypesRoute
   '/map': typeof MapRoute
   '/mice': typeof MiceRoute
+  '/privacy': typeof PrivacyRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
@@ -114,6 +122,7 @@ export interface FileRoutesById {
   '/archetypes': typeof ArchetypesRoute
   '/map': typeof MapRoute
   '/mice': typeof MiceRoute
+  '/privacy': typeof PrivacyRoute
   '/events/$id': typeof EventsIdRoute
   '/api/public/calendar/confirmed.ics': typeof ApiPublicCalendarConfirmedDoticsRoute
   '/api/public/calendar/feed.ics': typeof ApiPublicCalendarFeedDoticsRoute
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
     | '/archetypes'
     | '/map'
     | '/mice'
+    | '/privacy'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
@@ -142,6 +152,7 @@ export interface FileRouteTypes {
     | '/archetypes'
     | '/map'
     | '/mice'
+    | '/privacy'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/archetypes'
     | '/map'
     | '/mice'
+    | '/privacy'
     | '/events/$id'
     | '/api/public/calendar/confirmed.ics'
     | '/api/public/calendar/feed.ics'
@@ -169,6 +181,7 @@ export interface RootRouteChildren {
   ArchetypesRoute: typeof ArchetypesRoute
   MapRoute: typeof MapRoute
   MiceRoute: typeof MiceRoute
+  PrivacyRoute: typeof PrivacyRoute
   EventsIdRoute: typeof EventsIdRoute
   ApiPublicCalendarConfirmedDoticsRoute: typeof ApiPublicCalendarConfirmedDoticsRoute
   ApiPublicCalendarFeedDoticsRoute: typeof ApiPublicCalendarFeedDoticsRoute
@@ -220,6 +233,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MiceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events/$id': {
       id: '/events/$id'
       path: '/events/$id'
@@ -265,6 +285,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArchetypesRoute: ArchetypesRoute,
   MapRoute: MapRoute,
   MiceRoute: MiceRoute,
+  PrivacyRoute: PrivacyRoute,
   EventsIdRoute: EventsIdRoute,
   ApiPublicCalendarConfirmedDoticsRoute: ApiPublicCalendarConfirmedDoticsRoute,
   ApiPublicCalendarFeedDoticsRoute: ApiPublicCalendarFeedDoticsRoute,

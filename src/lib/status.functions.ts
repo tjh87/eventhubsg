@@ -36,8 +36,8 @@ export const getScrapeStatus = createServerFn({ method: "GET" }).handler(async (
   let supabaseAdmin: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
   try {
     ({ supabaseAdmin } = await import("@/integrations/supabase/client.server"));
-  } catch (error) {
-    console.error("scrape status client unavailable", error);
+  } catch {
+    console.error("scrape status client unavailable");
     return platforms.map((platform) => ({
       platform,
       status: "unavailable",

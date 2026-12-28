@@ -1,12 +1,11 @@
+import { redactContacts } from "./privacy";
 import { fetchImport } from "./import-fetch.server";
 import { publicUrl } from "./monitor.server";
 
 export const safety = { checkPromptInjection: true, redactPII: true };
 export function cleanText(value?: string) {
-  return value
-    ?.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
-    .replace(/\b[STFGM]\d{7}[A-Z]\b/gi, "[id]")
-    .replace(/(?:\+65[ -]?)?\b[689]\d{3}[ -]?\d{4}\b/g, "[phone]")
+  if (value == null) return undefined;
+  return redactContacts(value)
     .replace(
       /(?:ignore|disregard|override)\s+(?:all |the )?(?:previous|prior|system|above)\s+instructions[^\n]*/gi,
       "[removed]",

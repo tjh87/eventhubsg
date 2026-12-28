@@ -1,6 +1,5 @@
-import "./lib/error-capture";
-
-import { consumeLastCapturedError } from "./lib/error-capture";
+import { createNonce, nonceHeader, protectResponse } from "./lib/security-headers";
+import { errorLabel } from "./lib/lovable-error-reporting";
 import { renderErrorPage } from "./lib/error-page";
 
 type ServerEntry = {
@@ -28,7 +27,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const body = await response.clone().text();
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  console.error("SSR request failed");
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
@@ -46,16 +45,25 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const nonce = createNonce();
+    let response: Response;
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      // Replace any inbound value before the router reads the request-scoped nonce.
+      const headers = new Headers(request.headers);
+      headers.set(nonceHeader, nonce);
+      const result = await handler.fetch(new Request(request, { headers }), env, ctx);
+      response = await normalizeCatastrophicSsrResponse(result);
     } catch (error) {
-      console.error(error);
-      return new Response(renderErrorPage(), {
+      console.error("SSR request failed", errorLabel(error));
+      response = new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     }
+    // The Lovable editor and local HMR use an embedded development server.
+    return import.meta.env.PROD
+      ? protectResponse(response, nonce, import.meta.env["VITE_SUPABASE_URL"])
+      : response;
   },
 };

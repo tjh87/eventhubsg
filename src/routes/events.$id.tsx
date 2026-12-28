@@ -1,9 +1,10 @@
+import { redactListing } from "@/lib/privacy";
 import { Provenance } from "@/components/Provenance";
 import { ExternalEventLink } from "@/components/ExternalEventLink";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, MapPin, Users, CalendarDays, Clock, Ticket } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { catalog } from "@/lib/public-catalog";
 import { SOURCE_LABEL, type EventRow } from "@/lib/events";
 import { ApprovalPill, MrtBadge, SourceStamp, TagPill, TicketAvailability, TimeRange } from "@/components/EventBits";
 import { Button } from "@/components/ui/button";
@@ -12,22 +13,22 @@ import { isActiveEvent, reportedRsvps } from "@/lib/analytics";
 import { EventImage } from "@/components/EventImage";
 import { EventContext } from "@/components/EventContext";
 import { OrganiserHistory } from "@/components/OrganiserHistory";
-import { AccountControl } from "@/components/AccountControl";
+import { PrivacyLink } from "@/components/PrivacyLink";
 import { RelatedEventsStrip } from "@/components/RelatedEventsStrip";
 
 const eventQuery = (id: string) => queryOptions({
   queryKey: ["event", id],
   queryFn: async () => {
-    const { data, error } = await supabase.from("events").select("*").eq("id", id).eq("city", "Singapore").maybeSingle();
+    const { data, error } = await catalog().from("events").select("*").eq("id", id).eq("city", "Singapore").maybeSingle();
     if (error) throw error;
-    return data as EventRow | null;
+    return data ? redactListing(data) as EventRow : null;
   },
 });
 
 const relatedPoolQuery = queryOptions({
   queryKey: ["events-related-pool"],
   queryFn: async () => {
-    const { data, error } = await supabase
+    const { data, error } = await catalog()
       .from("events")
       .select("id,title,start_time,end_time,venue_name,address,tags,source_url")
       .eq("city", "Singapore")
@@ -35,7 +36,7 @@ const relatedPoolQuery = queryOptions({
       .order("start_time", { ascending: true })
       .limit(200);
     if (error) return [] as Pick<EventRow, "id" | "title" | "start_time" | "end_time" | "venue_name" | "address" | "tags" | "source_url">[];
-    return (data ?? []) as Pick<EventRow, "id" | "title" | "start_time" | "end_time" | "venue_name" | "address" | "tags" | "source_url">[];
+    return (data ?? []).map(redactListing) as Pick<EventRow, "id" | "title" | "start_time" | "end_time" | "venue_name" | "address" | "tags" | "source_url">[];
   },
 });
 
@@ -65,7 +66,7 @@ function EventPage() {
   return <div className="touch-workspace h-dvh overflow-y-auto bg-background text-foreground">
     <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur">
       <Link to="/" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" /> All events</Link>
-      <div className="ml-auto"><AccountControl /></div>
+      <div className="ml-auto"><PrivacyLink /></div>
     </header>
     {isLoading ? <p className="p-6 font-mono text-xs text-muted-foreground">Loading…</p>
       : error || !e ? <div className="p-6"><p className="font-semibold">Event not found</p><Link to="/" className="mt-2 inline-block font-mono text-xs text-primary">Back to listings</Link></div>

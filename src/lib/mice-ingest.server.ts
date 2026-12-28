@@ -1,3 +1,4 @@
+import { redactListing } from "./privacy";
 import { recordChecks, type Verification } from "./provenance.server";
 import { MICE_SOURCES, miceSameEvent, normalizeMiceEvents, type MiceEvent } from "./mice";
 import { eventUpdate } from "./event-changes";
@@ -123,7 +124,7 @@ export async function runMiceIngestion(sourceId: string) {
       .eq("id", run.id)
       .eq("status", active);
     await recordChecks(source.id, checks);
-    if (finishError) console.error("MICE run status update failed", source.id, finishError.message);
+    if (finishError) console.error("MICE run status update failed", source.id);
     return {
       source: source.label,
       found: raw.length,
@@ -137,12 +138,12 @@ export async function runMiceIngestion(sourceId: string) {
       .from("mice_ingestion_runs")
       .update({
         status: "error",
-        error: message.slice(0, 500),
+        error: importFailureReason(message),
         finished_at: new Date().toISOString(),
       })
       .eq("id", run.id)
       .eq("status", active);
-    if (failError) console.error("MICE run failure update failed", source.id, failError.message);
+    if (failError) console.error("MICE run failure update failed", source.id);
     return {
       source: source.label,
       skipped: true,
@@ -163,14 +164,15 @@ async function saveMiceEvents(
   let skippedEvents = 0;
   const at = new Date().toISOString();
   const checks: Verification[] = [];
-  for (const event of raw) {
+  for (const original of raw) {
+    const event = redactListing(original);
     try {
       const old = existing.find(
         (e) => e.source_url === event.source_url || miceSameEvent(e, event),
       );
       if (old) {
         const links = [...new Set([...old.source_links, ...event.source_links])].sort();
-        const candidate = {
+        const candidate = redactListing({
           ...event,
           source_url: old.source_url,
           source_links: links,
@@ -179,7 +181,7 @@ async function saveMiceEvents(
           address: event.address ?? old.address,
           ticket_price: event.ticket_price ?? old.ticket_price,
           end_time: event.end_time ?? old.end_time,
-        };
+        });
         const update = eventUpdate(old, candidate, new Date().toISOString());
         if (update) {
           const { error } = await supabaseAdmin.from("mice_events").update(update).eq("id", old.id);
@@ -202,14 +204,9 @@ async function saveMiceEvents(
         }
       }
       kept++;
-    } catch (eventError) {
+    } catch {
       skippedEvents++;
-      console.error(
-        "MICE event write skipped",
-        sourceId,
-        event.source_url,
-        eventError instanceof Error ? eventError.message : String(eventError),
-      );
+      console.error("MICE event write skipped", sourceId);
     }
   }
 
