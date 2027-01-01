@@ -1,3 +1,5 @@
+import type { CreditRun } from "./credits.server";
+import { fetchImport } from "./import-fetch.server";
 import { z } from "zod";
 import { alexandria } from "./alexandria.server";
 import { hostFor, topicsFor, verifiedLink, type Topic } from "./event-context";
@@ -18,6 +20,7 @@ const facts = z.object({
 const entry = z.object({
   attempt: z.number(),
   updated: z.number(),
+  missed: z.boolean().optional(),
   company: facts.optional(),
   url: z.string().url().optional(),
 });
@@ -62,22 +65,58 @@ export function companyFacts(domain: string, record: unknown) {
   return hq || size ? { hq, size } : undefined;
 }
 
-async function topicLink(t: Topic) {
+export async function officialLink(t: Topic, previous?: string) {
+  if (!t.repo) return verifiedLink(t, previous) ?? verifiedLink(t, t.docs);
+  try {
+    const response = await fetchImport(
+      "https://api.github.com/repos/" + t.repo + "/releases/latest",
+      {
+        headers: { "User-Agent": "EventHubSG", Accept: "application/vnd.github+json" },
+        signal: AbortSignal.timeout(4500),
+      },
+    );
+    if (!response.ok) {
+      await response.body?.cancel();
+      return;
+    }
+    const release = await response.json();
+    if (release.draft === false && release.prerelease === false)
+      return verifiedLink(t, release.html_url);
+  } catch {
+    /* The existing Alexandria fallback can still verify a release. */
+  }
+  return;
+}
+async function topicLink(t: Topic, run?: CreditRun, previous?: string) {
+  if (run?.economy) {
+    const link = await officialLink(t, previous);
+    if (link) return link;
+  }
   if (t.repo) {
-    const data = await alexandria("firecrawl-github-releases", "releases/list", {
-      repo: t.repo,
-      includePrereleases: false,
-      limit: 1,
-      include: ["fields"],
-    });
+    const data = await alexandria(
+      "firecrawl-github-releases",
+      "releases/list",
+      {
+        repo: t.repo,
+        includePrereleases: false,
+        limit: 1,
+        include: ["fields"],
+      },
+      run,
+    );
     const row = data.records?.[0];
     return row?.fields?.is_prerelease === false ? verifiedLink(t, row.sourceUrl) : undefined;
   }
-  const data = await alexandria("firecrawl-developer-index", "search", {
-    query: t.name + " getting started " + new URL(t.docs).hostname,
-    k: 5,
-    passages: 1,
-  });
+  const data = await alexandria(
+    "firecrawl-developer-index",
+    "search",
+    {
+      query: t.name + " getting started " + new URL(t.docs).hostname,
+      k: 5,
+      passages: 1,
+    },
+    run,
+  );
   for (const row of data.results ?? []) {
     const href = verifiedLink(t, row?.url);
     if (href) return href;
@@ -100,7 +139,12 @@ export async function publicContext() {
   const cache = await readCache().catch(() => seed);
   const now = Date.now();
   return Object.entries(cache).flatMap(([key, item]) => {
-    if (!item.updated || item.updated > now || now - item.updated > (item.company ? 60 : 14) * day)
+    if (
+      !item.updated ||
+      item.updated > now ||
+      now - item.updated >
+        (item.company ? 90 : item.url?.startsWith("https://github.com/") ? 14 : 45) * day
+    )
       return [];
     return [
       {
@@ -113,7 +157,12 @@ export async function publicContext() {
   });
 }
 
-export async function refreshContext() {
+export function contextDue(old: Cache[string] | undefined, now: number, ttl: number) {
+  return (
+    !old || (now - old.attempt >= day * (old.missed ? 7 : 0.9) && now - old.updated >= ttl * day)
+  );
+}
+export async function refreshContext(run?: CreditRun) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
     .from("events")
@@ -145,38 +194,49 @@ export async function refreshContext() {
   }
   function due(key: string, ttl: number) {
     const old = cache[key];
-    return !old || (now - old.attempt >= day * 0.9 && now - old.updated >= ttl * day);
+    const needed = contextDue(old, now, ttl);
+    if (run) {
+      run.day.lookups++;
+      if (!needed) run.day.hits++;
+    }
+    return needed;
   }
   const oldest = (a: string, b: string) => (cache[a]?.attempt ?? 0) - (cache[b]?.attempt ?? 0);
   async function update(key: string, lookup: () => Promise<Partial<Cache[string]> | undefined>) {
     const old = cache[key];
-    cache[key] = { updated: 0, ...old, attempt: now };
+    cache[key] = { updated: 0, ...old, attempt: now, missed: false };
     try {
       const value = await lookup();
       if (value) cache[key] = { ...value, updated: now, attempt: now };
-    } catch {
+      else if (run?.economy) cache[key]!.missed = true;
+    } catch (error) {
+      if (error instanceof Error && error.message === "Credit allowance reserved") {
+        if (old) cache[key] = old;
+        else delete cache[key];
+        return;
+      }
       console.warn("Alexandria context unavailable", key);
     }
   }
   const companies = [...domains]
-    .filter((d) => due(d, 30))
+    .filter((d) => due(d, run?.economy ? 60 : 30))
     .sort(oldest)
     .slice(0, 2);
   const projects = [...topics.keys()]
-    .filter((k) => due(k, 7))
+    .filter((k) => due(k, run?.economy && !topics.get(k)?.repo ? 21 : 7))
     .sort(oldest)
     .slice(0, 3);
   await Promise.all([
     ...companies.map((d) =>
       update(d, async () => {
-        const result = await alexandria("fullenrich", "companies/lookup", { domain: d });
+        const result = await alexandria("fullenrich", "companies/lookup", { domain: d }, run);
         const company = companyFacts(d, result.companies?.[0]);
         return company ? { company } : undefined;
       }),
     ),
     ...projects.map((k) =>
       update(k, async () => {
-        const url = await topicLink(topics.get(k)!);
+        const url = await topicLink(topics.get(k)!, run, cache[k]?.url);
         return url ? { url } : undefined;
       }),
     ),

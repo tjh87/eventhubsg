@@ -125,10 +125,17 @@ function mockStore(rows: SavedRow[]) {
   const deleted: string[] = [];
   db.from.mockImplementation((table: string) => {
     let saved: SavedRow | undefined;
+    let patch: Partial<SavedRow> | undefined;
     const query = {
       insert: () => query,
       select: () => query,
-      eq: () => query,
+      eq: (key: string, value: string) => {
+        if (table === "events" && key === "id" && patch) {
+          saved = rows.find((r) => r.id === value);
+          if (saved) Object.assign(saved, patch);
+        }
+        return query;
+      },
       lt: () => query,
       gte: () => query,
       order: () => query,
@@ -141,7 +148,10 @@ function mockStore(rows: SavedRow[]) {
         rows.push(saved);
         return query;
       },
-      update: () => query,
+      update: (value: Partial<SavedRow>) => {
+        patch = value;
+        return query;
+      },
       delete: () => ({
         eq: (_field: string, id: string) => {
           deleted.push(id);
@@ -203,4 +213,100 @@ it("runs both import passes at 07:00 SGT without losing either Chinese event", a
   expect(await mergeDuplicates()).toBe(1);
   expect(deleted).toEqual(["0"]);
   expect(rows[2]?.additional_links["eventbrite"]).toBe(rows[0]?.source_url);
+});
+
+it("runs all four Eventbrite directories for a simulated nine days, reduces paid requests on day eight and restores them on change", async () => {
+  vi.useFakeTimers();
+  vi.stubEnv("FIRECRAWL_DIRECT_API_KEY", "test-only");
+  const rows: SavedRow[] = [];
+  const removed = mockStore(rows);
+  const files = new Map<string, string>();
+  Object.assign(db, {
+    storage: {
+      getBucket: async () => ({ data: { public: false } }),
+      from: () => ({
+        list: async () => ({ data: files.size ? [{ name: "main.json" }] : [] }),
+        upload: async (key: string, value: string) => {
+          files.set(key, value);
+          return {};
+        },
+        download: async (key: string) => ({ data: new Blob([files.get(key)!]) }),
+      }),
+    },
+  });
+  const start_time = "2027-03-10T07:00:00+08:00";
+  const source_url = "https://www.eventbrite.com/e/ai-123";
+  let paid = 0,
+    direct = 0,
+    change = false;
+  const cover = "https://example.org/cover.jpg";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string | URL, init: RequestInit) => {
+      if (String(input).startsWith("https://www.eventbrite.sg/d/")) {
+        direct++;
+        const card = {
+          "@type": "Event",
+          name: first,
+          url: source_url,
+          startDate: start_time,
+          image: cover,
+          location: { name: "Singapore", address: { addressCountry: "SG" } },
+          offers: { price: change ? "23" : "21", priceCurrency: "SGD" },
+        };
+        return new Response(
+          "<html><script type='application/ld+json'>" + JSON.stringify(card) + "</script></html>",
+        );
+      }
+      expect(String(input)).toBe("https://api.firecrawl.dev/v2/scrape");
+      expect(JSON.parse(String(init.body))).toMatchObject({
+        checkPromptInjection: true,
+        redactPII: true,
+      });
+      paid++;
+      return Response.json({
+        data: {
+          json: {
+            events: [
+              {
+                title: first,
+                source_url,
+                start_time,
+                image_url: cover,
+                description: "Full workshop details",
+                price_tier: change ? "S$23" : "S$21",
+                tickets_remaining: 7,
+                host_name: "Organizer",
+              },
+            ],
+          },
+        },
+      });
+    }),
+  );
+  try {
+    for (let day = 0; day < 9; day++) {
+      change = day === 8;
+      vi.setSystemTime(Date.parse("2026-12-31T23:00:00Z") + day * 86400000);
+      expect(await runIngestion({ platforms: ["eventbrite"] }), "day " + (day + 1)).toMatchObject({
+        eventbrite: { found: 1, kept: 1, merged: 0 },
+      });
+      expect(direct).toBe(4 * (day + 1));
+      expect(paid).toBe(4 * (day < 7 ? day + 1 : day));
+      if (day === 7)
+        expect(rows[0]).toMatchObject({
+          title: first,
+          description: "Full workshop details",
+          ticket_price: "S$21",
+          tickets_remaining: 7,
+          host_name: "Organizer",
+        });
+    }
+    expect(removed).toHaveLength(0);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ticket_price: "S$23" });
+    expect(files.get("credits-v1/main.json")).not.toContain("Organizer");
+  } finally {
+    Reflect.deleteProperty(db, "storage");
+  }
 });

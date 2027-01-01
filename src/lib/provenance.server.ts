@@ -5,7 +5,12 @@ const record = z.object({
   id: z.string(),
   url: z.string(),
   at: z.string().datetime(),
-  method: z.enum(["Official API", "Firecrawl Scrape", "Alexandria Structured"]),
+  method: z.enum([
+    "Public event page",
+    "Official API",
+    "Firecrawl Scrape",
+    "Alexandria Structured",
+  ]),
 });
 export type Verification = z.infer<typeof record>;
 const path = (source: string) => "verified/" + source + ".json";

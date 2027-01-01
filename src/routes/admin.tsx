@@ -1,3 +1,4 @@
+import { CreditPanel } from "@/components/CreditPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -87,8 +88,8 @@ function Admin() {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            Changes save automatically for everyone. Open pages refresh within 30 seconds. Scheduled
-            imports continue. Access ends after 15 minutes of inactivity.
+            Site feature switches save automatically for everyone. Open pages refresh within 30
+            seconds. Scheduled imports continue. Access ends after 15 minutes of inactivity.
           </p>
           <section className="divide-y rounded-xl border bg-card">
             {controls.map(([key, label, help]) => (
@@ -117,6 +118,7 @@ function Admin() {
                   ? "Saved"
                   : ""}
           </p>
+          <CreditPanel user={session.user.id} headers={headers} />
         </>
       )}
     </main>

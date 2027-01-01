@@ -1,11 +1,27 @@
+import type { CreditRun } from "./credits.server";
 import { fire, cleanText } from "./firecrawl.server";
 import { externalEventHref } from "./event-urls";
 import { providerEventUrl } from "./provider-pages.server";
 import { exactRsvpCount } from "./rsvp-counts";
 import type { RawEvent } from "./classify.server";
 
-export async function alexandria(provider: string, capability: string, options: object) {
-  const response = await fire("scrape", { alexandria: { provider, capability, options } }, 9000);
+export async function alexandria(
+  provider: string,
+  capability: string,
+  options: object,
+  run?: CreditRun,
+) {
+  const fallbackCost = 10;
+  const account = provider === "luma-com" ? "luma" : "context";
+  if (run && account === "context" && !run.optional(account, fallbackCost))
+    throw Error("Credit allowance reserved");
+  const response = await fire(
+    "scrape",
+    { alexandria: { provider, capability, options } },
+    9000,
+    "POST",
+    run ? { run, account, cost: fallbackCost } : undefined,
+  );
   const result = response.data?.alexandria?.[0];
   if (
     !result?.data ||
@@ -68,10 +84,15 @@ export function lumaRows(items: unknown): RawEvent[] {
   return [...rows.values()];
 }
 
-export async function discoverLuma() {
-  const data = await alexandria("luma-com", "events/discover_events", {
-    place_api_id: SINGAPORE_PLACE,
-    limit: 50,
-  });
+export async function discoverLuma(run?: CreditRun) {
+  const data = await alexandria(
+    "luma-com",
+    "events/discover_events",
+    {
+      place_api_id: SINGAPORE_PLACE,
+      limit: 50,
+    },
+    run,
+  );
   return lumaRows(data.items);
 }

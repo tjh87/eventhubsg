@@ -1,3 +1,7 @@
+import { beginCredits, type CreditRun } from "./credits.server";
+import { DAY } from "./credit-policy";
+import { venuePage } from "./structured-events.server";
+import { venueStamp, suntecLinks, fillVenue } from "./venue-check.server";
 import { importDateContext } from "./import-dates";
 import { redactListing } from "./privacy";
 import { recordChecks, type Verification } from "./provenance.server";
@@ -24,9 +28,7 @@ export async function runMiceIngestion(sourceId: string) {
     .in("status", ["running", "radar-running"])
     .lt("started_at", since);
   if (cleanupError) console.warn("Could not close expired MICE runs");
-  let query = runs()
-    .select("id,source_url,status,started_at")
-    .eq("status", waiting);
+  let query = runs().select("id,source_url,status,started_at").eq("status", waiting);
   if (directory) query = query.eq("source_url", directory.url);
   const { data: job, error: readError } = await query.order("started_at").limit(1).maybeSingle();
   if (readError) throw Error("Queue unavailable");
@@ -52,6 +54,7 @@ export async function runMiceIngestion(sourceId: string) {
   if (claimError) throw Error("Queue claim failed");
   if (!run) return { skipped: true };
   const source = directory ?? { id: "radar", label: "SG Event Radar", url: job.source_url };
+  const credits = await beginCredits(source.id);
   try {
     const prompt =
       `${importDateContext()} Extract all upcoming or ongoing MICE events (meetings, trade fairs, exhibitions, conferences, conventions) physically at Singapore EXPO, Sands Expo/Marina Bay Sands, Suntec, or another explicitly named Singapore convention/exhibition centre. Exclude shopping promotions, concerts, attractions, venue advertisements and events outside Singapore. Return an events array with title (original language and script), description, start_time, end_time, date_only, venue_name, address, source_url (event detail URL, never the generic directory), image_url (published cover), ticket_price and is_mice=true. Use only explicitly published dates, year and location. ISO dates must include timezone +08:00; use YYYY-MM-DD and date_only=true when only a date is published. Missing end time is null; for published inclusive date-only end dates return midnight +08:00 the following day. Do not invent events, prices, times or URLs. If no qualifying dated events are published return events: [].` +
@@ -66,28 +69,57 @@ export async function runMiceIngestion(sourceId: string) {
     );
     let records: unknown[] = [];
     const suntec = source.id === "suntec-1";
+    const html =
+      credits?.economy && directory
+        ? await venuePage(directory.url, new URL(directory.url).origin)
+        : undefined;
+    if (html && !suntec && credits) {
+      const relevant = existing.filter(
+        (e) =>
+          e.source_links.includes(source.url) &&
+          Date.parse(e.end_time ?? e.start_time) >= Date.now() - DAY,
+      );
+      const stamp = venueStamp(html, source.url, relevant);
+      if (stamp && credits.fresh(stamp, 14 * DAY)) {
+        const { error } = await runs()
+          .update({
+            status: "skipped",
+            error: "unchanged-listings",
+            finished_at: new Date().toISOString(),
+          })
+          .eq("id", run.id)
+          .eq("status", active);
+        if (error) throw error;
+        return { skipped: true, reason: "Unchanged listings" };
+      }
+    }
+    let complete = true;
     if (!radar || !known.has(publicUrl(source.url) ?? "")) {
       let doc;
       try {
+        const request = {
+          url: source.url,
+          ...safety,
+          formats: ["markdown", { type: "json", prompt }],
+          location: { country: "SG", languages: ["en"] },
+          timeout: 38000,
+          waitFor: 2000,
+        };
         doc = (
-          await fire(
-            "scrape",
-            {
-              url: source.url,
-              ...safety,
-              formats: ["markdown", { type: "json", prompt }],
-              location: { country: "SG", languages: ["en"] },
-              timeout: 38000,
-              waitFor: 2000,
-            },
-            43000,
-          )
+          credits
+            ? await fire("scrape", request, 43000, "POST", {
+                run: credits,
+                account: "mice",
+                cost: 13,
+              })
+            : await fire("scrape", request, 43000)
         ).data;
         if (!Array.isArray(doc?.json?.events)) throw Error("Missing events");
         records = doc.json.events;
       } catch (e) {
         if (radar || !/HTTP 5\d\d/i.test(String(e))) throw e;
-        records = await collectDetails(source.url, known, prompt);
+        complete = false;
+        records = await collectDetails(source.url, known, prompt, undefined, credits);
       }
       if (doc && (suntec || (!radar && !records.length))) {
         const seen = new Set(known);
@@ -100,19 +132,50 @@ export async function runMiceIngestion(sourceId: string) {
               seen,
               prompt,
               suntec ? doc.metadata?.scrapeId : undefined,
+              credits,
+              suntec && html ? await suntecLinks(html, source.url) : undefined,
             )),
           );
         } catch (e) {
           if (!records.length) throw e;
+          complete = false;
           console.warn("Incomplete directory pagination", source.id);
         }
       }
     }
     const raw = normalizeMiceEvents(records, source.url, Date.now(), radar);
     const missing = raw.find((e) => !e.address || !e.image_url || (!e.end_time && !e.date_only));
-    if (missing)
-      await completeListing(missing).catch(() => console.warn("Detail search unavailable"));
-    const { kept, merged, skippedEvents, checks } = await saveMiceEvents(raw, existing, source.id);
+    if (missing) {
+      const prior = existing.find(
+        (e) =>
+          e.source_url === missing.source_url &&
+          Date.parse(e.start_time) === Date.parse(missing.start_time),
+      );
+      if (credits?.economy && prior) {
+        missing.image_url ??= prior.image_url;
+        missing.address ??= prior.address;
+        if (!missing.date_only) missing.end_time ??= prior.end_time;
+      }
+      if (
+        credits?.economy &&
+        directory &&
+        (!missing.image_url || !missing.address || (!missing.end_time && !missing.date_only))
+      )
+        await fillVenue(missing, directory.url);
+      await completeListing(missing, credits).catch(() =>
+        console.warn("Detail search unavailable"),
+      );
+    }
+    const { kept, merged, skippedEvents, checks } = await saveMiceEvents(
+      raw,
+      existing,
+      source.id,
+      credits,
+    );
+    if (html && complete && !suntec && !skippedEvents) {
+      const stamp = venueStamp(html, source.url, raw);
+      if (stamp) credits?.remember(stamp);
+    }
     const { error: finishError } = await supabaseAdmin
       .from("mice_ingestion_runs")
       .update({
@@ -151,6 +214,8 @@ export async function runMiceIngestion(sourceId: string) {
       reason: importFailureReason(message),
       error: "Import failed",
     };
+  } finally {
+    await credits?.save();
   }
 }
 
@@ -158,6 +223,7 @@ async function saveMiceEvents(
   raw: ReturnType<typeof normalizeMiceEvents>,
   existing: MiceEvent[],
   sourceId: string,
+  credits?: CreditRun,
 ) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   let kept = 0;
@@ -190,6 +256,7 @@ async function saveMiceEvents(
           if (links.length > old.source_links.length) merged++;
           Object.assign(old, update);
         }
+        credits?.event("mice", old.id);
         if (old.source_url === event.source_url)
           checks.push({ id: old.id, url: event.source_url, at, method: "Firecrawl Scrape" });
       } else {
@@ -200,6 +267,7 @@ async function saveMiceEvents(
           .single();
         if (error) throw error;
         if (inserted) {
+          credits?.event("mice", inserted.id);
           existing.push(inserted as unknown as MiceEvent);
           checks.push({ id: inserted.id, url: event.source_url, at, method: "Firecrawl Scrape" });
         }

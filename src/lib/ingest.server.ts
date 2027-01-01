@@ -5,19 +5,21 @@ import { importFailureReason } from "./import-failure";
 import { SINGAPORE_PLACE, discoverLuma } from "./alexandria.server";
 import { recordChecks, type Verification } from "./provenance.server";
 import { refreshContext } from "./context-cache.server";
-import { completeListing, safety } from "./firecrawl.server";
-import { classifyBatch, type AiUsage, type RawEvent } from "./classify.server";
+import { DAY, type Directory } from "./credit-policy";
+import { beginCredits, type CreditRun } from "./credits.server";
+import {
+  ProviderPages,
+  canonicalUrl,
+  compareDirectory,
+  directDirectory,
+} from "./structured-events.server";
+import { completeListing, fire, refreshMonitorCosts, safety } from "./firecrawl.server";
+import { classifyBatch, type AiUsage, type Classified, type RawEvent } from "./classify.server";
 import { eventUpdate, hasEventChanges } from "./event-changes";
 import { fetchImport } from "./import-fetch.server";
 import { externalEventHref } from "./event-urls";
-import {
-  fetchProviderPage,
-  isProviderPlatform,
-  providerEventUrl,
-  readPageText,
-  type Platform,
-} from "./provider-pages.server";
-import { exactRsvpCount, meetupRsvpCount } from "./rsvp-counts";
+import { isProviderPlatform, providerEventUrl, type Platform } from "./provider-pages.server";
+import { exactRsvpCount } from "./rsvp-counts";
 import type { Tables } from "@/integrations/supabase/types";
 
 const FIELDS =
@@ -48,48 +50,51 @@ function target(platform: Platform, city: string) {
   }
 }
 
-async function scrapeFirecrawl(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
-  // Prefer the user's own Firecrawl key called directly (billed to their
-  // Firecrawl account); fall back to the Lovable-managed gateway connection.
-  const directKey = process.env["FIRECRAWL_DIRECT_API_KEY"];
-  const connectionKey = process.env["FIRECRAWL_API_KEY_1"] ?? process.env["FIRECRAWL_API_KEY"];
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const useDirect = Boolean(directKey);
-  if (!useDirect && (!connectionKey || !lovableKey)) throw new Error("Firecrawl is not configured");
-  const res = await fetchImport(
-    useDirect
-      ? "https://api.firecrawl.dev/v2/scrape"
-      : "https://connector-gateway.lovable.dev/firecrawl/v2/scrape",
+async function scrapeFirecrawl(
+  platform: Platform,
+  city: string,
+  t: ReturnType<typeof target>,
+  run?: CreditRun,
+): Promise<RawEvent[]> {
+  const response = await fire(
+    "scrape",
     {
-      method: "POST",
-      // Cap slow scrapes so a hung page can't block the whole import.
-      signal: AbortSignal.timeout(4 * 60_000),
-      headers: useDirect
-        ? { Authorization: `Bearer ${directKey}`, "Content-Type": "application/json" }
-        : {
-            Authorization: `Bearer ${lovableKey}`,
-            "X-Connection-Api-Key": connectionKey ?? "",
-            "Content-Type": "application/json",
-          },
-    body: JSON.stringify({
       url: t.url,
-      ...safety, formats: ["markdown", { type: "json", prompt: t.goal }],
+      ...safety,
+      formats: ["markdown", { type: "json", prompt: t.goal }],
       onlyMainContent: true,
       waitFor: 3000,
       timeout: 235_000,
       location: { country: "SG", languages: ["en"] },
-    }),
-  });
-  if (!res.ok) {
-    const problem=await res.json().catch(()=>null);
-    if(problem?.code==="SCRAPE_PROMPT_INJECTION_DETECTED")throw Error("SCRAPE_PROMPT_INJECTION_DETECTED");
-    throw new Error(`Firecrawl ${platform} returned HTTP ${res.status}`);
-  }
-  const response = (await res.json()) as { success?: boolean; data?: { json?: unknown }; json?: unknown };
-  if (response.success === false) throw new Error(`Firecrawl ${platform} reported an unsuccessful scrape`);
+    },
+    240_000,
+    "POST",
+    run ? { run, account: platform, cost: 13 } : undefined,
+  );
   return normalizeScraped(response.data?.json ?? response.json, platform, city);
 }
 
+type LumaEntry = {
+  event?: {
+    url?: string;
+    name?: string;
+    start_at?: string;
+    end_at?: string;
+    location_type?: string;
+    geo_address_info?: { address?: string; full_address?: string };
+    cover_url?: string;
+  };
+  ticket_info?: {
+    spots_remaining?: number;
+    is_free?: boolean;
+    price?: { cents?: number };
+    require_approval?: boolean;
+  };
+  calendar?: { description_short?: string; name?: string };
+  hosts?: { name?: string }[];
+  guest_count?: number;
+  cover_image?: string;
+};
 // Luma's public Singapore discover list (all public events, not just ones you registered for).
 async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
   const out: RawEvent[] = [];
@@ -101,17 +106,25 @@ async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
     if (cursor) u.searchParams.set("pagination_cursor", cursor);
     const res = await fetchImport(u, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`Luma discover ${res.status}`);
-    const d = (await res.json()) as { entries?: any[]; has_more?: boolean; next_cursor?: string };
+    const d = (await res.json()) as {
+      entries?: LumaEntry[];
+      has_more?: boolean;
+      next_cursor?: string;
+    };
     for (const x of d.entries ?? []) {
       const ev = x.event ?? {};
-      if (typeof ev.url !== "string" || !ev.url || !ev.start_at || ev.location_type === "online") continue;
+      if (typeof ev.url !== "string" || !ev.url || !ev.start_at || ev.location_type === "online")
+        continue;
       const sourceUrl = providerEventUrl(`https://luma.com/${ev.url}`, "luma");
       if (!sourceUrl) continue;
       const geo = ev.geo_address_info ?? {};
       const ti = x.ticket_info ?? {};
       out.push({
         title: String(ev.name ?? ""),
-        description: typeof x.calendar?.description_short === "string" ? x.calendar.description_short : undefined,
+        description:
+          typeof x.calendar?.description_short === "string"
+            ? x.calendar.description_short
+            : undefined,
         start_time: ev.start_at,
         end_time: ev.end_at ?? undefined,
         location: geo.address ?? undefined,
@@ -123,7 +136,11 @@ async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
         host_name: x.hosts?.[0]?.name ?? x.calendar?.name ?? undefined,
         rsvp_count: exactRsvpCount(x.guest_count),
         tickets_remaining: typeof ti.spots_remaining === "number" ? ti.spots_remaining : undefined,
-        price_tier: ti.is_free ? "Free" : ti.price?.cents ? `$${(ti.price.cents / 100).toFixed(0)}` : undefined,
+        price_tier: ti.is_free
+          ? "Free"
+          : ti.price?.cents
+            ? `$${(ti.price.cents / 100).toFixed(0)}`
+            : undefined,
         is_approval_required: !!ti.require_approval,
       } as RawEvent);
     }
@@ -133,53 +150,33 @@ async function fetchLumaDiscover(city: string): Promise<RawEvent[]> {
   return out;
 }
 
-// Fill in missing cover pictures from the event's own page.
-async function fetchCover(url: string, platform: Platform): Promise<string | undefined> {
-  try {
-    if (platform === "luma") {
-      const cover = (await lumaPage(url)).cover;
-      if (cover) return cover;
-    }
-    const response = await fetchProviderPage(url, platform);
-    if (!response) return undefined;
-    const html = await readPageText(response, 300_000);
-    const m =
-      html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)/i) ??
-      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/i);
-    return externalEventHref(m?.[1]?.replace(/&amp;/g, "&"));
-  } catch {
-    return undefined;
-  }
-}
-
-async function fillCovers(events: RawEvent[]): Promise<RawEvent[]> {
-  const missing = events.filter((e) => !e.image_url);
-  for (let i = 0; i < missing.length; i += 6) {
-    await Promise.all(
-      missing.slice(i, i + 6).map(async (e) => {
-        e.image_url = await fetchCover(e.source_url, e.source_platform);
-      }),
-    );
-  }
-  return events;
-}
-
 // Luma's discover list only carries a shortened description ("…" at the end). The event page
 // endpoint returns the full write-up as a rich-text document, so read it from there instead.
-const LUMA_BLOCK = new Set(["paragraph", "heading", "bullet_list", "ordered_list", "list_item", "blockquote", "code_block"]);
+const LUMA_BLOCK = new Set([
+  "paragraph",
+  "heading",
+  "bullet_list",
+  "ordered_list",
+  "list_item",
+  "blockquote",
+  "code_block",
+]);
 
-function lumaPlain(node: any): string {
-  if (!node || typeof node !== "object") return "";
+function lumaPlain(value: unknown): string {
+  if (!value || typeof value !== "object") return "";
+  const node = value as { text?: string; content?: unknown[]; type?: string };
   if (typeof node.text === "string") return node.text;
-  const kids: any[] = Array.isArray(node.content) ? node.content : [];
+  const kids: unknown[] = Array.isArray(node.content) ? node.content : [];
   if (node.type === "doc") return kids.map(lumaPlain).filter(Boolean).join("\n\n");
-  if (LUMA_BLOCK.has(node.type)) return kids.map(lumaPlain).filter(Boolean).join("\n");
+  if (node.type && LUMA_BLOCK.has(node.type)) return kids.map(lumaPlain).filter(Boolean).join("\n");
   return kids.map(lumaPlain).join("");
 }
 
 const TRUNCATED = /…|\.\.\./;
 
-async function lumaPage(url: string): Promise<{ cover?: string | undefined; description?: string | undefined }> {
+async function lumaPage(
+  url: string,
+): Promise<{ cover?: string | undefined; description?: string | undefined }> {
   const slug = providerEventUrl(url, "luma")?.pathname.split("/")[1];
   if (!slug) return {};
   try {
@@ -187,106 +184,205 @@ async function lumaPage(url: string): Promise<{ cover?: string | undefined; desc
       signal: AbortSignal.timeout(10_000),
     });
     if (!r.ok) return {};
-    const d = (await r.json()) as { data?: { event?: { cover_url?: string }; description_mirror?: unknown } };
+    const d = (await r.json()) as {
+      data?: { event?: { cover_url?: string }; description_mirror?: unknown };
+    };
     const cover = externalEventHref(d.data?.event?.cover_url);
-    const text = lumaPlain(d.data?.description_mirror).replace(/\n{3,}/g, "\n\n").trim();
+    const text = lumaPlain(d.data?.description_mirror)
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
     return { cover, description: text ? text.slice(0, 4000) : undefined };
   } catch {
     return {};
   }
 }
 
+class ImportPages extends ProviderPages {
+  private lumaPages = new Map<string, ReturnType<typeof lumaPage>>();
+  luma(url: string) {
+    let page = this.lumaPages.get(url);
+    if (!page) {
+      page = lumaPage(url);
+      this.lumaPages.set(url, page);
+    }
+    return page;
+  }
+}
 // Cover pictures and full descriptions both come from the event's own page.
-async function enrichLuma(events: RawEvent[]): Promise<RawEvent[]> {
-  const need = events.filter((e) => !e.image_url || !e.description || TRUNCATED.test(e.description));
+async function enrichLuma(
+  events: RawEvent[],
+  pages: ImportPages,
+  stored: Map<string, Existing>,
+  run?: CreditRun,
+): Promise<RawEvent[]> {
+  const need = events.filter(
+    (e) => !e.image_url || !e.description || TRUNCATED.test(e.description),
+  );
   for (let i = 0; i < need.length; i += 6) {
     await Promise.all(
       need.slice(i, i + 6).map(async (e) => {
-        const page = await lumaPage(e.source_url);
+        const old = stored.get(e.source_url);
+        // Exclude live counts and ticket availability from the static detail cache.
+        const key = ["luma-page", e.source_url, e.title, e.start_time, e.description, e.image_url];
+        if (
+          old?.image_url &&
+          old.description &&
+          !TRUNCATED.test(old.description) &&
+          run?.fresh(key, 2 * DAY)
+        ) {
+          e.image_url ??= old.image_url;
+          if (!e.description || TRUNCATED.test(e.description)) e.description = old.description;
+          return;
+        }
+        const page = await pages.luma(e.source_url);
         if (page.cover && !e.image_url) e.image_url = page.cover;
-        if (page.description && (!e.description || (TRUNCATED.test(e.description) && page.description.length > e.description.length)))
+        if (
+          page.description &&
+          (!e.description ||
+            (TRUNCATED.test(e.description) && page.description.length > e.description.length))
+        )
           e.description = page.description;
+        if (e.image_url && e.description && !TRUNCATED.test(e.description)) run?.remember(key);
+        else if (
+          old?.description &&
+          TRUNCATED.test(e.description ?? "") &&
+          old.description.length > (e.description?.length ?? 0)
+        )
+          e.description = old.description;
       }),
     );
   }
   return events;
 }
 
-async function scrapePublic(platform: Platform, city: string, t = target(platform, city)): Promise<RawEvent[]> {
-  return scrapeFirecrawl(platform, city, t);
-}
+const EVENTBRITE_PAGES = {
+  tech: "https://www.eventbrite.sg/d/singapore--singapore/science-and-tech--events/",
+  startup: "https://www.eventbrite.sg/d/singapore--singapore/business--events/?q=startup",
+  ai: "https://www.eventbrite.sg/d/singapore--singapore/ai/",
+  fintech: "https://www.eventbrite.sg/d/singapore--singapore/fintech/",
+};
 
-// Eventbrite's single tech category page lists very few Singapore events, so search several pages in parallel.
-const EVENTBRITE_PAGES = [
-  "https://www.eventbrite.sg/d/singapore--singapore/science-and-tech--events/",
-  "https://www.eventbrite.sg/d/singapore--singapore/business--events/?q=startup",
-  "https://www.eventbrite.sg/d/singapore--singapore/ai/",
-  "https://www.eventbrite.sg/d/singapore--singapore/fintech/",
-];
-
-async function scrapeEventbrite(city: string): Promise<RawEvent[]> {
-  const base = target("eventbrite", city);
-  const results = await Promise.allSettled(
-    EVENTBRITE_PAGES.map((url) => scrapePublic("eventbrite", city, { ...base, url })),
-  );
-  const ok = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-  if (!ok.length && results.every((r) => r.status === "rejected")) throw (results[0] as PromiseRejectedResult).reason;
-  const byUrl = new Map<string, RawEvent>();
-  for (const e of ok) if (!byUrl.has(e.source_url)) byUrl.set(e.source_url, e);
-  return [...byUrl.values()];
-}
-
-async function scrape(platform: Platform, city: string): Promise<{events: RawEvent[]; method:Verification["method"]}> {
-  if (platform === "eventbrite") return { events:await fillCovers(await scrapeEventbrite(city)), method:"Firecrawl Scrape" };
-  if (platform === "meetup") {
-    const events = await fillCovers(await scrapePublic(platform, city));
-    // The event's public structured data is authoritative; search extraction is not.
-    for (let i = 0; i < events.length; i += 6) {
-      await Promise.all(events.slice(i, i + 6).map(async (event) => {
-        event.rsvp_count = undefined;
-        try {
-          const response = await fetchProviderPage(event.source_url, platform);
-          if (response) {
-            const html = await readPageText(response, 4 * 1024 * 1024);
-            event.rsvp_count = meetupRsvpCount(html, event.source_url);
-          }
-        } catch { /* Hidden or unavailable counts remain unknown, never estimated. */ }
-      }));
+async function scrape(
+  platform: Platform,
+  city: string,
+  stored: Map<string, Existing>,
+  pages: ImportPages,
+  run?: CreditRun,
+): Promise<{ events: RawEvent[]; method: Verification["method"]; direct?: Set<string> }> {
+  if (platform !== "luma") {
+    const base = target(platform, city);
+    const targets = platform === "meetup" ? { meetup: base.url } : EVENTBRITE_PAGES;
+    const attempts = await Promise.allSettled(
+      Object.entries(targets).map(async ([name, url]) => {
+        const paid = () => scrapeFirecrawl(platform, city, { ...base, url }, run);
+        if (!run?.economy) return { events: await paid(), direct: false };
+        const local = await directDirectory(url, platform);
+        return compareDirectory(run, name as Directory, local, paid);
+      }),
+    );
+    const rows = new Map<string, RawEvent>();
+    const direct = new Set<string>();
+    for (const attempt of attempts) {
+      if (attempt.status === "rejected") continue;
+      for (const row of attempt.value.events) {
+        if (rows.has(row.source_url) && (!direct.has(row.source_url) || attempt.value.direct))
+          continue;
+        if (attempt.value.direct) direct.add(row.source_url);
+        else direct.delete(row.source_url);
+        rows.set(row.source_url, row);
+      }
     }
-    return {events, method:"Firecrawl Scrape"};
+    if (!rows.size && attempts.every((r) => r.status === "rejected"))
+      throw (attempts[0] as PromiseRejectedResult).reason;
+    const events = [...rows.values()].slice(0, 60);
+    for (let i = 0; i < events.length; i += 6) {
+      await Promise.all(
+        events.slice(i, i + 6).map(async (e) => {
+          const old = stored.get(e.source_url);
+          if (
+            direct.has(e.source_url) &&
+            old &&
+            Date.parse(old.start_time) === Date.parse(e.start_time)
+          ) {
+            // Retain fields only the protected pass saw, including ticket inventory and long descriptions.
+            if (old.description && old.description.length > (e.description?.length ?? 0))
+              e.description = old.description;
+            e.price_tier = old.ticket_price ?? e.price_tier;
+            e.host_name = old.host_name ?? e.host_name;
+            e.is_approval_required ??= old.is_approval_required;
+            e.image_url ??= old.image_url ?? undefined;
+            e.location ??= old.venue_name ?? undefined;
+            e.address = old.address ?? e.address;
+            e.end_time ??= old.end_time ?? undefined;
+          }
+          // Meetup attendance is live. Reuse the same request for cover, address, end and host.
+          if (platform === "meetup" || !e.image_url) {
+            const detail = await pages.read(e.source_url, platform, e.start_time);
+            e.rsvp_count = detail.rsvp_count;
+            e.image_url ??= detail.image_url;
+            e.address ??= detail.address;
+            e.end_time ??= detail.end_time;
+            e.price_tier ??= detail.price_tier;
+            e.location ??= detail.location;
+            e.host_name ??= detail.host_name;
+            e.description ??= detail.description;
+          }
+        }),
+      );
+    }
+    return { events, direct, method: "Firecrawl Scrape" };
   }
   const [discover] = await Promise.allSettled([fetchLumaDiscover(city)]);
-  if (discover.status === "fulfilled" && discover.value.length) return {events:await enrichLuma(discover.value), method:"Official API"};
-  const fallback = await discoverLuma();
+  if (discover.status === "fulfilled" && discover.value.length)
+    return { events: await enrichLuma(discover.value, pages, stored, run), method: "Official API" };
+  const fallback = await discoverLuma(run);
   if (!fallback.length && discover.status === "rejected") throw discover.reason;
   // Keep the fallback bounded. The ordinary run fills in descriptions on recovery.
-  return {events:fallback, method:"Alexandria Structured"};
+  return { events: fallback, method: "Alexandria Structured" };
 }
 
 // Rotate a single search through incomplete upcoming listings per daily run.
-async function backfillDetails() {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const {data} = await supabaseAdmin.from("events")
-    .select("id,title,source_url,start_time,image_url,address,end_time,updated_at")
-    .eq("city","Singapore").gte("start_time",new Date().toISOString())
-    .or("image_url.is.null,address.is.null,end_time.is.null")
-    .order("start_time").order("id").limit(100);
-  if(!data?.length)return;
-  const original=data[Math.floor(Date.now()/86400000)%data.length]!;
-  const row={...original};
-  await completeListing(row);
-  const update=eventUpdate(original,{image_url:row.image_url,address:redactListing(row).address,end_time:row.end_time},new Date().toISOString());
-  if(update){
-    const {error}=await supabaseAdmin.from("events").update(update).eq("id",row.id).eq("updated_at",original.updated_at);
-    if(error)throw error;
-  }
-}
-
-export async function backfillCovers(): Promise<number> {
+async function backfillDetails(pages: ProviderPages, run?: CreditRun) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("events")
-    .select("id,source_url,primary_source")
+    .select("id,title,source_url,primary_source,start_time,image_url,address,end_time,updated_at")
+    .eq("city", "Singapore")
+    .gte("start_time", new Date().toISOString())
+    .or("image_url.is.null,address.is.null,end_time.is.null")
+    .order("start_time")
+    .order("id")
+    .limit(100);
+  if (!data?.length) return;
+  const original = data[Math.floor((Date.now() + 8 * 3600000) / DAY) % data.length]!;
+  const row = { ...original };
+  if (run?.economy && isProviderPlatform(row.primary_source)) {
+    const detail = await pages.read(row.source_url, row.primary_source, row.start_time);
+    row.address ??= detail.address ?? null;
+    row.image_url ??= detail.image_url ?? null;
+    row.end_time ??= detail.end_time ?? null;
+  }
+  await completeListing(row, run).catch(() => console.warn("Detail search unavailable"));
+  const update = eventUpdate(
+    original,
+    { image_url: row.image_url, address: redactListing(row).address, end_time: row.end_time },
+    new Date().toISOString(),
+  );
+  if (update) {
+    const { error } = await supabaseAdmin
+      .from("events")
+      .update(update)
+      .eq("id", row.id)
+      .eq("updated_at", original.updated_at);
+    if (error) throw error;
+  }
+}
+
+export async function backfillCovers(pages = new ImportPages(), run?: CreditRun): Promise<number> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("events")
+    .select("id,source_url,primary_source,start_time")
     .is("image_url", null)
     .eq("city", "Singapore")
     .gte("start_time", new Date(Date.now() - 86400_000).toISOString())
@@ -294,9 +390,17 @@ export async function backfillCovers(): Promise<number> {
   let n = 0;
   for (const row of data ?? []) {
     if (!isProviderPlatform(row.primary_source)) continue;
-    const img = await fetchCover(row.source_url, row.primary_source);
+    const missing = ["cover", row.source_url, row.start_time];
+    if (run?.fresh(missing, DAY)) continue;
+    const img =
+      (row.primary_source === "luma" ? (await pages.luma(row.source_url)).cover : undefined) ??
+      (await pages.read(row.source_url, row.primary_source, row.start_time)).image_url;
+    if (!img) run?.remember(missing);
     if (img) {
-      await supabaseAdmin.from("events").update({ image_url: img, updated_at: new Date().toISOString() }).eq("id", row.id);
+      await supabaseAdmin
+        .from("events")
+        .update({ image_url: img, updated_at: new Date().toISOString() })
+        .eq("id", row.id);
       n++;
     }
   }
@@ -338,7 +442,8 @@ export function normalizeScraped(
     if (
       typeof value !== "string" ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
-    ) return undefined;
+    )
+      return undefined;
     const timestamp = Date.parse(value);
     return Number.isFinite(timestamp) ? timestamp : undefined;
   };
@@ -359,58 +464,106 @@ export function normalizeScraped(
       platform === "meetup" &&
       /\bonline\b/i.test(location) &&
       !/\bsingapore\b|\bsg\b/i.test(meetupContext)
-    ) return [];
+    )
+      return [];
 
     const end = parseDate(r.end_time);
     const sold = optionalCount(r.tickets_sold);
     const capacity = optionalCount(r.ticket_capacity);
-    const remaining = optionalCount(r.tickets_remaining) ??
+    const remaining =
+      optionalCount(r.tickets_remaining) ??
       (capacity !== undefined && sold !== undefined ? Math.max(0, capacity - sold) : undefined);
-    return [{
-      title: String(r.title),
-      description: r.description ? String(r.description) : undefined,
-      start_time: new Date(start).toISOString(),
-      end_time: end !== undefined && end > start ? new Date(end).toISOString() : undefined,
-      location: r.location ? String(r.location) : undefined,
-      address: r.address ? String(r.address) : undefined,
-      city,
-      source_platform: platform,
-      source_url: canonicalUrl(sourceUrl.href),
-      image_url: externalEventHref(r.image_url),
-      price_tier: r.price_tier ? String(r.price_tier) : undefined,
-      tickets_sold: sold,
-      tickets_remaining: remaining,
-      is_approval_required: Boolean(r.is_approval_required),
-      // Ignore AI-extracted audience estimates, capacity, followers and sales.
-      // Meetup is verified from its event page; Luma uses the public guest_count.
-      rsvp_count: undefined,
-      host_name: r.host_name ? String(r.host_name) : undefined,
-      host_followers: optionalCount(r.host_followers),
-      host_event_count: optionalCount(r.host_event_count),
-    }];
+    return [
+      {
+        title: String(r.title),
+        description: r.description ? String(r.description) : undefined,
+        start_time: new Date(start).toISOString(),
+        end_time: end !== undefined && end > start ? new Date(end).toISOString() : undefined,
+        location: r.location ? String(r.location) : undefined,
+        address: r.address ? String(r.address) : undefined,
+        city,
+        source_platform: platform,
+        source_url: canonicalUrl(sourceUrl.href),
+        image_url: externalEventHref(r.image_url),
+        price_tier: r.price_tier ? String(r.price_tier) : undefined,
+        tickets_sold: sold,
+        tickets_remaining: remaining,
+        is_approval_required:
+          typeof r.is_approval_required === "boolean" ? r.is_approval_required : undefined,
+        // Ignore AI-extracted audience estimates, capacity, followers and sales.
+        // Meetup is verified from its event page; Luma uses the public guest_count.
+        rsvp_count: undefined,
+        host_name: r.host_name ? String(r.host_name) : undefined,
+        host_followers: optionalCount(r.host_followers),
+        host_event_count: optionalCount(r.host_event_count),
+      },
+    ];
   });
 }
 
 // ---- Dedup ----
 export { normalizeTitle, similarity } from "./event-identity";
 
-/** Strip tracking params/fragments so the same page never yields two rows. */
-export function canonicalUrl(raw: string) {
-  try {
-    const u = new URL(raw);
-    u.hash = "";
-    u.search = "";
-    u.hostname = u.hostname
-      .toLowerCase()
-      .replace(/^(?:www\.)?(?:lu\.ma|luma\.com)$/, "luma.com")
-      .replace(/^(?:www\.)?eventbrite\.(?:com|sg)$/, "www.eventbrite.com");
-    return u.toString().replace(/\/$/, "");
-  } catch {
-    return raw;
-  }
-}
-
+export { canonicalUrl };
 type Existing = Tables<"events">;
+
+async function classifyChanged(
+  batch: RawEvent[],
+  usage: AiUsage,
+  stored: Map<string, Existing>,
+  run?: CreditRun,
+) {
+  if (!run?.economy) return classifyBatch(batch, usage);
+  const classes: Classified[] = [];
+  const indexes: number[] = [];
+  const keys = batch.map((e) => [
+    "classification-v1",
+    e.source_url,
+    e.title,
+    e.description,
+    e.location,
+    e.host_name,
+    e.start_time,
+  ]);
+  for (const [index, e] of batch.entries()) {
+    const old = stored.get(e.source_url);
+    if (!old && run.fresh(["irrelevant", keys[index]], 2 * DAY)) continue;
+    if (
+      old &&
+      old.summary &&
+      (old.category === "AI" || old.category === "Tech" || old.category === "Finance") &&
+      run.fresh(["accepted", keys[index], old.id], 7 * DAY)
+    ) {
+      classes.push({
+        index,
+        category: old.category,
+        confidence: old.confidence ?? 1,
+        normalized_title: old.normalized_title,
+        normalized_venue: old.venue_name ?? "",
+        summary: old.summary,
+        why_go: old.why_go,
+        tags: old.tags,
+      });
+    } else indexes.push(index);
+  }
+  if (!indexes.length) return { classes, heuristic: false };
+  const fresh = await classifyBatch(
+    indexes.map((i) => batch[i]!),
+    usage,
+  );
+  for (const c of fresh.classes) {
+    const index = indexes[c.index]!;
+    if (!fresh.heuristic) {
+      const old = stored.get(batch[index]!.source_url);
+      if (c.category === "Irrelevant" && c.confidence >= 0.8 && !old)
+        run.remember(["irrelevant", keys[index]]);
+      else if (old && c.category === old.category && c.confidence >= 0.5)
+        run.remember(["accepted", keys[index], old.id]);
+    }
+    classes.push({ ...c, index });
+  }
+  return { classes: classes.sort((a, b) => a.index - b.index), heuristic: fresh.heuristic };
+}
 
 export async function runIngestion(input: { platforms: Platform[]; city?: string }) {
   // App is Singapore-only: ignore any other requested city.
@@ -435,159 +588,208 @@ export async function runIngestion(input: { platforms: Platform[]; city?: string
   if (cleanupError || busyError) return { error: "Import status temporarily unavailable" };
   if (busy?.length) return { skipped: "another run in progress" };
 
-  // Run platforms in parallel (3 concurrent scrapes, within the 6-connection budget).
-  const results = await Promise.all(
-    opts.platforms.map(async (platform) => {
-      const { data: run, error: runError } = await supabaseAdmin
-        .from("ingestion_runs")
-        .insert({ platform, city: opts.city })
-        .select("id")
-        .single();
-      if (runError || !run) return [platform, { error: "Unable to start import" }] as const;
-      const runId = run.id;
-      try {
-        const {events,method}=await scrape(platform, opts.city);
-        const at=new Date().toISOString();
-        const verified:Verification[]=[];
-        const raw = events.slice(0, platform === "luma" ? 150 : 60).map(redactListing);
-        let kept = 0;
-        let merged = 0;
-        const usage: AiUsage = { calls: 0, input: 0, output: 0, provider: null };
-
-      const from = new Date(Date.now() - 86400_000).toISOString();
-      const { data: existingRows } = await supabaseAdmin
-        .from("events")
-        .select("*")
-        .eq("city", opts.city)
-        .gte("start_time", from);
-      const existing = ((existingRows ?? []) as Existing[]).map((row) => ({
-        row,
-        identity: listingIdentity(row),
-      }));
-
-      for (let i = 0; i < raw.length; i += 20) {
-        const batch = raw.slice(i, i + 20);
-        const { classes, heuristic } = await classifyBatch(batch, usage);
-        for (const c of classes.map(redactListing)) {
-          if (c.category === "Irrelevant" || c.confidence < 0.5) continue;
-          const e = batch[c.index];
-          if (!e) continue;
-          const identity = listingIdentity({
-            title: e.title,
-            start_time: e.start_time,
-            normalized_title: c.normalized_title,
-          });
-          // An exact source URL wins even when another listing has a similar title.
-          const match = existing.find(({ row }) => row.source_url === e.source_url)
-            ?? existing.find((saved) => sameListing(saved.identity, identity));
-          const dup = match?.row;
-          if (dup && dup.source_url !== e.source_url) {
-            const links = { ...((dup.additional_links as Record<string, string>) ?? {}) };
-            if (dup.primary_source !== platform) links[platform] = e.source_url;
-            const update = eventUpdate(dup, { additional_links: links }, new Date().toISOString());
-            if (update) {
-              const { error } = await supabaseAdmin.from("events").update(update).eq("id", dup.id);
-              if (error) throw error;
-              Object.assign(dup, update);
-              merged++;
-            }
-            continue;
-          }
-          const aiFields = {
-            normalized_title: identity.normalized,
-            summary: c.summary,
-            why_go: c.why_go,
-            tags: c.tags,
-            category: c.category,
-            confidence: c.confidence,
-          };
-          // A brief Alexandria fallback must not erase richer Luma details.
-          const prior = platform === "luma" ? dup : undefined;
-          const baseRow = redactListing({
-            title: e.title,
-            description: e.description ?? prior?.description ?? null,
-            start_time: e.start_time,
-            end_time: e.end_time ?? dup?.end_time ?? null,
-            city: e.city,
-            venue_name: c.normalized_venue || e.location || prior?.venue_name || null,
-            address: e.address ?? dup?.address ?? null,
-            host_name: e.host_name ?? prior?.host_name ?? null,
-            host_followers: e.host_followers ?? prior?.host_followers ?? null,
-            host_event_count: e.host_event_count ?? prior?.host_event_count ?? null,
-            primary_source: platform,
-            source_url: e.source_url,
-            image_url: e.image_url ?? dup?.image_url ?? null,
-            is_approval_required: e.is_approval_required ?? prior?.is_approval_required ?? false,
-            ticket_price: e.price_tier ?? prior?.ticket_price ?? null,
-            tickets_sold: e.tickets_sold ?? prior?.tickets_sold ?? null,
-            tickets_remaining: e.tickets_remaining ?? prior?.tickets_remaining ?? null,
-            rsvp_count: e.rsvp_count ?? prior?.rsvp_count ?? 0,
-          });
-          // Retain AI copy on unchanged source data: regenerated wording is not a source update.
-          // Keyword fallback must also never replace existing AI enrichment.
-          const candidate = dup && (heuristic || (!hasEventChanges(dup, baseRow) && dup.summary))
-            ? baseRow : { ...baseRow, ...aiFields };
-          const now = new Date().toISOString();
-          const update = dup ? eventUpdate(dup, candidate, now) : null;
-          if (dup && !update) { verified.push({id:dup.id,url:e.source_url,at,method}); kept++; continue; }
-          const { data: up, error } = dup && update
-            ? await supabaseAdmin.from("events").update(update).eq("id", dup.id).select("*").single()
-            : await supabaseAdmin.from("events")
-                .upsert({ ...baseRow, ...aiFields, updated_at: now }, { onConflict: "source_url" })
-                .select("*").single();
-          if (error) {
-            console.error("event write skipped", platform);
-            continue;
-          }
-          if (up) {
-            verified.push({id:up.id,url:e.source_url,at,method});
-            const saved = { row: up, identity: listingIdentity(up) };
-            if (match) Object.assign(match, saved);
-            else existing.push(saved);
-          }
-          kept++;
-        }
-      }
-      await recordChecks(platform,verified);
-      await supabaseAdmin
-        .from("ingestion_runs")
-        .update({
-          status: "ok",
-          found: raw.length,
-          kept,
-          merged,
-          ai_calls: usage.calls,
-          ai_input_tokens: usage.input,
-          ai_output_tokens: usage.output,
-          ai_provider: usage.provider,
-          error: usage.fallbackError ?? null,
-          finished_at: new Date().toISOString(),
-        })
-        .eq("id", runId);
-        return [platform, { found: raw.length, kept, merged }] as const;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        await supabaseAdmin
+  const credits = await beginCredits("main");
+  const pages = new ImportPages();
+  if (credits && opts.platforms.length === 3) await refreshMonitorCosts(credits);
+  try {
+    // Run platforms in parallel (3 concurrent scrapes, within the 6-connection budget).
+    const results = await Promise.all(
+      opts.platforms.map(async (platform) => {
+        const { data: run, error: runError } = await supabaseAdmin
           .from("ingestion_runs")
-          .update({
-            status: "error",
-            error: importFailureReason(msg),
-            finished_at: new Date().toISOString(),
+          .insert({ platform, city: opts.city })
+          .select("id")
+          .single();
+        if (runError || !run) return [platform, { error: "Unable to start import" }] as const;
+        const runId = run.id;
+        try {
+          const from = new Date(Date.now() - 86400_000).toISOString();
+          const { data: existingRows, error: readError } = await supabaseAdmin
+            .from("events")
+            .select("*")
+            .eq("city", opts.city)
+            .gte("start_time", from);
+          if (readError) throw Error("Existing listings unavailable");
+          const stored = new Map((existingRows ?? []).map((row) => [row.source_url, row]));
+          const existing = ((existingRows ?? []) as Existing[]).map((row) => ({
+            row,
+            identity: listingIdentity(row),
+          }));
+
+          const { events, method, direct } = await scrape(
+            platform,
+            opts.city,
+            stored,
+            pages,
+            credits,
+          );
+          const at = new Date().toISOString();
+          const verified: Verification[] = [];
+          const raw = events.slice(0, platform === "luma" ? 150 : 60).map(redactListing);
+          let kept = 0;
+          let merged = 0;
+          const usage: AiUsage = { calls: 0, input: 0, output: 0, provider: null };
+
+          for (let i = 0; i < raw.length; i += 20) {
+            const batch = raw.slice(i, i + 20);
+            const { classes, heuristic } = await classifyChanged(batch, usage, stored, credits);
+            for (const c of classes.map(redactListing)) {
+              if (c.category === "Irrelevant" || c.confidence < 0.5) continue;
+              const e = batch[c.index];
+              if (!e) continue;
+              const sourceMethod = direct?.has(e.source_url) ? "Public event page" : method;
+              const identity = listingIdentity({
+                title: e.title,
+                start_time: e.start_time,
+                normalized_title: c.normalized_title,
+              });
+              // An exact source URL wins even when another listing has a similar title.
+              const match =
+                existing.find(({ row }) => row.source_url === e.source_url) ??
+                existing.find((saved) => sameListing(saved.identity, identity));
+              const dup = match?.row;
+              if (dup && dup.source_url !== e.source_url) {
+                credits?.event(platform, dup.id);
+                const links = { ...((dup.additional_links as Record<string, string>) ?? {}) };
+                if (dup.primary_source !== platform) links[platform] = e.source_url;
+                const update = eventUpdate(
+                  dup,
+                  { additional_links: links },
+                  new Date().toISOString(),
+                );
+                if (update) {
+                  const { error } = await supabaseAdmin
+                    .from("events")
+                    .update(update)
+                    .eq("id", dup.id);
+                  if (error) throw error;
+                  Object.assign(dup, update);
+                  merged++;
+                }
+                continue;
+              }
+              const aiFields = {
+                normalized_title: identity.normalized,
+                summary: c.summary,
+                why_go: c.why_go,
+                tags: c.tags,
+                category: c.category,
+                confidence: c.confidence,
+              };
+              // Sparse directory cards and fallback imports must preserve richer saved details.
+              const prior = dup;
+              const baseRow = redactListing({
+                title: e.title,
+                description: e.description ?? prior?.description ?? null,
+                start_time: e.start_time,
+                end_time: e.end_time ?? dup?.end_time ?? null,
+                city: e.city,
+                venue_name: c.normalized_venue || e.location || prior?.venue_name || null,
+                address: e.address ?? dup?.address ?? null,
+                host_name: e.host_name ?? prior?.host_name ?? null,
+                host_followers: e.host_followers ?? prior?.host_followers ?? null,
+                host_event_count: e.host_event_count ?? prior?.host_event_count ?? null,
+                primary_source: platform,
+                source_url: e.source_url,
+                image_url: e.image_url ?? dup?.image_url ?? null,
+                is_approval_required:
+                  e.is_approval_required ?? prior?.is_approval_required ?? false,
+                ticket_price: e.price_tier ?? prior?.ticket_price ?? null,
+                tickets_sold: e.tickets_sold ?? prior?.tickets_sold ?? null,
+                tickets_remaining: e.tickets_remaining ?? prior?.tickets_remaining ?? null,
+                rsvp_count: e.rsvp_count ?? prior?.rsvp_count ?? 0,
+              });
+              // Retain AI copy on unchanged source data: regenerated wording is not a source update.
+              // Keyword fallback must also never replace existing AI enrichment.
+              const candidate =
+                dup && (heuristic || (!hasEventChanges(dup, baseRow) && dup.summary))
+                  ? baseRow
+                  : { ...baseRow, ...aiFields };
+              const now = new Date().toISOString();
+              const update = dup ? eventUpdate(dup, candidate, now) : null;
+              if (dup && !update) {
+                credits?.event(platform, dup.id);
+                verified.push({ id: dup.id, url: e.source_url, at, method: sourceMethod });
+                kept++;
+                continue;
+              }
+              const { data: up, error } =
+                dup && update
+                  ? await supabaseAdmin
+                      .from("events")
+                      .update(update)
+                      .eq("id", dup.id)
+                      .select("*")
+                      .single()
+                  : await supabaseAdmin
+                      .from("events")
+                      .upsert(
+                        { ...baseRow, ...aiFields, updated_at: now },
+                        { onConflict: "source_url" },
+                      )
+                      .select("*")
+                      .single();
+              if (error) {
+                console.error("event write skipped", platform);
+                continue;
+              }
+              if (up) {
+                credits?.event(platform, up.id);
+                verified.push({ id: up.id, url: e.source_url, at, method: sourceMethod });
+                const saved = { row: up, identity: listingIdentity(up) };
+                if (match) Object.assign(match, saved);
+                else existing.push(saved);
+              }
+              kept++;
+            }
+          }
+          await recordChecks(platform, verified);
+          await supabaseAdmin
+            .from("ingestion_runs")
+            .update({
+              status: "ok",
+              found: raw.length,
+              kept,
+              merged,
+              ai_calls: usage.calls,
+              ai_input_tokens: usage.input,
+              ai_output_tokens: usage.output,
+              ai_provider: usage.provider,
+              error: usage.fallbackError ?? null,
+              finished_at: new Date().toISOString(),
+            })
+            .eq("id", runId);
+          return [platform, { found: raw.length, kept, merged }] as const;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          await supabaseAdmin
+            .from("ingestion_runs")
+            .update({
+              status: "error",
+              error: importFailureReason(msg),
+              finished_at: new Date().toISOString(),
+            })
+            .eq("id", runId);
+          return [platform, { error: "Import failed" }] as const;
+        }
+      }),
+    );
+    for (const [platform, result] of results) summary[platform] = result;
+    await mergeDuplicates(credits).catch(() => console.error("duplicate merge failed"));
+    const context =
+      opts.platforms.length === 3
+        ? refreshContext(credits).catch(() => {
+            console.warn("Context refresh unavailable");
+            return { error: "Unavailable" };
           })
-          .eq("id", runId);
-        return [platform, { error: "Import failed" }] as const;
-      }
-    }),
-  );
-  for (const [platform, result] of results) summary[platform] = result;
-  await mergeDuplicates().catch(() => console.error("duplicate merge failed"));
-  const context = opts.platforms.length === 3
-    ? refreshContext().catch(() => { console.warn("Context refresh unavailable"); return {error:"Unavailable"}; })
-    : null;
-  await backfillDetails().catch(() => console.warn("Detail search unavailable"));
-  await backfillCovers().catch(() => console.error("cover backfill failed"));
-  if (context) summary["context"] = await context;
-  return summary;
+        : null;
+    await backfillDetails(pages, credits).catch(() => console.warn("Detail search unavailable"));
+    await backfillCovers(pages, credits).catch(() => console.error("cover backfill failed"));
+    if (context) summary["context"] = await context;
+    return summary;
+  } finally {
+    await credits?.save();
+  }
 }
 
 const SOURCE_RANK: Record<string, number> = { luma: 0, meetup: 1, eventbrite: 2 };
@@ -597,17 +799,20 @@ const SOURCE_RANK: Record<string, number> = { luma: 0, meetup: 1, eventbrite: 2 
  * After every run, fold same-event rows into one (Luma preferred), keeping the other
  * sources as additional links.
  */
-export async function mergeDuplicates(): Promise<number> {
+export async function mergeDuplicates(credits?: CreditRun): Promise<number> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("events")
-    .select("id,title,normalized_title,start_time,primary_source,source_url,additional_links,image_url,created_at")
+    .select(
+      "id,title,normalized_title,start_time,primary_source,source_url,additional_links,image_url,created_at",
+    )
     .gte("start_time", new Date(Date.now() - 86400_000).toISOString())
     .order("created_at");
   const rows = (data ?? []).sort(
     (a, b) => (SOURCE_RANK[a.primary_source] ?? 9) - (SOURCE_RANK[b.primary_source] ?? 9),
   );
-  const keepers: { row: (typeof rows)[number]; identity: ReturnType<typeof listingIdentity> }[] = [];
+  const keepers: { row: (typeof rows)[number]; identity: ReturnType<typeof listingIdentity> }[] =
+    [];
   let removed = 0;
   for (const r of rows) {
     const identity = listingIdentity(r);
@@ -622,7 +827,11 @@ export async function mergeDuplicates(): Promise<number> {
     };
     if (r.primary_source !== k.primary_source) links[r.primary_source] = r.source_url;
     delete links[k.primary_source];
-    const update = eventUpdate(k, { additional_links: links, image_url: k.image_url ?? r.image_url }, new Date().toISOString());
+    const update = eventUpdate(
+      k,
+      { additional_links: links, image_url: k.image_url ?? r.image_url },
+      new Date().toISOString(),
+    );
     if (update) {
       const { error } = await supabaseAdmin.from("events").update(update).eq("id", k.id);
       if (error) throw error;
@@ -630,6 +839,7 @@ export async function mergeDuplicates(): Promise<number> {
     }
     const { error } = await supabaseAdmin.from("events").delete().eq("id", r.id);
     if (error) throw error;
+    credits?.merged(r.id, k.id);
     removed++;
   }
   return removed;

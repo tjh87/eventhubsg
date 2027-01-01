@@ -34,9 +34,10 @@ function Privacy() {
         <h2 className="text-xl font-semibold">Where event information comes from</h2>
         <p>
           We collect public listings from Luma, Meetup, Eventbrite and venue sites. We use Firecrawl
-          and Alexandria to find and enrich listings. OpenAI or models accessed through Lovable may
-          process listing text to classify and summarise it. These providers may process data
-          outside Singapore.
+          and Alexandria to find and enrich listings. Our server checks GitHub for public software
+          releases using project names. OpenAI or models accessed through Lovable may process
+          listing text to classify and summarise it. These providers may process data outside
+          Singapore.
         </p>
         <p>
           We keep past listings, including public organiser names and aggregate attendance figures,
